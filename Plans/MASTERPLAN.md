@@ -1,0 +1,170 @@
+# DriveSim: Master Plan
+
+> This is the single source of truth for the project. Every phase has its own implementation plan in [`PhasePlans/`](PhasePlans/). We work from those files. When a decision changes, update this file and the affected phase plan **in the same branch** as the change.
+
+---
+
+## 1. Vision
+A realistic open-world driving game in the spirit of Forza Horizon, built in **Unreal Engine 5.8**:
+- **Physics that matches reality**: handling, speed, fuel use and crashes, each checked against cited real-world test data.
+- **Photoreal graphics** within what a GTX 1660 Ti can render.
+- **Authentic sound** from licensed recordings of the real cars.
+- A **fully working modern cockpit**: mirrors, indicators, hazards, lights, wipers, cluster, infotainment and assists.
+- An open world with a **City Sample** city and a procedural countryside, explorable **by car and on foot**.
+
+## 2. Locked decisions
+| Topic | Decision |
+|---|---|
+| Engine | Unreal Engine 5.8, C++ plus editor Python. |
+| Vehicle physics | **Custom model** in the `DriveSimPhysics` module. Chaos is used only for the chassis rigid body and collisions. Pacejka MF tyres, full powertrain, suspension geometry, aero, fuel. |
+| Physics rate | Async Physics Tick at 500 Hz, with internal ×4 substeps (2 kHz) for stiff subsystems. Deterministic. |
+| Crash model | **Hybrid**: zone-based, energy-calibrated deformation (lattice WPO); detachable parts on Chaos constraints; mechanical damage that can seize or blow the engine. Calibrated to NHTSA NCAP data. |
+| Hero car | **Porsche 911 Carrera (992)**, a real licensed model with a full interior. |
+| Assets | Real brands are fine (private, closed-source project). **Paid or licensed first** when the licence allows private non-commercial use; free as a fallback. Every asset is logged in `Docs/Assets/sources.md`. |
+| City | **City Sample** (in your Fab library), using the kit to build our own district (the Big City map is too heavy for 16 GB RAM). |
+| On foot | Third-person character with Motion Matching (Game Animation Sample) and a MetaHuman or crowd character. Enter and exit cars, ragdoll. |
+| Who does what | **Claude does all the work, including the editor work** (headless editor Python scripts). **You** sign in, buy and accept licences, click launcher buttons, play-test and approve. |
+
+## 3. Constraints
+- **Hardware**: GTX 1660 Ti (6 GB, no hardware RT), **16 GB RAM**, 404 GB free on C:.
+  - Rendering uses software Lumen, Nanite and TSR, targeting **1080p at 60 fps on High**.
+  - **Recommended upgrade: 32 GB RAM** before Phase 14 (City Sample).
+- **Safety rules**: Claude never enters passwords, buys anything, or accepts EULAs or licences. Those steps are always yours and are marked 🧑 in the phase plans.
+
+## 4. Git discipline
+1. `main` is always buildable and tested.
+2. **Every branch is cut from an up-to-date `main`.** Never branch from a branch.
+3. **One feature per branch.** Use `feat/<area>-<feature>`, or `fix/<thing>` for fixes.
+4. Lifecycle: `git switch main` → `git switch -c feat/x` → implement → build → `Tools/run_tests.ps1` → send you the evidence and checklist → **your approval** → `git merge --no-ff feat/x` → `git branch -d feat/x`.
+5. Git LFS covers binary assets. Commits are small and end with the co-author line.
+6. Each phase plan lists its branches **in merge order**. A branch may depend only on branches already merged into `main`.
+
+## 5. Definition of Done (every branch)
+- [ ] Compiles: `Build.bat DriveSimEditor Win64 Development`, with zero warnings in our code.
+- [ ] `Tools/run_tests.ps1` passes: unit, automation, and report cards where they apply.
+- [ ] Evidence sent: screenshots, plots or a capture.
+- [ ] Your play-test checklist is approved.
+- [ ] Docs updated: this file, the phase plan's status, and `Docs/` where relevant.
+- [ ] Merged with `--no-ff` and the branch deleted.
+
+## 6. Phase index
+| # | Phase | Plan | Depends on | Status |
+|---|---|---|---|---|
+| 0 | Toolchain | [Phase-00](PhasePlans/Phase-00-Toolchain.md) | none | ✅ Done (2026-10-15) |
+| 1 | Repo, project & editor automation | [Phase-01](PhasePlans/Phase-01-Repo-Project-Automation.md) | 0 | 🔨 In progress |
+| 2 | Physics foundation & validation lab | [Phase-02](PhasePlans/Phase-02-Physics-Foundation.md) | 1 | ⏳ |
+| 3 | Tyres & road contact | [Phase-03](PhasePlans/Phase-03-Tyres-Contact.md) | 2 | ⏳ |
+| 4 | Powertrain & fuel | [Phase-04](PhasePlans/Phase-04-Powertrain.md) | 2, 3 | ⏳ |
+| 5 | Suspension, steering & brakes | [Phase-05](PhasePlans/Phase-05-Suspension-Steering-Brakes.md) | 3 | ⏳ |
+| 6 | Aerodynamics & speed physics | [Phase-06](PhasePlans/Phase-06-Aero-Speed.md) | 4, 5 | ⏳ |
+| 7 | Driver aids & handling validation | [Phase-07](PhasePlans/Phase-07-Driver-Aids-Validation.md) | 4, 5, 6 | ⏳ |
+| 8 | Crash physics & damage | [Phase-08](PhasePlans/Phase-08-Crash-Damage.md) | 7 | ⏳ |
+| 9 | Input & force feedback | [Phase-09](PhasePlans/Phase-09-Input-FFB.md) | 5 | ⏳ |
+| 10 | Cameras & replay | [Phase-10](PhasePlans/Phase-10-Cameras.md) | 2 | ⏳ |
+| 11 | Car assets & materials | [Phase-11](PhasePlans/Phase-11-Car-Assets.md) | 1 | ⏳ |
+| 12 | Cockpit & vehicle systems | [Phase-12](PhasePlans/Phase-12-Cockpit-Systems.md) | 11, 7 | ⏳ |
+| 13 | Audio | [Phase-13](PhasePlans/Phase-13-Audio.md) | 4, 8, 12 | ⏳ |
+| 14 | World terrain & City Sample | [Phase-14](PhasePlans/Phase-14-World-Terrain-City.md) | 1 | ⏳ |
+| 15 | Roads & environment | [Phase-15](PhasePlans/Phase-15-Roads-Environment.md) | 14 | ⏳ |
+| 16 | Sky, lighting & weather | [Phase-16](PhasePlans/Phase-16-Sky-Weather.md) | 15 | ⏳ |
+| 17 | Rendering & performance | [Phase-17](PhasePlans/Phase-17-Rendering-Performance.md) | 16 | ⏳ |
+| 18 | UI | [Phase-18](PhasePlans/Phase-18-UI.md) | 12, 15 | ⏳ |
+| 19 | On foot | [Phase-19](PhasePlans/Phase-19-On-Foot.md) | 12, 15 | ⏳ |
+| 20 | Gameplay loop & economy | [Phase-20](PhasePlans/Phase-20-Gameplay.md) | 18, 19 | ⏳ |
+| 21 | Roster, polish & shipping | [Phase-21](PhasePlans/Phase-21-Roster-Polish-Ship.md) | 20 | ⏳ |
+
+Status values: ⏳ Not started · 🔨 In progress · ✅ Done.
+
+### Dependency graph
+```mermaid
+graph LR
+  P0[0 Toolchain] --> P1[1 Repo]
+  P1 --> P2[2 Phys foundation] --> P3[3 Tyres]
+  P3 --> P4[4 Powertrain]
+  P3 --> P5[5 Susp/Steer/Brakes]
+  P4 --> P6[6 Aero]
+  P5 --> P6
+  P6 --> P7[7 Aids+Validation] --> P8[8 Crash]
+  P5 --> P9[9 Input/FFB]
+  P2 --> P10[10 Cameras]
+  P1 --> P11[11 Car assets] --> P12[12 Cockpit]
+  P7 --> P12
+  P12 --> P13[13 Audio]
+  P8 --> P13
+  P1 --> P14[14 Terrain+City] --> P15[15 Roads] --> P16[16 Weather] --> P17[17 Render/Perf]
+  P15 --> P18[18 UI]
+  P12 --> P18
+  P15 --> P19[19 On foot]
+  P12 --> P19
+  P18 --> P20[20 Gameplay]
+  P19 --> P20 --> P21[21 Ship]
+```
+
+**Parallel tracks.** Branches still merge one at a time in order, but the work can interleave:
+- Physics (2 to 8)
+- Car and cockpit (11, 12)
+- World (14 to 17)
+
+## 7. Repository layout (target)
+```
+DriveSim/
+├─ DriveSim.uproject
+├─ Config/                     DefaultEngine.ini, DefaultInput.ini, DefaultScalability.ini …
+├─ Source/
+│  ├─ DriveSim/                game module (pawns, systems, UI, gameplay)
+│  ├─ DriveSimPhysics/         pure C++ vehicle sim (no UObjects) + UE glue component
+│  ├─ DriveSimEditor/          editor-only tooling
+│  └─ DriveSimTests/           automation specs + physics unit tests
+├─ Content/DriveSim/           Cars/, Maps/, Audio/, UI/, Materials/, Input/, Characters/
+├─ Data/
+│  ├─ Vehicles/                per-car JSON tuning (source of truth, imported to DataAssets)
+│  ├─ Tyres/                   .tir-style coefficient files
+│  └─ Roads/                   road graph JSON
+├─ Tools/
+│  ├─ Editor/                  ds_editor.py + per-feature editor scripts
+│  ├─ Analysis/                telemetry → plots/report cards (Python)
+│  ├─ Audio/                   sample slicing pipeline
+│  ├─ World/                   heightmap generator, road builder
+│  └─ run_tests.ps1, build.ps1
+├─ Docs/
+│  ├─ Reference/               cited real-world data per car (911-carrera.md …)
+│  ├─ Physics/                 equations & design notes per subsystem
+│  ├─ Assets/sources.md        every asset + licence
+│  └─ Audio/sources.md
+└─ Plans/                      MASTERPLAN.md + PhasePlans/
+```
+
+## 8. Conventions
+- **Units**: SI inside the physics (m, kg, N, s, rad). UE centimetres only at the boundary, converted through `DS::Units`.
+- **Naming**: UE prefixes (`A`, `U`, `F`, `E`) plus a `DS` project prefix (`UDSVehicleSimComponent`). Physics math types live in namespace `DS::Phys`.
+- **Data first**: every car's numbers live in `Data/Vehicles/<car>.json`, with a citation key per value pointing to `Docs/Reference/<car>.md`. No magic numbers in code.
+- **Editor changes are scripts**: never hand-edit levels. Each scene change is a script in `Tools/Editor/` that can be re-run.
+- **Every physics claim gets a test**: if a plan says "matches reality", there's a report-card row with a cited target and a tolerance.
+
+## 9. Your steps (🧑), in the order they'll come up
+| When | What you do |
+|---|---|
+| Phase 0 | Approve the installer prompts (UAC). Sign in to the Epic launcher, accept its EULA, and click **Install UE 5.8**. |
+| Phase 2 | Approve the reference sources I cite (optional review). |
+| Phase 11 | Choose and **buy** the 911 (992) model from my shortlist, then download it. |
+| Phase 13 | Choose and **buy** the engine/Foley sound libraries from my shortlist. |
+| Phase 14 | Click **Create Project** for City Sample in the launcher. Upgrade RAM if you can. |
+| Phase 19 | Add **Game Animation Sample** (and MetaHuman assets, if used) from Fab to your library. |
+| Every branch | Play-test the checklist and reply **approve** or with notes. |
+
+## 10. Risks
+| Risk | Impact | Mitigation |
+|---|---|---|
+| 16 GB RAM with City Sample | Editor crashes | Kit-based district, never opening Big City, staged migration. RAM upgrade recommended. |
+| 6 GB VRAM | Low fps, streaming hitches | Scalability presets, mirror capture budget, a performance pass in Phase 17. |
+| Custom physics complexity | Instability, slow progress | Pure C++ core with unit tests, telemetry, a staged report card, and deterministic replays to find bugs. |
+| Reference data gaps | Cannot validate | Every number cited. Where data is missing, use a documented estimate flagged ⚠ in the reference sheet. |
+| Real-car model quality | Missing interior or parts | Strict requirements checklist before you buy (Phase 11). |
+| Licence drift | Problem if it ever goes commercial | `Docs/Assets/sources.md` logs every licence. |
+
+## 11. Change log
+| Date | Change |
+|---|---|
+| 2026-10-15 | Master plan created from the approved plan. Twenty-two phase plans written. |
+| 2026-10-15 | Engine changed from UE 5.6 to **UE 5.8** (the version you installed). 7-Zip dropped (WinRAR is already installed). Python 3.13 used instead of 3.12 (already installed). |
+| 2026-10-15 | Phase 0 done: VS 2022 17.14 (MSVC 14.44.35229), UE 5.8.3, Python 3.13. **The project must live on a short path** (for example `C:DevDriveSim`) because UE build paths exceed the 260-character Windows limit otherwise. |

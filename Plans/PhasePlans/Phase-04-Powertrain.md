@@ -1,0 +1,149 @@
+# Phase 4: Powertrain & fuel
+
+**Status:** ⏳ · **Depends on:** Phases 2, 3 · **Unlocks:** Phases 6, 7, 13
+
+## Goal
+A physically correct powertrain from crank to contact patch for the 992 Carrera:
+- Engine with torque map, losses and inertia; twin turbo with lag; fuel system.
+- Clutch; 8-speed PDK with real ratios and shift dynamics; manual modes.
+- Rear LSD and other differential types; compliant half-shafts.
+
+It's solved stably at 2 kHz. Equations go in `Docs/Physics/04-powertrain.md`.
+
+## Branch order
+| # | Branch | Summary | Size |
+|---|---|---|---|
+| 4.1 | `feat/phys-engine` | Torque map, friction, inertia, idle, stall, rev limiter | M |
+| 4.2 | `feat/phys-fuel-system` | BSFC consumption, tank mass and CoG, starvation | M |
+| 4.3 | `feat/phys-turbo` | Boost model, spool lag, wastegate, blow-off | M |
+| 4.4 | `feat/phys-clutch-gearbox` | Clutch solver, PDK dynamics, auto logic, manual modes | L |
+| 4.5 | `feat/phys-differentials` | LSD (preload and ramps), open, locked, viscous, Torsen, AWD coupling | M |
+| 4.6 | `feat/phys-driveline` | Half-shaft compliance, inertias, efficiency, full coupled solve | M |
+
+> The approved plan's fuel system is split into its own branch (4.2) for the one-feature rule.
+
+---
+
+## 4.1 `feat/phys-engine`
+- **Torque map** `T_ind(rpm, throttle)` gives indicated torque:
+  - The full-load curve comes from the cited dyno points (digitised) plus a ⚠ estimate of the friction curve, so brake torque matches the published curve.
+  - Part throttle: throttle pedal → throttle plate → a manifold-pressure model (map 0–1), so the torque response is non-linear like a real engine. The pedal map can be changed per drive mode (Phase 12).
+- **Friction and pumping losses** `T_fric(rpm, throttle) = f0 + f1·rpm + f2·rpm²`, with extra pumping loss at closed throttle. This gives **engine braking**, checked against coastdown in gear (if data exists) or typical values.
+  - Net torque: `T_eng = T_ind·load − T_fric`.
+- **Rotating inertia** `I_eng` (crank, flywheel or DCT clutch drum, ⚠ estimated about 0.15–0.25 kg·m²). It's coupled to the transmission when the clutch is locked (4.6 solve).
+- **Starter:** cranking torque for about 0.6–1.0 s, then fire above 400 rpm.
+- **Idle:** a PI controller targeting ~800 rpm via an idle air bypass.
+- **Stall** below ~500 rpm when loaded with the clutch locked (manual mode only; PDK opens the clutch).
+- **Rev limiter:** soft cut (ignition retard) from the redline −100 rpm, then hard fuel cut at the redline with ~150 rpm hysteresis. It publishes a `FuelCut` event (audio uses it for the bounce stutter).
+- Over-rev from a mechanical over-speed (a money shift) is recorded as `OverRevSeverity` for Phase 8 damage.
+- **ECU outputs:** ignition-cut requests (used by TCS and upshifts), throttle overrides (TCS, ESC, launch, limp mode).
+
+**Tests**
+- The engine on a virtual dyno (wheels on rollers, robot sweep in 3rd gear) gives a brake-torque curve within ±3 % of the dyno points.
+- Free-rev 1,000 → 7,000 rpm takes a time consistent with I_eng (unit test of the analytical value).
+- Idle holds 800 ±30 rpm with the A/C load toggled.
+- A rev-limiter bounce occurs at ~10–20 Hz.
+
+## 4.2 `feat/phys-fuel-system` (always on, not optional)
+- **Consumption:** a BSFC map `bsfc(rpm, load)` in g/kWh (typical gasoline turbo shape, ⚠ about 240 g/kWh best island), so `ṁ_fuel = bsfc·P_brake/3.6e6` kg/s, plus idle flow and a small enrichment at full load.
+- **Calibration:** steady-state cruise at the WLTP phase average speeds must match the cited **WLTP phase consumption** within ±10 % (stronger checks aren't possible with public data).
+- **Tank:** 64 l (cited) at 0.745 kg/l. The tank position (front, for the 992) is in the vehicle data, so fuel mass updates the **chassis mass and CoG** each physics step. The Chaos body mass and inertia are updated through the physics-thread handle at ≤ 10 Hz, since the change is small.
+- **Starvation:** with < 8 l of fuel and sustained lateral or longitudinal g over 0.8 for more than 1.5 s, the pump pickup uncovers and the engine stutters (torque cut randomised by seed, deterministic). At 0 l the engine stops; restart is impossible until refuelled.
+- **API for the world:** `Refuel(litres)` (petrol stations, Phase 20), `GetFuelLevel()`, `GetRangeEstimate()` (rolling average consumption) for the instrument cluster (Phase 12).
+
+**Tests**
+- WLTP cruise consumption is within ±10 % for each phase.
+- A full 64 l tank at constant 100 km/h gives a range within ±10 % of the extrapolated WLTP figure.
+- Mass changes exactly by litres × 0.745.
+- A starvation test on the skidpad with 5 l stutters; with 30 l it doesn't.
+
+## 4.3 `feat/phys-turbo`
+- Twin-turbo **boost state** `p_boost` (bar gauge):
+  - Target `p_target(rpm, throttle)` from a boost map (cited boost if available, else ⚠ about 1.0–1.2 bar peak).
+  - Dynamics: `dp/dt = (p_target − p)/τ(rpm, load)`, where τ shrinks as exhaust energy (≈ rpm × load) rises. That gives **turbo lag** at low rpm and quick response at high rpm.
+- Torque multiplier: the torque map is defined at full boost. Actual torque scales with `(1 + p)/(1 + p_target_fullload)` through the manifold-pressure model, so lag is visible in torque.
+- **Wastegate** clamps at the target. **Overboost** allows +0.1 bar for 10 s in Sport+ (drive modes, Phase 12).
+- **Blow-off/diverter:** on a rapid throttle close with p > 0.3 bar, vent and publish a `BlowOff(intensity)` event (audio).
+- Turbo shaft speed is a derived signal (∝ √p, normalised) for spool whistle audio.
+
+**Tests**
+- Full throttle step at 2,000 rpm in 3rd: time to 90 % boost lies in the plausible band (⚠ about 0.5–1.0 s) and is visibly slower than at 4,500 rpm.
+- Steady boost equals the target ±0.02 bar.
+- A blow-off event fires on a lift above 0.3 bar.
+
+## 4.4 `feat/phys-clutch-gearbox`
+**Clutch (each clutch of the DCT, plus the single clutch for manual mode)**
+- Torque capacity `T_cap = μ_c·F_clamp·r_eff·n`, where clamp force comes from pedal or actuator position.
+- **Locked versus slipping, solved implicitly:**
+  - Compute the torque needed to keep both sides at equal speed. If it's within ±T_cap the clutch is locked (rigid coupling), otherwise it slips with `T = T_cap·sign(Δω)`.
+  - This avoids chatter at 2 kHz.
+- Clutch heat accumulates (slip power) for launch abuse; it can slip more when hot, which feeds Phase 8 transmission damage.
+
+**PDK (8-speed DCT)**
+- Ratios and final drive from the reference sheet. Odd and even gears sit on separate clutches; the next gear is pre-selected.
+- **Upshift:** torque handover. The off-going clutch ramps down while the on-coming clutch ramps up over ~100–200 ms (tunable per drive mode), with an ignition cut for a smooth or sporty feel.
+- **Downshift:** blip-throttle rev-match, then handover.
+- **Shift logic (auto):** shift maps (upshift rpm versus throttle, downshift rpm versus throttle) per drive mode, kick-down, a hold-gear-in-corners rule (lateral g > 0.4 inhibits upshifts), and launch control with the clutch slipping at a set rpm (Phase 7 launch).
+- Protections: refuses downshifts that would over-rev past redline +200 rpm (in auto **and** PDK manual).
+
+**Manual modes**
+- **Sequential paddles**: a PDK manual mode with the same protections.
+- **H-pattern with clutch pedal** (for wheel users, a setting): no protection. A wrong gear can **money-shift**, which reports `OverRevSeverity` to Phase 8. Gear grind when shifting without the clutch (event plus a damage tick). Neutral, reverse, and a **park lock** (pawl; engages below 2 km/h).
+
+**Tests**
+- Every gear's top speed at redline matches `rpm·2π·Re/(60·ratio·FD)` (unit test) and the cited per-gear speeds within ±2 %.
+- The clutch-lock solver shows no chatter over a 60 s idle in gear with the brake held (PDK opens the clutch below creep).
+- Shift time measured from telemetry matches the configured time ±10 ms.
+- A money shift in H-pattern mode sets the over-rev flag; the same request in PDK is refused.
+
+## 4.5 `feat/phys-differentials`
+Generic `FDSDifferential` with a type enum:
+- **Open:** equal torque split; speed difference is free.
+- **Clutch-pack LSD** (992 Carrera rear, ⚠ check: base Carrera may be open with PTV as an option; the data file selects):
+  - Locking torque `T_lock = T_preload + tan-ramp factor·|T_input|`, with separate **power** and **coast** ramp angles.
+  - Implemented as a clutch between the axles using the same implicit lock/slip solver as 4.4.
+- **Locked** (spool): rigid coupling.
+- **Viscous:** `T_lock = c·Δω^n`.
+- **Torsen:** torque bias ratio (TBR); bias up to TBR × the low-traction side's torque.
+- **Electronic (PTV-style):** wheel-brake-based torque vectoring, a hook for Phase 7.
+- **AWD centre coupling** (for later cars): a clutch-based on-demand coupling with a slip-dependent or controlled lock, and front/rear split.
+
+**Tests**
+- Open diff with one wheel on ice: the other wheel gets the same (tiny) torque.
+- LSD: torque difference equals T_lock at the measured input (unit).
+- Coast versus power asymmetry is visible in telemetry on corner entry and exit.
+- Torsen bias ≤ TBR.
+
+## 4.6 `feat/phys-driveline`
+- Chain: engine inertia ↔ clutch ↔ gearbox (reflected inertia per gear) ↔ final drive ↔ diff ↔ **half-shafts** (torsional spring-damper, k ≈ ⚠ 5–10 kNm/rad, c tuned) ↔ wheel and disc inertia ↔ tyre.
+- **Coupled solve per substep:** form the small linear system for the locked/slipping states (clutch, diff), solve for angular velocities implicitly, then update the shaft wind-up. The implementation keeps it at ≤ 6 degrees of freedom so it's cheap.
+- **Efficiency:** gear-dependent mechanical efficiency (direct gear highest), plus final drive and diff losses. Total about 85–90 % at the wheels (⚠ checked against dyno wheel/crank ratios if published).
+- Effects that must emerge on their own: **shift shunt** (shaft oscillation after a quick shift), **wheel hop** on a hard launch with TCS off on high grip, and the **engine-braking** rear-step-out lift-off effect.
+
+**Tests**
+- Energy conservation: with no losses and no tyre slip, driveline kinetic energy plus work equals engine work within 0.5 %.
+- A launch with wheel hop shows ~10–15 Hz oscillation in telemetry when shaft damping is reduced (proves the dynamics exist), and none at the default damping.
+- No instability at 2 kHz across all gears (eigenvalue check in a unit test).
+
+## Phase report card (Phase 4 rows)
+| Test | Target (cited) | Tolerance |
+|---|---|---|
+| Wheel torque curve on the virtual dyno | dyno × ratios × efficiency | ±3 % |
+| 0–100 km/h | published | ±5 % |
+| 0–200 km/h | published | ±5 % |
+| ¼ mile time and trap speed | published | ±5 % / ±3 % |
+| Per-gear top speed at redline | computed from the cited ratios | ±2 % |
+| WLTP-phase cruise consumption | WLTP | ±10 % |
+
+(Acceleration numbers are final only after Phase 6 aero; this phase reports them provisionally.)
+
+## Your play-test checklist
+1. Launch hard with TCS off. You get wheelspin, and the rear steps out on a lift.
+2. Do paddle shifts up and down. Downshifts blip, and a too-early downshift is refused.
+3. Switch to H-pattern mode and stall the car, then try a money shift (it'll log damage, which matters later).
+4. Watch turbo lag on the overlay at 2,000 vs 5,000 rpm.
+5. Drive until the fuel warning comes on and see the range estimate.
+
+## Exit criteria
+- [ ] Every branch merged, Phase 4 report-card rows green (provisional for acceleration).
+- [ ] `Docs/Physics/04-powertrain.md` is complete.

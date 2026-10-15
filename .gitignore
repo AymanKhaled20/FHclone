@@ -1,0 +1,27 @@
+# Unreal generated
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/Windows/
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+*.sdf
+*.VC.db
+*.opensdf
+
+# Python and tool output
+__pycache__/
+*.pyc
+Tools/**/out/
+
+# OS
+Thumbs.db
+Desktop.ini
