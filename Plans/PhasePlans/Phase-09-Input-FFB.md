@@ -42,7 +42,7 @@ First-class control on keyboard, gamepad and steering wheel, with **force feedba
 
 ## 9.3 `feat/input-wheel`
 - Device layer `FDSWheelDevice`: **DirectInput 8** (most wheels and FFB) via a small module, `DriveSimInputDevices`, implementing `IInputDevice`.
-  - Raw Input plugin as a fallback for axes only.
+  - GameInput (`GameInputWindows` plugin) as a fallback for axes only. RawInput is deprecated in UE 5.8.
   - Supported and tested: Logitech G29/G920/G923/G Pro, Thrustmaster T150/T300/T-GT, Fanatec CSL/DD (via DirectInput).
 - **Axes:** wheel, throttle, brake, clutch, handbrake (separate devices supported). Pedal inversion, combined/separate axes, and per-pedal deadzones and gamma.
 - **H-pattern shifter** (separate device) gear positions map to Gear1–7/R. With no gear engaged, it's neutral.

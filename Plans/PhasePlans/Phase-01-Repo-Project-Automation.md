@@ -34,7 +34,7 @@ A clean git repo holding a three-module UE 5.8 C++ project, a headless editor sc
   - `DriveSimPhysics` (Runtime, **PreDefault**, so it loads first)
   - `DriveSimEditor` (Editor)
   - `DriveSimTests` (DeveloperTool)
-- Plugins: `ChaosVehiclesPlugin` (reference only), `Metasound`, `PCG`, `PythonScriptPlugin`, `EditorScriptingUtilities`, `GeometryScripting`, `ChaosCaching`, `GeometryCollectionPlugin`, `Niagara`, `EnhancedInput`, `RawInput`, `CommonUI`, `ModelingToolsEditorMode`, `MassGameplay`, `MassAI` (for City Sample later), `GameplayCameras`, `AnimationWarping`, `MotionWarping`, `PoseSearch` (for Motion Matching later).
+- Plugins: `ChaosVehiclesPlugin` (reference only), `Metasound`, `PCG`, `PythonScriptPlugin`, `EditorScriptingUtilities`, `GeometryScripting`, `ChaosCaching`, `GeometryCollectionPlugin`, `Niagara`, `EnhancedInput`, `GameInputWindows` (replaces `RawInput`, deprecated in 5.8), `CommonUI`, `ModelingToolsEditorMode`, `MassGameplay`, `MassAI` (for City Sample later), `GameplayCameras`, `AnimationWarping`, `MotionWarping`, `PoseSearch` (for Motion Matching later).
 - `Source/DriveSim.Target.cs`, `DriveSimEditor.Target.cs` (IncludeOrderVersion Latest, BuildSettingsVersion Latest).
 - `Source/DriveSimPhysics/DriveSimPhysics.Build.cs`: depends only on `Core`, `CoreUObject`, `Engine`, `PhysicsCore`, `Chaos`. The pure-math folder `Public/Sim/` must **not** include Engine headers (a header-check test enforces this).
 - `Source/DriveSimPhysics/Public/Sim/DSUnits.h`: cm↔m, rad↔deg, km/h↔m/s, rpm↔rad/s conversions, all `constexpr`.
@@ -54,6 +54,11 @@ A clean git repo holding a three-module UE 5.8 C++ project, a headless editor sc
 
 **Done when** a clean build plus the headless launch both succeed.
 **Your checklist:** open `DriveSim.uproject` in the editor and confirm it opens with no "missing module" prompts.
+
+**As built (2026-10-15):**
+- `DriveSimTests` is added to the `.uproject` in 1.3, alongside its source, so this branch holds only the scaffold.
+- The default map setting moves to 1.2, where `Maps/Sandbox` is created (setting it now would point at a missing map).
+- Rendering targets DX12 SM6 (Nanite and Virtual Shadow Maps need it; the 1660 Ti supports it).
 
 ## 1.2 `feat/editor-automation`
 **Files**
