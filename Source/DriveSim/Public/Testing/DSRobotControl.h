@@ -53,6 +53,7 @@ namespace DS::Robot
 	{
 		double Kp = 0.0, Ki = 0.0, Kd = 0.0;
 		double IntegralLimit = 1e9; // clamp on Ki * integral
+		double OutputMin = -1e9, OutputMax = 1e9; // the actuator's range; the integral holds while the output is beyond it
 		double Integral = 0.0, Prev = 0.0;
 		bool bHasPrev = false;
 
@@ -138,7 +139,7 @@ namespace DS::Robot
 		double SteerRate = 2.5;      // normalised units per second
 		double ThrottleRate = 2.0;   // per second
 		FPid Lateral = { 0.04, 0.02, 0.0, 0.05 };  // rad per m of lateral error
-		FPid Speed = { 0.12, 0.04, 0.0, 0.5 };     // pedal per m/s of speed error
+		FPid Speed = { 0.12, 0.04, 0.0, 0.5, -1.0, 1.0 }; // pedal per m/s of speed error; brake is negative
 	};
 
 	class DRIVESIM_API FManoeuvreRunner

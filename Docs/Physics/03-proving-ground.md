@@ -91,8 +91,23 @@ Open the console (`~`) and type one of these:
 | `ds.robot <name>` | Teleports the car to the start, settles it for `ds.robot.settle` seconds (default 1), and runs the manoeuvre |
 | `ds.robot demo` | Runs the skidpad, slalom, lane change and straight back to back |
 | `ds.robot stop` | Stops the robot and gives the keyboard back |
+| `ds.robot.record 1` | Records physics telemetry for each run that follows, to `Saved/Telemetry/<time>_robot_<name>.dstl` |
 
 The status line shows phase, speed, lateral error and progress. The result (passed/failed, max and RMS lateral error, top speed) stays on screen and is logged under `LogDSRobot`.
+
+The speed hold is a PI controller with anti-windup: the integral holds while the pedal is saturated. Without it, the full-throttle launch overshot the skidpad's 45 km/h by 10 km/h; now it overshoots by about 4 km/h.
+
+### Telemetry plots
+To record and plot every manoeuvre headless:
+```powershell
+.\Tools\run_tests.ps1 -NoBuild -Filter DriveSim.Sim.Robot -PreCmds "ds.robot.record 1"
+Get-ChildItem Saved\Telemetry\*robot_*.dstl | ForEach-Object { py -3 Tools\Analysis\plot_run.py $_.FullName }
+```
+Each run gives about 6–26 MB of telemetry and a PNG next to it, with panels for speed, the g-g diagram, and tyre force against slip.
+
+On the placeholder car the plots show the following. Phases 3, 4 and 7 replace these behaviours.
+- **Launch wheelspin.** The rear slip ratio goes far past 1 on every standing start.
+- **Sine-with-dwell spin.** The car spins at 0.3 steer and 80 km/h, with slip angles near 70°. There is no ESC yet; the run still passes because it stays on the course.
 
 ### Tests
 - **`DriveSim.Unit.Robot.Control`** covers the path projection sign, wrap-around, pure-pursuit sign and circle curvature, the steer-pattern shapes, the PID clamp, and the phase transitions.

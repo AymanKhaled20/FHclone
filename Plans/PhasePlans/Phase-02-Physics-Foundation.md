@@ -224,6 +224,6 @@ Any spike finding that changes this plan updates this file before coding continu
 | Missing published data | ⚠ estimates with a documented method, later adjusted only against *other* cited measurements. |
 
 ## Exit criteria
-- [ ] Every test in this file is green in `run_tests.ps1`.
-- [ ] The placeholder car drives all proving-ground areas under robot control and telemetry plots are produced.
-- [ ] `Docs/Physics/00-architecture.md` and `01-wheel-integration.md` are written.
+- [x] Every test in this file is green in `run_tests.ps1`.
+- [x] The placeholder car drives all proving-ground areas under robot control and telemetry plots are produced (`ds.robot.record 1`, see `Docs/Physics/03-proving-ground.md`).
+- [x] `Docs/Physics/00-architecture.md` and `01-wheel-integration.md` are written.

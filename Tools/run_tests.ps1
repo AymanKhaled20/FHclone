@@ -8,11 +8,15 @@
   Exits non-zero if anything fails or no tests ran.
 .PARAMETER Filter
   Automation test filter (default: DriveSim). Examples: DriveSim.Unit, DriveSim.Smoke.
+.PARAMETER PreCmds
+  Console commands run before the tests, comma separated. Example: 'ds.robot.record 1' records telemetry for
+  every robot run (then plot them with Tools/Analysis/plot_run.py).
 .EXAMPLE
   .\Tools\run_tests.ps1 -Filter DriveSim.Unit
 #>
 param(
     [string]$Filter = 'DriveSim',
+    [string]$PreCmds = '',
     [switch]$NoBuild
 )
 $ErrorActionPreference = 'Stop'
@@ -45,7 +49,8 @@ $ReportDir = Join-Path $Root 'Saved\TestReport'
 if (Test-Path $ReportDir) { Remove-Item $ReportDir -Recurse -Force }
 $LogFile = Join-Path $Root 'Saved\Logs\run_tests.log'
 Write-Host "Running automation tests '$Filter' (log: $LogFile)"
-& $EditorCmd $UProject "-ExecCmds=Automation RunTests $Filter" -unattended -nullrhi -nosplash -nop4 -NoSound `
+$Exec = if ($PreCmds) { "$PreCmds,Automation RunTests $Filter" } else { "Automation RunTests $Filter" }
+& $EditorCmd $UProject "-ExecCmds=$Exec" -unattended -nullrhi -nosplash -nop4 -NoSound `
     "-ReportExportPath=$ReportDir" "-abslog=$LogFile" -TestExit="Automation Test Queue Empty" | Out-Null
 
 $Index = Join-Path $ReportDir 'index.json'

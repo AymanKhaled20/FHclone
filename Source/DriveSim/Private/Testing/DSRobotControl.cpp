@@ -97,15 +97,21 @@ namespace DS::Robot
 
 	double FPid::Update(double Error, double Dt)
 	{
-		Integral += Error * Dt;
+		const double Deriv = (bHasPrev && Dt > 0.0) ? (Error - Prev) / Dt : 0.0;
+		Prev = Error;
+		bHasPrev = true;
+		// Anti-windup: stop integrating while the output is saturated in the direction the error pushes.
+		const double Unintegrated = Kp * Error + Ki * Integral + Kd * Deriv;
+		const bool bSaturated = (Unintegrated >= OutputMax && Error > 0.0) || (Unintegrated <= OutputMin && Error < 0.0);
+		if (!bSaturated)
+		{
+			Integral += Error * Dt;
+		}
 		if (Ki > 0.0)
 		{
 			const double Max = IntegralLimit / Ki;
 			Integral = Clamp(Integral, -Max, Max);
 		}
-		const double Deriv = (bHasPrev && Dt > 0.0) ? (Error - Prev) / Dt : 0.0;
-		Prev = Error;
-		bHasPrev = true;
 		return Kp * Error + Ki * Integral + Kd * Deriv;
 	}
 

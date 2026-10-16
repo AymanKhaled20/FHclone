@@ -1,5 +1,6 @@
 #include "Testing/DSTestDriver.h"
 
+#include "Components/DSTelemetryRecorder.h"
 #include "Components/DSVehicleSimComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/Engine.h"
@@ -88,6 +89,8 @@ namespace
 	}
 
 	TAutoConsoleVariable<int32> CVarRobotSettle(TEXT("ds.robot.settle"), 1, TEXT("Seconds the car settles after a robot teleport."));
+	TAutoConsoleVariable<int32> CVarRobotRecord(TEXT("ds.robot.record"), 0,
+		TEXT("1: record physics telemetry (Saved/Telemetry/<time>_robot_<name>.dstl) for every robot run."));
 }
 
 UDSTestDriver::UDSTestDriver()
@@ -194,8 +197,10 @@ void UDSTestDriver::Start(const FManoeuvre& Manoeuvre, bool bTeleport)
 	if (!Pawn) { UE_LOG(LogDSRobot, Error, TEXT("UDSTestDriver needs an ADSVehiclePawn owner")); return; }
 	const DS::FDSVehicleParams& P = Pawn->GetSim()->GetParams();
 	const double Wheelbase = P.Wheels[DS::FL].Hardpoint.X - P.Wheels[DS::RL].Hardpoint.X;
+	StopTelemetry();
 	Runner = MakeUnique<FManoeuvreRunner>(Manoeuvre, Wheelbase, P.Steering.MaxWheelAngle);
 	bReported = false;
+	bRunStarted = false;
 	if (!bRestoreKeyboard && Pawn->bKeyboardDriving)
 	{
 		bRestoreKeyboard = true;
@@ -234,8 +239,16 @@ bool UDSTestDriver::StartNextQueued()
 	return false;
 }
 
+void UDSTestDriver::StopTelemetry()
+{
+	ADSVehiclePawn* Pawn = GetPawn();
+	if (bRecording && Pawn && Pawn->GetTelemetry()) { Pawn->GetTelemetry()->StopRecording(); }
+	bRecording = false;
+}
+
 void UDSTestDriver::Stop()
 {
+	StopTelemetry();
 	Queue.Reset();
 	Runner.Reset();
 	if (ADSVehiclePawn* Pawn = GetPawn())
@@ -250,6 +263,7 @@ void UDSTestDriver::Stop()
 
 void UDSTestDriver::OnFinished()
 {
+	StopTelemetry();
 	const FResult& R = Runner->GetResult();
 	const FString Line = FString::Printf(TEXT("robot: '%hs' %s in %.1f s - max lateral %.2f m, RMS %.3f m, top %.0f km/h, %.0f m%s%hs"),
 		Runner->GetManoeuvre().Name.c_str(), R.bPassed ? TEXT("PASSED") : TEXT("FAILED"), R.Duration, R.MaxLateral, R.RmsLateral,
@@ -285,6 +299,15 @@ void UDSTestDriver::TickComponent(float DeltaTime, ELevelTick TickType, FActorCo
 		Hold.Brake = 1.0;
 		Pawn->GetSim()->SetDriverInputs(Hold);
 		return;
+	}
+	if (!bRunStarted)
+	{
+		// The run starts once the car has settled; telemetry covers the run only.
+		bRunStarted = true;
+		if (CVarRobotRecord.GetValueOnGameThread() != 0 && Pawn->GetTelemetry())
+		{
+			bRecording = Pawn->GetTelemetry()->StartRecording(FString::Printf(TEXT("robot_%hs"), Runner->GetManoeuvre().Name.c_str()));
+		}
 	}
 	const DS::FVec3d Fwd = S.Chassis.Rotation.Rotate({ 1.0, 0.0, 0.0 });
 	FVehicleSample Sample;
