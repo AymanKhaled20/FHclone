@@ -76,6 +76,11 @@ A clean git repo holding a three-module UE 5.8 C++ project, a headless editor sc
 **Done when** running `sandbox_map.py` twice gives an identical level (no duplicates), and a screenshot script produces a PNG.
 **Your checklist:** open Sandbox, check it looks right and press Play (you'll get a default spectator pawn).
 
+**As built (2026-10-15):**
+- `build_lighting_and_hlods()` is deferred to Phase 14: Lumen needs no light baking, and HLODs only apply to World Partition maps.
+- Added `scripts/dump_level.py` (actor manifest for the idempotency check) and `scripts/screenshot.py`.
+- The default map is set to Sandbox here (moved from 1.1).
+
 ## 1.3 `feat/test-harness`
 **Files**
 - `Source/DriveSimTests/`: an Automation Spec base `FDSSpec` plus helpers `SpawnTestWorld()` and `TickWorldFixed(seconds, dt)`.
