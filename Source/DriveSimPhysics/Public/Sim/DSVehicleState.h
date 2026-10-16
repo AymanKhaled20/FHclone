@@ -1,0 +1,60 @@
+#pragma once
+
+// Dynamic state of a vehicle. The chassis part is read from Chaos at the start of every step;
+// everything else is owned and integrated by FDSVehicleModel. Pure C++.
+
+#include "Sim/DSMath.h"
+#include "Sim/DSVehicleParams.h"
+
+#include <cstdint>
+
+namespace DS
+{
+	struct FDSChassisState
+	{
+		FVec3d Position;        // body origin, world, m
+		FQuatd Rotation;
+		FVec3d CoGPosition;     // world, m
+		FVec3d LinearVelocity;  // world, m/s (of the CoG)
+		FVec3d AngularVelocity; // world, rad/s
+
+		FVec3d BodyToWorld(const FVec3d& Local) const { return Position + Rotation.Rotate(Local); }
+		FVec3d PointVelocity(const FVec3d& WorldPoint) const
+		{
+			return LinearVelocity + Cross(AngularVelocity, WorldPoint - CoGPosition);
+		}
+	};
+
+	struct FDSWheelState
+	{
+		FRadPerSec Omega = 0.0;     // spin rate, + rolls forward
+		FRadians SpinAngle = 0.0;   // visual only, wrapped to [0, 2pi)
+		FRadians SteerAngle = 0.0;
+		bool bLocked = false;       // brake friction clamped spin to zero this step
+
+		bool bContact = false;
+		FVec3d ContactPoint;
+		FVec3d ContactNormal = { 0.0, 0.0, 1.0 };
+		int SurfaceId = 0;
+
+		FMetres Compression = 0.0;  // 0 = full extension
+		double CompressionVelocity = 0.0;
+		FNewtons Fz = 0.0;
+		FNewtons Fx = 0.0;          // along the wheel heading, in the road plane
+		FNewtons Fy = 0.0;          // to the wheel's right, in the road plane
+		double SlipRatio = 0.0;
+		FRadians SlipAngle = 0.0;
+		FNewtonMetres DriveTorque = 0.0;
+		FNewtonMetres BrakeTorque = 0.0;
+	};
+
+	struct FDSVehicleState
+	{
+		std::int64_t StepIndex = 0;
+		FSeconds SimTime = 0.0;
+		FDSChassisState Chassis;
+		FDSWheelState Wheels[NumWheels];
+		FVec3d AeroForce;
+		double FuelMassKg = 0.0;
+	};
+}

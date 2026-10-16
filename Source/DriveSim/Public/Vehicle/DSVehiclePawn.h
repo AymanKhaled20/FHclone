@@ -1,0 +1,57 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Pawn.h"
+#include "Sim/DSVehicleParams.h"
+#include "DSVehiclePawn.generated.h"
+
+class UBoxComponent;
+class UCameraComponent;
+class USpringArmComponent;
+class UStaticMeshComponent;
+class UDSVehicleSimComponent;
+
+// Phase 2 box-car: a physics-simulating box chassis driven by UDSVehicleSimComponent, with visual wheels
+// placed from the sim state. Keyboard driving here is temporary until Enhanced Input in Phase 9.
+UCLASS()
+class DRIVESIM_API ADSVehiclePawn : public APawn
+{
+	GENERATED_BODY()
+
+public:
+	ADSVehiclePawn();
+
+	virtual void Tick(float DeltaSeconds) override;
+
+	UDSVehicleSimComponent* GetSim() const { return Sim; }
+
+	// When false, inputs are set by code (tests, robot drivers) instead of the keyboard.
+	UPROPERTY(EditAnywhere, Category = "DriveSim|Vehicle")
+	bool bKeyboardDriving = true;
+
+protected:
+	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
+	TObjectPtr<UBoxComponent> Chassis;
+
+	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
+	TObjectPtr<UStaticMeshComponent> Body;
+
+	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
+	TObjectPtr<UStaticMeshComponent> WheelMeshes[DS::NumWheels];
+
+	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
+	TObjectPtr<UDSVehicleSimComponent> Sim;
+
+	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Camera")
+	TObjectPtr<USpringArmComponent> CameraArm;
+
+	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Camera")
+	TObjectPtr<UCameraComponent> Camera;
+
+private:
+	void UpdateKeyboardInputs(float DeltaSeconds);
+	void UpdateWheelVisuals();
+
+	float SteerSmoothed = 0.f;
+	int32 Gear = 1;
+};
