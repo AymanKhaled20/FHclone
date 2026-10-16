@@ -25,3 +25,6 @@ Tools/**/out/
 # OS
 Thumbs.db
 Desktop.ini
+
+# Stray hook copies (git-lfs on Windows can treat a /dev/null hooks path as a folder)
+/dev/
