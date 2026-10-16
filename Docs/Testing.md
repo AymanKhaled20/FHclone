@@ -14,11 +14,16 @@ The runner prints a pass/fail table and exits non-zero on any failure, or if no 
 | Build (`Tools/build.ps1`) | The editor target compiles, with no warnings from `Source/` |
 | `DriveSim.Unit.*` | Pure-math tests (no world), fast |
 | `DriveSim.Smoke.*` | Map loading and world ticking |
+| `DriveSim.Sim.*` | Vehicle simulation in a headless world: rest, free roll, determinism, frame-rate independence |
 
 ## Writing tests
 - Tests live in `Source/DriveSimTests/Private/`: `Unit/` for math, `Smoke/` for worlds and maps.
 - Name them `DriveSim.<Group>.<Name>` so the filters pick them up.
-- `DSTestHelpers.h` has `NearlyEqual`, `WithinPercent`, and `FTestWorld` / `SpawnTestWorld()`: a throwaway game world with `TickFixed(seconds, dt)`.
+- `DSTestHelpers.h` has `NearlyEqual`, `WithinPercent`, and `FTestWorld` / `SpawnTestWorld()`: a throwaway game world with `Tick(dt)` and `TickFixed(seconds, dt)`.
+  - The world begins play and simulates physics.
+  - Each tick advances `GFrameCounter` and pumps game-thread tasks, as the engine loop does.
+  - Destroying the world calls EndPlay first.
+  - Always tick through these helpers, not `UWorld::Tick` directly: with a direct call, actors and physics tick only on the first frame.
 - Simple tests use `IMPLEMENT_SIMPLE_AUTOMATION_TEST`; grouped ones use `BEGIN_DEFINE_SPEC` (see `Smoke/SmokeSpec.cpp`).
 
 ## Report cards

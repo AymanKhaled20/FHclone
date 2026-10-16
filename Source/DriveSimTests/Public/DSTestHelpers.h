@@ -22,6 +22,9 @@ namespace DS::Test
 		// Ticks the world in fixed steps of Dt seconds for Seconds of game time. Returns the number of ticks.
 		int32 TickFixed(double Seconds, double Dt);
 
+		// One world tick of Dt seconds, then pumps game-thread tasks as the engine loop would.
+		void Tick(double Dt);
+
 	private:
 		UWorld* World = nullptr;
 	};

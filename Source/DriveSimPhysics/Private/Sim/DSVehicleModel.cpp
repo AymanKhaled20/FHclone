@@ -1,0 +1,147 @@
+#include "Sim/DSVehicleModel.h"
+
+#include "Sim/Subsystems/DSPlaceholderDrive.h"
+#include "Sim/Subsystems/DSPlaceholderSuspension.h"
+#include "Sim/Subsystems/DSPlaceholderTyre.h"
+#include "Sim/Subsystems/DSWheelIntegrator.h"
+
+namespace DS
+{
+	namespace
+	{
+		constexpr double TwoPi = 6.28318530717958647692;
+
+		// Per-wheel values fixed for the duration of one step (the chassis does not move during the substeps).
+		struct FWheelFrame
+		{
+			FVec3d Forward; // wheel heading projected on the road plane
+			FVec3d Right;
+			double Vx = 0.0;
+			double Vy = 0.0;
+		};
+	}
+
+	FDSVehicleModel::FDSVehicleModel(const FDSVehicleParams& InParams)
+		: Params(InParams)
+	{
+		Reset();
+	}
+
+	void FDSVehicleModel::Reset()
+	{
+		State = FDSVehicleState();
+		State.FuelMassKg = Params.Fuel.TankLitres * Params.Fuel.DensityKgPerLitre;
+	}
+
+	void FDSVehicleModel::Step(FSeconds Dt, const FDSVehicleInputs& Inputs, const IDSContactProvider& Contact, FDSForceAccumulator& Out)
+	{
+		Out.Reset();
+		if (Dt <= 0.0) { return; }
+
+		const FDSChassisState& Chassis = State.Chassis;
+		const FVec3d Up = Chassis.Rotation.Rotate({ 0.0, 0.0, 1.0 });
+		const FVec3d BodyForward = Chassis.Rotation.Rotate({ 1.0, 0.0, 0.0 });
+		const FDSSuspensionParams& Susp = Params.Suspension;
+
+		// 2. Steering -> wheel steer angles.
+		const double Steer = Clamp(Inputs.Steer, -1.0, 1.0) * Params.Steering.MaxWheelAngle;
+		for (int i = 0; i < NumWheels; ++i)
+		{
+			State.Wheels[i].SteerAngle = Params.Wheels[i].bSteered ? Steer : 0.0;
+		}
+
+		// 3. Contact query and 4. suspension -> Fz.
+		for (int i = 0; i < NumWheels; ++i)
+		{
+			const FDSWheelParams& WP = Params.Wheels[i];
+			FDSWheelState& W = State.Wheels[i];
+			const FVec3d Origin = Chassis.BodyToWorld(WP.Hardpoint);
+			const FDSContactPatch Patch = Contact.QueryWheel(i, Origin, -Up, Susp.RestLength + WP.Radius, WP.Radius, WP.Width);
+
+			const double PrevCompression = W.Compression;
+			W.bContact = Patch.bHit;
+			W.Compression = Patch.bHit ? std::max(Susp.RestLength + WP.Radius - Patch.Distance, 0.0) : 0.0;
+			W.CompressionVelocity = W.bContact ? (W.Compression - PrevCompression) / Dt : 0.0;
+			W.ContactPoint = Patch.bHit ? Patch.Point : Origin - Up * (Susp.RestLength + WP.Radius);
+			W.ContactNormal = Patch.bHit ? Patch.Normal : Up;
+			W.SurfaceId = Patch.SurfaceId;
+			W.Fz = W.bContact ? EvalPlaceholderSuspension(Susp, W.Compression, W.CompressionVelocity) : 0.0;
+		}
+
+		// 5. Aero: drag only until Phase 6.
+		const FVec3d V = Chassis.LinearVelocity;
+		State.AeroForce = V * (-0.5 * Params.Aero.AirDensity * Params.Aero.DragArea * V.Length());
+
+		// 6. Powertrain torque -> driven wheels.
+		int NumDriven = 0;
+		double DrivenOmega = 0.0;
+		for (int i = 0; i < NumWheels; ++i)
+		{
+			if (Params.Wheels[i].bDriven) { ++NumDriven; DrivenOmega += State.Wheels[i].Omega; }
+		}
+		const double AxleTorque = NumDriven > 0 ? EvalPlaceholderDriveTorque(Params.Drive, Inputs, DrivenOmega / NumDriven) : 0.0;
+
+		// 7. Brake torque requests (Phase 7 aids will modulate these per wheel).
+		FWheelFrame Frames[NumWheels];
+		for (int i = 0; i < NumWheels; ++i)
+		{
+			const FDSWheelParams& WP = Params.Wheels[i];
+			FDSWheelState& W = State.Wheels[i];
+			W.DriveTorque = WP.bDriven ? AxleTorque / NumDriven : 0.0;
+			W.BrakeTorque = EvalPlaceholderBrakeTorque(Params.Brakes, WP, i < 2, Inputs);
+
+			const FVec3d Heading = FQuatd::FromAxisAngle(Up, W.SteerAngle).Rotate(BodyForward);
+			FWheelFrame& F = Frames[i];
+			F.Forward = (Heading - W.ContactNormal * Dot(Heading, W.ContactNormal)).Normalized();
+			F.Right = Cross(W.ContactNormal, F.Forward);
+			const FVec3d Vp = Chassis.PointVelocity(W.ContactPoint);
+			F.Vx = Dot(Vp, F.Forward);
+			F.Vy = Dot(Vp, F.Right);
+		}
+
+		// 8. Substeps: tyre slip -> tyre forces -> implicit wheel spin. Forces are averaged over the step.
+		const double SubDt = Dt / NumSubsteps;
+		double SumFx[NumWheels] = {};
+		double SumFy[NumWheels] = {};
+		for (int Sub = 0; Sub < NumSubsteps; ++Sub)
+		{
+			for (int i = 0; i < NumWheels; ++i)
+			{
+				const FDSWheelParams& WP = Params.Wheels[i];
+				FDSWheelState& W = State.Wheels[i];
+				const FWheelFrame& F = Frames[i];
+
+				const FDSTyreForces T0 = EvalPlaceholderTyre(Params.Tyre, F.Vx, F.Vy, W.Omega, WP.Radius, W.Fz);
+				const double RollingTorque = Params.Tyre.RollingResistance * W.Fz * WP.Radius;
+				const FDSWheelSpinResult Spin = IntegrateWheelSpin(W.Omega, WP.Inertia, SubDt, W.DriveTorque,
+					WP.Radius * T0.Fx, WP.Radius * T0.DFxDOmega, W.BrakeTorque + RollingTorque);
+				W.Omega = Spin.Omega;
+				W.bLocked = Spin.bLocked;
+
+				const FDSTyreForces T1 = EvalPlaceholderTyre(Params.Tyre, F.Vx, F.Vy, W.Omega, WP.Radius, W.Fz);
+				SumFx[i] += T1.Fx;
+				SumFy[i] += T1.Fy;
+				W.SlipRatio = T1.SlipRatio;
+				W.SlipAngle = T1.SlipAngle;
+
+				W.SpinAngle = std::fmod(W.SpinAngle + W.Omega * SubDt, TwoPi);
+				if (W.SpinAngle < 0.0) { W.SpinAngle += TwoPi; }
+			}
+		}
+
+		// 9. Sum forces at the contact points plus aero, and 10. write the accumulator.
+		for (int i = 0; i < NumWheels; ++i)
+		{
+			FDSWheelState& W = State.Wheels[i];
+			W.Fx = SumFx[i] / NumSubsteps;
+			W.Fy = SumFy[i] / NumSubsteps;
+			if (!W.bContact) { continue; }
+			const FWheelFrame& F = Frames[i];
+			Out.AddForceAtPoint(W.ContactNormal * W.Fz + F.Forward * W.Fx + F.Right * W.Fy, W.ContactPoint);
+		}
+		Out.AddForceAtPoint(State.AeroForce, Chassis.CoGPosition);
+
+		++State.StepIndex;
+		State.SimTime += Dt;
+	}
+}

@@ -1,6 +1,6 @@
 # Phase 2: Physics foundation & validation lab
 
-**Status:** ⏳ · **Depends on:** Phase 1 · **Unlocks:** Phases 3–8, 10
+**Status:** 🔄 2.1 in review · **Depends on:** Phase 1 · **Unlocks:** Phases 3–8, 10
 
 ## Goal
 Build the skeleton that every later physics feature plugs into:
@@ -32,10 +32,15 @@ Confirm on UE 5.8:
 
 Any spike finding that changes this plan updates this file before coding continues.
 
+> **Spike result (2026-10-16):** all four confirmed; details in `Docs/Physics/00-architecture.md`.
+> - Scene queries use **option A**: world line traces from the physics thread, as Chaos Vehicles does. Option B isn't needed.
+> - Determinism holds exactly: 0 m apart after 60 s and about 1.1 km of driving.
+> - Two changes to this plan: the chassis must **never sleep**, and Unreal's default **linear damping is set to 0**.
+
 ### Step 2: pure sim core (`Source/DriveSimPhysics/Public/Sim/`, no UObjects)
 | File | Contents |
 |---|---|
-| `DSMath.h` | `FVec3d` wrappers over `FVector` math with explicit SI-unit typedefs, plus `Lerp`, `Clamp`, `SmoothStep` and `LookupTable1D/2D` (linear interpolation, clamped). |
+| `DSMath.h` | Our own `FVec3d` and `FQuatd` (not `FVector` wrappers, because the purity rule bans engine headers), SI-unit typedefs, plus `Lerp`, `Clamp`, `SmoothStep` and `LookupTable1D/2D` (linear interpolation, clamped). |
 | `DSVehicleParams.h` | `FDSVehicleParams`, the full static definition: chassis, wheels[4], tyre, engine, gearbox, diff, brakes, suspension, aero and fuel sub-structs. **Plain data only.** |
 | `DSVehicleState.h` | `FDSVehicleState`: chassis kinematics (read from Chaos each step), wheels[4] (ω, steer angle, contact, slip, forces), plus engine, gearbox, fuel and damage states. |
 | `DSVehicleInputs.h` | `FDSVehicleInputs`: throttle, brake, clutch, steer, handbrake, gear requests, aid settings, plus a **step index** for determinism. |
@@ -86,6 +91,14 @@ Any spike finding that changes this plan updates this file before coding continu
 | Sim: frame-rate independence | Rendering at 30, 60 and 144 fps gives identical physics results (physics is fixed-step). |
 
 **Your checklist:** drive the box-car in Sandbox with the keyboard (temporary input). It accelerates, brakes, steers, and doesn't jitter when stopped.
+
+**As built (2.1):**
+- `Sim/Subsystems/DSWheelIntegrator.h` holds the implicit spin step on its own, so it can be unit-tested.
+- One sim callback per vehicle; a shared manager is deferred until traffic needs it (Phase 20).
+- The chassis transform uses Chaos async interpolation. Wheel visuals use the latest 2 ms snapshot.
+- CCD is always on, rather than only above 30 m/s.
+- `DS::Test::FTestWorld` now does what the engine loop normally does: begins play, advances `GFrameCounter`, enables physics and calls EndPlay. Without that, headless vehicle tests don't tick.
+- The keyboard controls are W/S or the arrow keys, A/D steering, and Space for the handbrake. Hold S at a standstill to reverse.
 
 ---
 
