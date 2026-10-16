@@ -51,7 +51,7 @@ A realistic open-world driving game in the spirit of Forza Horizon, built in **U
 | # | Phase | Plan | Depends on | Status |
 |---|---|---|---|---|
 | 0 | Toolchain | [Phase-00](PhasePlans/Phase-00-Toolchain.md) | none | ✅ Done (2026-10-15) |
-| 1 | Repo, project & editor automation | [Phase-01](PhasePlans/Phase-01-Repo-Project-Automation.md) | 0 | 🔨 In progress |
+| 1 | Repo, project & editor automation | [Phase-01](PhasePlans/Phase-01-Repo-Project-Automation.md) | 0 | ✅ Done (2026-10-16) |
 | 2 | Physics foundation & validation lab | [Phase-02](PhasePlans/Phase-02-Physics-Foundation.md) | 1 | ⏳ |
 | 3 | Tyres & road contact | [Phase-03](PhasePlans/Phase-03-Tyres-Contact.md) | 2 | ⏳ |
 | 4 | Powertrain & fuel | [Phase-04](PhasePlans/Phase-04-Powertrain.md) | 2, 3 | ⏳ |
@@ -168,3 +168,4 @@ DriveSim/
 | 2026-10-15 | Master plan created from the approved plan. Twenty-two phase plans written. |
 | 2026-10-15 | Engine changed from UE 5.6 to **UE 5.8** (the version you installed). 7-Zip dropped (WinRAR is already installed). Python 3.13 used instead of 3.12 (already installed). |
 | 2026-10-15 | Phase 0 done: VS 2022 17.14 (MSVC 14.44.35229), UE 5.8.3, Python 3.13. **The project must live on a short path** (for example `C:DevDriveSim`) because UE build paths exceed the 260-character Windows limit otherwise. |
+| 2026-10-16 | Phase 1 done: three-module UE 5.8 project, headless editor scripting (Sandbox map), test harness (`run_tests.ps1`). Fresh clone builds and passes. Lessons: the editor rewrites the engine association to a machine ID; UBT can miss added or removed files (fixed in `build.ps1`). |

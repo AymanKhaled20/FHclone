@@ -1,6 +1,6 @@
 # Phase 1: Repo, project & editor automation
 
-**Status:** ⏳ · **Depends on:** Phase 0 · **Unlocks:** every other phase
+**Status:** ✅ Done (2026-10-16) · **Depends on:** Phase 0 · **Unlocks:** every other phase
 
 ## Goal
 A clean git repo holding a three-module UE 5.8 C++ project, a headless editor scripting system (so Claude can do all editor work), and a one-command test runner.
@@ -103,6 +103,6 @@ A clean git repo holding a three-module UE 5.8 C++ project, a headless editor sc
 - Tools use `py -3`: `python` on this machine is the Microsoft Store placeholder.
 
 ## Exit criteria
-- [ ] All four merges are done on `main`.
-- [ ] A fresh clone, `build.ps1` and `run_tests.ps1` all succeed.
-- [ ] MASTERPLAN status for Phase 1 set to ✅.
+- [x] All merges are done on `main` (initial commit, scaffold, editor automation, test harness, plus two small fixes).
+- [x] A fresh clone, `build.ps1` and `run_tests.ps1` all succeed (checked 2026-10-16; the LFS map restored correctly).
+- [x] MASTERPLAN status for Phase 1 set to ✅.
