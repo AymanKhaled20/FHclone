@@ -2,6 +2,7 @@
 
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
+#include "Components/DSTelemetryRecorder.h"
 #include "Components/DSVehicleSimComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -53,6 +54,7 @@ ADSVehiclePawn::ADSVehiclePawn()
 
 	Sim = CreateDefaultSubobject<UDSVehicleSimComponent>(TEXT("Sim"));
 	Sim->SetParams(Params);
+	Telemetry = CreateDefaultSubobject<UDSTelemetryRecorder>(TEXT("Telemetry"));
 
 	CameraArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
 	CameraArm->SetupAttachment(Chassis);

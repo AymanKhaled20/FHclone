@@ -9,6 +9,7 @@ class UBoxComponent;
 class UCameraComponent;
 class USpringArmComponent;
 class UStaticMeshComponent;
+class UDSTelemetryRecorder;
 class UDSVehicleSimComponent;
 
 // Phase 2 box-car: a physics-simulating box chassis driven by UDSVehicleSimComponent, with visual wheels
@@ -24,6 +25,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	UDSVehicleSimComponent* GetSim() const { return Sim; }
+	UDSTelemetryRecorder* GetTelemetry() const { return Telemetry; }
 
 	// When false, inputs are set by code (tests, robot drivers) instead of the keyboard.
 	UPROPERTY(EditAnywhere, Category = "DriveSim|Vehicle")
@@ -41,6 +43,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
 	TObjectPtr<UDSVehicleSimComponent> Sim;
+
+	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
+	TObjectPtr<UDSTelemetryRecorder> Telemetry;
 
 	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Camera")
 	TObjectPtr<USpringArmComponent> CameraArm;

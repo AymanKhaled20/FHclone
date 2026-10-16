@@ -30,6 +30,7 @@ namespace DS
 	void FDSVehicleModel::Reset()
 	{
 		State = FDSVehicleState();
+		bHasPrevVelocity = false;
 		State.FuelMassKg = Params.Fuel.TankLitres * Params.Fuel.DensityKgPerLitre;
 	}
 
@@ -39,6 +40,10 @@ namespace DS
 		if (Dt <= 0.0) { return; }
 
 		const FDSChassisState& Chassis = State.Chassis;
+		State.Inputs = Inputs;
+		State.ChassisAcceleration = bHasPrevVelocity ? (Chassis.LinearVelocity - PrevVelocity) / Dt : FVec3d();
+		PrevVelocity = Chassis.LinearVelocity;
+		bHasPrevVelocity = true;
 		const FVec3d Up = Chassis.Rotation.Rotate({ 0.0, 0.0, 1.0 });
 		const FVec3d BodyForward = Chassis.Rotation.Rotate({ 1.0, 0.0, 0.0 });
 		const FDSSuspensionParams& Susp = Params.Suspension;

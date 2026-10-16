@@ -1,0 +1,212 @@
+#include "Sim/DSTelemetry.h"
+
+#include "Sim/DSUnits.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace DS
+{
+	namespace
+	{
+		const char* const ChannelNames[] = {
+#define DS_TEL(Name, Unit) #Name,
+#define DS_TEL_WHEEL(Name, Unit) #Name "_FL", #Name "_FR", #Name "_RL", #Name "_RR",
+#include "Sim/DSTelemetryChannels.def"
+#undef DS_TEL
+#undef DS_TEL_WHEEL
+		};
+
+		const char* const ChannelUnits[] = {
+#define DS_TEL(Name, Unit) Unit,
+#define DS_TEL_WHEEL(Name, Unit) Unit, Unit, Unit, Unit,
+#include "Sim/DSTelemetryChannels.def"
+#undef DS_TEL
+#undef DS_TEL_WHEEL
+		};
+
+		static_assert(sizeof(ChannelNames) / sizeof(ChannelNames[0]) == NumTelemetryChannels, "channel name table");
+		static_assert(sizeof(FDSTelemetryFrame) == sizeof(float) * NumTelemetryChannels, "frames are written raw");
+		static_assert(sizeof(ChannelUnits) / sizeof(ChannelUnits[0]) == NumTelemetryChannels, "channel unit table");
+
+		float F(double V) { return static_cast<float>(V); }
+		float Deg(double Rad) { return static_cast<float>(Units::RadToDeg(Rad)); }
+
+		void AppendU16String(std::vector<std::uint8_t>& Out, const std::string& S)
+		{
+			const std::uint16_t Len = static_cast<std::uint16_t>(std::min<std::size_t>(S.size(), 0xFFFF));
+			Out.push_back(static_cast<std::uint8_t>(Len & 0xFF));
+			Out.push_back(static_cast<std::uint8_t>(Len >> 8));
+			Out.insert(Out.end(), S.begin(), S.begin() + Len);
+		}
+
+		void AppendU32(std::vector<std::uint8_t>& Out, std::uint32_t V)
+		{
+			for (int i = 0; i < 4; ++i) { Out.push_back(static_cast<std::uint8_t>((V >> (8 * i)) & 0xFF)); }
+		}
+	}
+
+	const char* GetTelemetryChannelName(int Channel)
+	{
+		return (Channel >= 0 && Channel < NumTelemetryChannels) ? ChannelNames[Channel] : "";
+	}
+
+	const char* GetTelemetryChannelUnit(int Channel)
+	{
+		return (Channel >= 0 && Channel < NumTelemetryChannels) ? ChannelUnits[Channel] : "";
+	}
+
+	void FillTelemetryFrame(const FDSVehicleState& S, FDSTelemetryFrame& Out)
+	{
+		using E = EDSTel;
+		const FDSChassisState& C = S.Chassis;
+		const FVec3d Fwd = C.Rotation.Rotate({ 1.0, 0.0, 0.0 });
+		const FVec3d Right = C.Rotation.Rotate({ 0.0, 1.0, 0.0 });
+		const FVec3d Up = C.Rotation.Rotate({ 0.0, 0.0, 1.0 });
+		const FVec3d VBody = C.Rotation.Unrotate(C.LinearVelocity);
+		const FVec3d ABody = C.Rotation.Unrotate(S.ChassisAcceleration) * (1.0 / Units::StandardGravity);
+		const FVec3d WBody = C.Rotation.Unrotate(C.AngularVelocity);
+
+		Out[E::Time] = F(S.SimTime);
+		Out[E::Step] = F(static_cast<double>(S.StepIndex));
+
+		Out[E::PosX] = F(C.Position.X);
+		Out[E::PosY] = F(C.Position.Y);
+		Out[E::PosZ] = F(C.Position.Z);
+		Out[E::VelX] = F(C.LinearVelocity.X);
+		Out[E::VelY] = F(C.LinearVelocity.Y);
+		Out[E::VelZ] = F(C.LinearVelocity.Z);
+		Out[E::Vx] = F(VBody.X);
+		Out[E::Vy] = F(VBody.Y);
+		Out[E::Vz] = F(VBody.Z);
+		Out[E::Speed] = F(Units::MsToKmh(C.LinearVelocity.Length()));
+		Out[E::Ax] = F(ABody.X);
+		Out[E::Ay] = F(ABody.Y);
+		Out[E::Az] = F(ABody.Z);
+		// Angles and rates share signs: Pitch + nose up, Roll + right side down, Yaw + turning right.
+		// In Unreal's frame a positive rotation about +Y lowers the nose and one about +X lifts the right side.
+		Out[E::Yaw] = Deg(std::atan2(Fwd.Y, Fwd.X));
+		Out[E::Pitch] = Deg(std::asin(Clamp(Fwd.Z, -1.0, 1.0)));
+		Out[E::Roll] = Deg(std::atan2(-Right.Z, Up.Z));
+		Out[E::RollRate] = Deg(-WBody.X);
+		Out[E::PitchRate] = Deg(-WBody.Y);
+		Out[E::YawRate] = Deg(WBody.Z);
+
+		Out[E::Throttle] = F(S.Inputs.Throttle);
+		Out[E::Brake] = F(S.Inputs.Brake);
+		Out[E::Clutch] = F(S.Inputs.Clutch);
+		Out[E::Steer] = F(S.Inputs.Steer);
+		Out[E::Handbrake] = F(S.Inputs.Handbrake);
+		Out[E::Gear] = F(S.Inputs.Gear);
+
+		double DriveTorqueSum = 0.0;
+		for (int w = 0; w < NumWheels; ++w)
+		{
+			const FDSWheelState& W = S.Wheels[w];
+			Out[TelWheel(E::Omega_FL, w)] = F(W.Omega);
+			Out[TelWheel(E::SlipRatio_FL, w)] = F(W.SlipRatio);
+			Out[TelWheel(E::SlipAngle_FL, w)] = Deg(W.SlipAngle);
+			Out[TelWheel(E::Fz_FL, w)] = F(W.Fz);
+			Out[TelWheel(E::Fx_FL, w)] = F(W.Fx);
+			Out[TelWheel(E::Fy_FL, w)] = F(W.Fy);
+			Out[TelWheel(E::SteerAngle_FL, w)] = Deg(W.SteerAngle);
+			Out[TelWheel(E::Travel_FL, w)] = F(W.Compression);
+			Out[TelWheel(E::DamperVel_FL, w)] = F(W.CompressionVelocity);
+			Out[TelWheel(E::DriveTorque_FL, w)] = F(W.DriveTorque);
+			Out[TelWheel(E::BrakeTorque_FL, w)] = F(W.BrakeTorque);
+			Out[TelWheel(E::Contact_FL, w)] = W.bContact ? 1.0f : 0.0f;
+			Out[TelWheel(E::Locked_FL, w)] = W.bLocked ? 1.0f : 0.0f;
+			DriveTorqueSum += W.DriveTorque;
+		}
+
+		// Placeholder drive has no engine: report total wheel torque as the closest analogue.
+		Out[E::EngineTorque] = F(DriveTorqueSum);
+		Out[E::ThrottlePos] = F(S.Inputs.Throttle);
+
+		Out[E::AeroDrag] = F(S.AeroForce.Length());
+		Out[E::FuelMass] = F(S.FuelMassKg);
+	}
+
+	FDSTelemetryRing::FDSTelemetryRing(std::size_t Capacity)
+		: Slots(Capacity > 0 ? Capacity : 1)
+	{
+	}
+
+	void FDSTelemetryRing::Start(std::int64_t NumSteps)
+	{
+		std::lock_guard<std::mutex> Lock(ControlMutex);
+		StepsRemaining = NumSteps;
+	}
+
+	void FDSTelemetryRing::Stop()
+	{
+		std::lock_guard<std::mutex> Lock(ControlMutex);
+		StepsRemaining = 0;
+	}
+
+	bool FDSTelemetryRing::IsIdle() const
+	{
+		std::lock_guard<std::mutex> Lock(ControlMutex);
+		return StepsRemaining == 0 && !bInFlight;
+	}
+
+	std::size_t FDSTelemetryRing::Drain(std::vector<FDSTelemetryFrame>& Out)
+	{
+		const std::uint64_t H = Head.load(std::memory_order_acquire);
+		std::uint64_t T = Tail.load(std::memory_order_relaxed);
+		const std::size_t N = static_cast<std::size_t>(H - T);
+		Out.reserve(Out.size() + N);
+		for (; T != H; ++T)
+		{
+			Out.push_back(Slots[T % Slots.size()]);
+		}
+		Tail.store(T, std::memory_order_release);
+		return N;
+	}
+
+	void FDSTelemetryRing::RecordStep(const FDSVehicleState& State)
+	{
+		{
+			std::lock_guard<std::mutex> Lock(ControlMutex);
+			if (StepsRemaining == 0) { return; }
+			if (StepsRemaining > 0) { --StepsRemaining; }
+			bInFlight = true;
+		}
+
+		const std::uint64_t H = Head.load(std::memory_order_relaxed);
+		if (H - Tail.load(std::memory_order_acquire) < Slots.size())
+		{
+			FillTelemetryFrame(State, Slots[H % Slots.size()]);
+			Head.store(H + 1, std::memory_order_release);
+		}
+		else
+		{
+			Dropped.fetch_add(1, std::memory_order_relaxed);
+		}
+
+		std::lock_guard<std::mutex> Lock(ControlMutex);
+		bInFlight = false;
+	}
+
+	std::vector<std::uint8_t> MakeTelemetryHeader(const std::string& Tag, float RateHz)
+	{
+		std::vector<std::uint8_t> Out = { 'D', 'S', 'T', 'L' };
+		AppendU32(Out, TelemetryFileVersion);
+		const std::size_t SizeOffset = Out.size();
+		AppendU32(Out, 0); // header bytes, patched below
+		AppendU32(Out, static_cast<std::uint32_t>(NumTelemetryChannels));
+		std::uint32_t RateBits;
+		std::memcpy(&RateBits, &RateHz, sizeof(RateBits));
+		AppendU32(Out, RateBits);
+		AppendU16String(Out, Tag);
+		for (int c = 0; c < NumTelemetryChannels; ++c)
+		{
+			AppendU16String(Out, ChannelNames[c]);
+			AppendU16String(Out, ChannelUnits[c]);
+		}
+		const std::uint32_t Size = static_cast<std::uint32_t>(Out.size());
+		for (int i = 0; i < 4; ++i) { Out[SizeOffset + i] = static_cast<std::uint8_t>((Size >> (8 * i)) & 0xFF); }
+		return Out;
+	}
+}

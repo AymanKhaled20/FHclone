@@ -5,10 +5,14 @@
 #include "Sim/DSVehicleInputs.h"
 #include "Sim/DSVehicleParams.h"
 #include "Sim/DSVehicleState.h"
+
+#include <memory>
 #include "DSVehicleSimComponent.generated.h"
 
 class UPrimitiveComponent;
 class FDSVehicleSimCallback;
+namespace DS { class FDSTelemetryRing; }
+namespace DS::Debug { class FSlipGraph; }
 
 // Runs FDSVehicleModel on the Chaos physics thread (async tick, fixed step) and drives the owner's
 // root primitive as the chassis rigid body. Inputs go game -> physics thread; state snapshots come back.
@@ -19,6 +23,7 @@ class DRIVESIMPHYSICS_API UDSVehicleSimComponent : public UActorComponent
 
 public:
 	UDSVehicleSimComponent();
+	virtual ~UDSVehicleSimComponent() override;
 
 	// Must be called before BeginPlay to take effect.
 	void SetParams(const DS::FDSVehicleParams& InParams) { Params = InParams; }
@@ -34,6 +39,9 @@ public:
 
 	// Every published state, in step order, while bRecordHistory is set (tests, telemetry precursor).
 	const TArray<DS::FDSVehicleState>& GetHistory() const { return History; }
+
+	// Physics-thread telemetry sink (UDSTelemetryRecorder). Takes effect on the next pushed input.
+	void SetTelemetryRing(std::shared_ptr<DS::FDSTelemetryRing> InRing) { TelemetryRing = MoveTemp(InRing); }
 
 	// Speed of the chassis CoG, km/h.
 	UFUNCTION(BlueprintPure, Category = "DriveSim|Vehicle")
@@ -51,6 +59,7 @@ private:
 	UPrimitiveComponent* GetChassis() const;
 	void PushInputs();
 	void PullOutputs();
+	void DrawDebug();
 
 	DS::FDSVehicleParams Params = DS::FDSVehicleParams::MakeBoxCar();
 	DS::FDSVehicleInputs Inputs;
@@ -59,4 +68,6 @@ private:
 	TArray<DS::FDSVehicleState> History;
 
 	FDSVehicleSimCallback* Callback = nullptr;
+	std::shared_ptr<DS::FDSTelemetryRing> TelemetryRing;
+	TSharedPtr<DS::Debug::FSlipGraph> SlipGraph; // shared: deleter bound where the type is complete
 };

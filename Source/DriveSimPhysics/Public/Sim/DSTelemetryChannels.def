@@ -1,0 +1,87 @@
+// Telemetry channel list (X-macro). Order here is the order in .dstl files; append new channels,
+// never reorder within a file version (bump DSTL version in DSTelemetry.h if you must).
+//
+//   DS_TEL(Name, Unit)        one channel
+//   DS_TEL_WHEEL(Name, Unit)  four channels: Name_FL, Name_FR, Name_RL, Name_RR
+//
+// Sign conventions (body frame: X forward, Y right, Z up):
+//   Ax/Ay/Az   body-frame CoG acceleration in g, gravity excluded (+Ay = accelerating to the right)
+//   Roll       + = right side down;  Pitch  + = nose up;  Yaw  heading from world +X, + = turning right
+//   SlipAngle  atan(Vy / |Vx|) at the contact patch, + = patch sliding to the right
+//   Fx/Fy      in the road plane along the wheel heading / to the wheel's right
+// Channels whose subsystem does not exist yet (temperatures, engine, aids) record 0 until it lands.
+
+DS_TEL(Time, "s")
+DS_TEL(Step, "")
+
+// Chassis
+DS_TEL(PosX, "m")
+DS_TEL(PosY, "m")
+DS_TEL(PosZ, "m")
+DS_TEL(VelX, "m/s")
+DS_TEL(VelY, "m/s")
+DS_TEL(VelZ, "m/s")
+DS_TEL(Vx, "m/s")
+DS_TEL(Vy, "m/s")
+DS_TEL(Vz, "m/s")
+DS_TEL(Speed, "km/h")
+DS_TEL(Ax, "g")
+DS_TEL(Ay, "g")
+DS_TEL(Az, "g")
+DS_TEL(Yaw, "deg")
+DS_TEL(Pitch, "deg")
+DS_TEL(Roll, "deg")
+DS_TEL(RollRate, "deg/s")
+DS_TEL(PitchRate, "deg/s")
+DS_TEL(YawRate, "deg/s")
+
+// Driver inputs (as used by the step)
+DS_TEL(Throttle, "")
+DS_TEL(Brake, "")
+DS_TEL(Clutch, "")
+DS_TEL(Steer, "")
+DS_TEL(Handbrake, "")
+DS_TEL(Gear, "")
+
+// Wheels and tyres
+DS_TEL_WHEEL(Omega, "rad/s")
+DS_TEL_WHEEL(SlipRatio, "")
+DS_TEL_WHEEL(SlipAngle, "deg")
+DS_TEL_WHEEL(Fz, "N")
+DS_TEL_WHEEL(Fx, "N")
+DS_TEL_WHEEL(Fy, "N")
+DS_TEL_WHEEL(Mz, "N*m")
+DS_TEL_WHEEL(SteerAngle, "deg")
+DS_TEL_WHEEL(Travel, "m")
+DS_TEL_WHEEL(DamperVel, "m/s")
+DS_TEL_WHEEL(Camber, "deg")
+DS_TEL_WHEEL(TyreTempSurface, "C")
+DS_TEL_WHEEL(TyreTempCarcass, "C")
+DS_TEL_WHEEL(TyreTempGas, "C")
+DS_TEL_WHEEL(TyrePressure, "kPa")
+DS_TEL_WHEEL(DriveTorque, "N*m")
+DS_TEL_WHEEL(BrakeTorque, "N*m")
+DS_TEL_WHEEL(Contact, "")
+DS_TEL_WHEEL(Locked, "")
+
+// Powertrain
+DS_TEL(EngineRpm, "rpm")
+DS_TEL(EngineTorque, "N*m")
+DS_TEL(Boost, "bar")
+DS_TEL(ThrottlePos, "")
+DS_TEL(ClutchSlip, "rad/s")
+DS_TEL(DiffLockTorque, "N*m")
+
+// Brakes
+DS_TEL_WHEEL(BrakePressure, "bar")
+DS_TEL_WHEEL(DiscTemp, "C")
+
+// Aero, fuel, aids
+DS_TEL(AeroDrag, "N")
+DS_TEL(AeroLiftFront, "N")
+DS_TEL(AeroLiftRear, "N")
+DS_TEL(FuelMass, "kg")
+DS_TEL(FuelRate, "g/s")
+DS_TEL(AbsActive, "")
+DS_TEL(TcsActive, "")
+DS_TEL(EscActive, "")

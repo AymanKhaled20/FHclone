@@ -7,7 +7,14 @@ Input JSON: a list of rows
 Output: <out>.md (table) and <out>.png (each test's error as a fraction of its tolerance band).
 Exit code 1 if any row fails. Physics phases fill in the rows; Phase 7 runs the full suite.
 
+Rows can also come from a telemetry run checked against a reference YAML (see compare()):
+    checks:
+      - {test: "Peak speed", channel: Speed, reduce: max, target: 66.0, tolerance: 1.0, unit: km/h, source: "..."}
+      - {test: "Speed at 5 s", channel: Speed, reduce: at, time: 5.0, target: 40.0, tolerance_pct: 5}
+    reduce: max | min | mean | first | last | at (value at `time` s); optional window: [t0, t1] in s from the start.
+
 Usage: py -3 Tools/Analysis/report_card.py rows.json --out Saved/ReportCards/911 [--title "911 Carrera"]
+       py -3 Tools/Analysis/report_card.py --run latest --reference ref.yaml --out Saved/ReportCards/run
 """
 import argparse
 import json
@@ -28,6 +35,38 @@ def evaluate(row):
     tol = row["tolerance"] if "tolerance" in row else abs(row["target"]) * row["tolerance_pct"] / 100.0
     err = row["result"] - row["target"]
     return {**row, "tol": tol, "err": err, "norm": err / tol if tol else float("inf"), "pass": abs(err) <= tol}
+
+
+REDUCERS = {
+    "max": lambda v: float(v.max()),
+    "min": lambda v: float(v.min()),
+    "mean": lambda v: float(v.mean()),
+    "first": lambda v: float(v.iloc[0]),
+    "last": lambda v: float(v.iloc[-1]),
+}
+
+
+def compare(run, reference):
+    """Evaluates a telemetry run (dstl.Run) against reference checks; returns evaluated rows.
+
+    `reference` is a path to a YAML file, or the already-loaded dict with a `checks` list."""
+    if not isinstance(reference, dict):
+        import yaml
+        reference = yaml.safe_load(pathlib.Path(reference).read_text(encoding="utf-8"))
+    t = run.data["Time"] - run.data["Time"].iloc[0]
+    rows = []
+    for check in reference.get("checks", []):
+        values = run.data[check["channel"]]
+        if "window" in check:
+            t0, t1 = check["window"]
+            values = values[(t >= t0) & (t <= t1)]
+        if check["reduce"] == "at":
+            result = float(values.iloc[int((t - check["time"]).abs().values.argmin())])
+        else:
+            result = REDUCERS[check["reduce"]](values)
+        row = {k: v for k, v in check.items() if k in ("test", "target", "tolerance", "tolerance_pct", "unit", "source")}
+        rows.append(evaluate({**row, "result": result}))
+    return rows
 
 
 def write_markdown(rows, out, title):
@@ -77,12 +116,23 @@ def write_plot(rows, out, title):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("rows", help="JSON file with result rows")
+    ap.add_argument("rows", nargs="?", help="JSON file with result rows")
+    ap.add_argument("--run", help=".dstl telemetry file (or 'latest') to check against --reference")
+    ap.add_argument("--reference", help="YAML reference checks for --run")
     ap.add_argument("--out", required=True, help="output path without extension")
     ap.add_argument("--title", default="Report card")
     args = ap.parse_args()
 
-    rows = [evaluate(r) for r in json.loads(pathlib.Path(args.rows).read_text(encoding="utf-8"))]
+    if args.run:
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        import dstl
+        if not args.reference:
+            ap.error("--run needs --reference")
+        rows = compare(dstl.read(dstl.latest() if args.run == "latest" else args.run), args.reference)
+    elif args.rows:
+        rows = [evaluate(r) for r in json.loads(pathlib.Path(args.rows).read_text(encoding="utf-8"))]
+    else:
+        ap.error("give a rows JSON file or --run with --reference")
     if not rows:
         print("no rows")
         return 1

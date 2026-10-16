@@ -1,5 +1,6 @@
 #include "Components/DSVehicleSimComponent.h"
 
+#include "DSVehicleDebugDraw.h"
 #include "Chaos/SimCallbackInput.h"
 #include "Chaos/SimCallbackObject.h"
 #include "Components/PrimitiveComponent.h"
@@ -7,6 +8,7 @@
 #include "Physics/Experimental/PhysScene_Chaos.h"
 #include "PBDRigidsSolver.h"
 #include "PhysicsProxy/SingleParticlePhysicsProxy.h"
+#include "Sim/DSTelemetry.h"
 #include "Sim/DSUnits.h"
 #include "Sim/DSVehicleModel.h"
 
@@ -61,11 +63,13 @@ struct FDSSimCallbackInput : public Chaos::FSimCallbackInput
 	Chaos::FSingleParticlePhysicsProxy* Proxy = nullptr;
 	TWeakObjectPtr<const UWorld> World;
 	FCollisionQueryParams QueryParams;
+	std::shared_ptr<FDSTelemetryRing> TelemetryRing;
 
 	void Reset()
 	{
 		Proxy = nullptr;
 		World = nullptr;
+		TelemetryRing.reset();
 	}
 };
 
@@ -98,6 +102,7 @@ public:
 			Proxy = In->Proxy;
 			World = In->World.Get();
 			QueryParams = In->QueryParams;
+			TelemetryRing = In->TelemetryRing;
 		}
 		if (!Proxy || !World) { return; }
 
@@ -141,6 +146,10 @@ public:
 
 		FDSSimCallbackOutput& Out = GetProducerOutputData_Internal();
 		Out.State = Model.GetState();
+		if (TelemetryRing)
+		{
+			TelemetryRing->RecordStep(Model.GetState());
+		}
 	}
 
 private:
@@ -150,6 +159,7 @@ private:
 	Chaos::FSingleParticlePhysicsProxy* Proxy = nullptr;
 	const UWorld* World = nullptr;
 	FCollisionQueryParams QueryParams;
+	std::shared_ptr<FDSTelemetryRing> TelemetryRing;
 	bool bInertiaApplied = false;
 };
 
@@ -158,6 +168,8 @@ UDSVehicleSimComponent::UDSVehicleSimComponent()
 	PrimaryComponentTick.bCanEverTick = true;
 	PrimaryComponentTick.TickGroup = TG_PrePhysics;
 }
+
+UDSVehicleSimComponent::~UDSVehicleSimComponent() = default;
 
 UPrimitiveComponent* UDSVehicleSimComponent::GetChassis() const
 {
@@ -202,6 +214,7 @@ void UDSVehicleSimComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		}
 		Callback = nullptr;
 	}
+	SlipGraph.Reset();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -210,6 +223,30 @@ void UDSVehicleSimComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	PullOutputs();
 	PushInputs();
+	DrawDebug();
+}
+
+void UDSVehicleSimComponent::DrawDebug()
+{
+#if ENABLE_DRAW_DEBUG
+	if (!bHasState) { return; }
+	if (DS::Debug::ForcesEnabled())
+	{
+		DS::Debug::DrawForces(GetWorld(), Params, LatestState);
+	}
+	if (DS::Debug::GraphEnabled() && !SlipGraph)
+	{
+		SlipGraph = MakeShared<DS::Debug::FSlipGraph>(this);
+	}
+	else if (!DS::Debug::GraphEnabled() && SlipGraph)
+	{
+		SlipGraph.Reset();
+	}
+	if (SlipGraph)
+	{
+		SlipGraph->AddSample(LatestState);
+	}
+#endif
 }
 
 void UDSVehicleSimComponent::PushInputs()
@@ -223,6 +260,7 @@ void UDSVehicleSimComponent::PushInputs()
 	In->Proxy = Chassis->GetBodyInstance() ? Chassis->GetBodyInstance()->GetPhysicsActor() : nullptr;
 	In->World = GetWorld();
 	In->QueryParams = FCollisionQueryParams(SCENE_QUERY_STAT(DSWheelTrace), false, GetOwner());
+	In->TelemetryRing = TelemetryRing;
 }
 
 void UDSVehicleSimComponent::PullOutputs()

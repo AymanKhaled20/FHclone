@@ -14,7 +14,8 @@ The runner prints a pass/fail table and exits non-zero on any failure, or if no 
 | Build (`Tools/build.ps1`) | The editor target compiles, with no warnings from `Source/` |
 | `DriveSim.Unit.*` | Pure-math tests (no world), fast |
 | `DriveSim.Smoke.*` | Map loading and world ticking |
-| `DriveSim.Sim.*` | Vehicle simulation in a headless world: rest, free roll, determinism, frame-rate independence |
+| `DriveSim.Sim.*` | Vehicle simulation in a headless world: rest, free roll, determinism, frame-rate independence, telemetry recording |
+| Python (`Tools/Analysis/tests`) | Telemetry file I/O, CSV round trip, reference compare, plotting |
 
 ## Writing tests
 - Tests live in `Source/DriveSimTests/Private/`: `Unit/` for math, `Smoke/` for worlds and maps.
@@ -27,7 +28,7 @@ The runner prints a pass/fail table and exits non-zero on any failure, or if no 
 - Simple tests use `IMPLEMENT_SIMPLE_AUTOMATION_TEST`; grouped ones use `BEGIN_DEFINE_SPEC` (see `Smoke/SmokeSpec.cpp`).
 
 ## Report cards
-`Tools/Analysis/report_card.py rows.json --out Saved/ReportCards/<name>` turns `{test, target, result, tolerance | tolerance_pct, unit, source}` rows into a Markdown table plus a PNG, and exits 1 if any row is outside tolerance. The physics phases fill the rows from telemetry; Phase 7 runs the full suite.
+`Tools/Analysis/report_card.py rows.json --out Saved/ReportCards/<name>` turns `{test, target, result, tolerance | tolerance_pct, unit, source}` rows into a Markdown table plus a PNG, and exits 1 if any row is outside tolerance. The physics phases fill the rows from telemetry; Phase 7 runs the full suite. With `--run <file.dstl|latest> --reference <checks.yaml>`, the rows are computed from a telemetry recording instead (see `Docs/Physics/02-telemetry.md`).
 
 ## Known build quirk
 UBT's cached makefile can miss a source file added or removed just before a build. `build.ps1` tracks the file list and discards the cached makefile when it changes, so the first build after adding or deleting a file is correct.

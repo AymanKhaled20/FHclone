@@ -33,5 +33,7 @@ namespace DS
 	private:
 		FDSVehicleParams Params;
 		FDSVehicleState State;
+		FVec3d PrevVelocity;
+		bool bHasPrevVelocity = false;
 	};
 }
