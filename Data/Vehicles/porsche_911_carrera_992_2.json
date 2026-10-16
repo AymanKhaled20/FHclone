@@ -1,0 +1,214 @@
+{
+  "$schema": "./schema.json",
+  "id": "porsche_911_carrera_992_2",
+  "name": "Porsche 911 Carrera Coupé (992.2, PDK, model year 2025)",
+  "notes": "Base Carrera: 3.0 l twin-turbo flat-six, rear-wheel drive, 8-speed PDK, standard 19/20-inch wheels, no Sport Chrono unless stated. Human-readable sheet: Docs/Reference/911-carrera-992-2.md.",
+  "sources": {
+    "PCNA-TD-2025": {
+      "title": "Technical Data 911 Carrera (992.2) / 911 Carrera Cabriolet (992.2)",
+      "publisher": "Porsche Cars North America (Porsche Newsroom)",
+      "url": "https://newsroom.porsche.com/dam/jcr%3A86fc9a9b-ece1-4cca-9930-39a78e89baf3/992.2%20911%20Carrera%20and%20Carrera%20Cabriolet%20Technical%20Specifications.pdf",
+      "date": "2024-12-06 (revised 2025-07-15)",
+      "accessed": "2026-10-16",
+      "kind": "manufacturer",
+      "note": "US specification sheet."
+    },
+    "PAG-PK-2024": {
+      "title": "The new Porsche 911 - Press kit",
+      "publisher": "Dr. Ing. h.c. F. Porsche AG",
+      "url": "https://newsroom.porsche.com/dam/jcr:baaedc84-1430-447f-9bd1-94636087e9bc/PAG_Pressemappe_911-EN.pdf",
+      "date": "2024",
+      "accessed": "2026-10-16",
+      "kind": "manufacturer",
+      "note": "992.2 launch press kit; all data refers to the EU model."
+    },
+    "PAT-TD": {
+      "title": "911 Carrera Coupé - Technische Daten",
+      "publisher": "Porsche Austria (porsche.at)",
+      "url": "https://www.porsche.at/911/911-carrera-targa-modelle/911-carrera-coupe/38422:technische-daten",
+      "accessed": "2026-10-16",
+      "kind": "manufacturer",
+      "note": "Lists 290 kW / 394 PS, so the 992.2. It gives peak power at 7500 rpm, against 6500 rpm on the PCNA sheet; this sheet uses 6500."
+    },
+    "EPA-TCL-2025": {
+      "title": "2025 Test Car List Data (25-testcar-2026-01-21.xlsx)",
+      "publisher": "US Environmental Protection Agency",
+      "url": "https://www.epa.gov/system/files/documents/2026-01/25-testcar-2026-01-21.xlsx",
+      "date": "2026-01-21",
+      "accessed": "2026-10-16",
+      "kind": "regulator",
+      "note": "Coastdown target coefficients of test vehicle FE-992-25. EPA lists it as the 911 Carrera Cabriolet: no separate coupe test vehicle exists for 2025."
+    },
+    "AR-2024": {
+      "title": "Porsche 911 Carrera (992.2) im Test",
+      "publisher": "Automobil Revue",
+      "url": "https://automobilrevue.ch/tests/porsche-911-carrera-2-992-2-im-test",
+      "date": "2024-10-30",
+      "accessed": "2026-10-16",
+      "kind": "press"
+    },
+    "EDM-T-2025": {
+      "title": "Tested: The 2025 Porsche 911 Carrera T Doesn't Care About Numbers",
+      "publisher": "Edmunds",
+      "url": "https://www.edmunds.com/car-news/2025-porsche-911-carrera-t-tested.html",
+      "accessed": "2026-10-16",
+      "kind": "instrumented-test",
+      "note": "Instrumented test of the Carrera T (same engine, 6-speed manual, 20/21-inch wheels). Figures read from the search-engine excerpt because the page refused automated access; re-check against the page."
+    },
+    "AMS-2020": {
+      "title": "Kosten und Realverbrauch: Porsche 911 (992) Carrera - Technische Daten",
+      "publisher": "auto motor und sport",
+      "url": "https://www.auto-motor-und-sport.de/test/kosten-realverbrauch-porsche-911-992-carrera/technische-daten/",
+      "date": "2020-07",
+      "accessed": "2026-10-16",
+      "kind": "instrumented-test",
+      "note": "992.1 Carrera (pre-facelift). The weight split was read from the search-engine excerpt; the fetched page did not show it. Re-check."
+    },
+    "MA-2019": {
+      "title": "Learn how the 2020 Porsche 911's adaptive aero keeps things slippery",
+      "publisher": "Motor Authority",
+      "url": "https://www.motorauthority.com/news/1121772_learn-how-the-2020-porsche-911s-adaptive-aero-keeps-things-slippery",
+      "date": "2019",
+      "accessed": "2026-10-16",
+      "kind": "press",
+      "note": "992.1 spoiler logic. The 992.2 press kit only says the spoiler position depends mainly on speed and charge-air temperature."
+    },
+    "US-CD": {
+      "title": "Porsche 911 Coupe (992.2) Carrera PDK specs",
+      "publisher": "Ultimate Specs",
+      "url": "https://www.ultimatespecs.com/car-specs/Porsche/140058/Porsche-911-Coupe-(9922)-Carrera-PDK.html",
+      "accessed": "2026-10-16",
+      "kind": "third-party",
+      "note": "Only source found for the 992.2 drag coefficient. Not a primary source."
+    },
+    "DS-EST": {
+      "title": "DriveSim engineering estimate",
+      "publisher": "DriveSim",
+      "accessed": "2026-10-16",
+      "kind": "estimate",
+      "note": "Used only where nothing is published. Each value states its method."
+    }
+  },
+  "dimensions": {
+    "wheelbase": {"value": 2450, "unit": "mm", "source": "PCNA-TD-2025"},
+    "track_front": {"value": 1591, "unit": "mm", "source": "PCNA-TD-2025"},
+    "track_rear": {"value": 1557, "unit": "mm", "source": "PCNA-TD-2025"},
+    "length": {"value": 4542, "unit": "mm", "source": "PCNA-TD-2025"},
+    "width": {"value": 1852, "unit": "mm", "source": "PCNA-TD-2025", "note": "Without mirrors; 2033 mm with mirrors."},
+    "height": {"value": 1298, "unit": "mm", "source": "PCNA-TD-2025", "note": "Standard PASM suspension."},
+    "turning_circle": {"value": 36.8, "unit": "ft", "source": "PCNA-TD-2025", "note": "Automobil Revue lists 10.9 m."}
+  },
+  "mass": {
+    "kerb_din": {"value": 1520, "unit": "kg", "source": "PAT-TD", "note": "DIN 70020: tank 90 % full, no driver."},
+    "kerb_eu": {"value": 1595, "unit": "kg", "source": "PAT-TD", "note": "EU directive: DIN plus 75 kg driver and luggage. The sim uses this mass."},
+    "kerb_us": {"value": 3342, "unit": "lb", "source": "PCNA-TD-2025"},
+    "gross": {"value": 1860, "unit": "kg", "source": "PAT-TD"},
+    "front_share": {"value": 36.4, "unit": "%", "source": "AMS-2020", "proxy": "992.1 Carrera (2020)", "note": "Front-axle share of kerb weight. Porsche does not publish the split."},
+    "fuel_tank": {"value": 63, "unit": "l", "source": "AR-2024", "note": "A larger tank is optional."},
+    "fuel_tank_us": {"value": 16.6, "unit": "gal", "source": "PCNA-TD-2025"}
+  },
+  "engine": {
+    "layout": {"text": "Rear-mounted 3.0 l flat-six, twin-turbo, direct injection, integrated dry sump", "source": "PCNA-TD-2025"},
+    "displacement": {"value": 2981, "unit": "cm3", "source": "AR-2024"},
+    "bore": {"value": 91.0, "unit": "mm", "source": "PCNA-TD-2025"},
+    "stroke": {"value": 76.4, "unit": "mm", "source": "PCNA-TD-2025"},
+    "compression_ratio": {"value": 10.2, "unit": "1", "source": "PCNA-TD-2025"},
+    "power_peak": {"value": 290, "unit": "kW", "source": "PAG-PK-2024", "note": "394 PS; the US sheet gives 388 hp."},
+    "power_peak_rpm": {"value": 6500, "unit": "rpm", "source": "PCNA-TD-2025"},
+    "torque_peak": {"value": 450, "unit": "Nm", "source": "PAG-PK-2024"},
+    "torque_plateau_start_rpm": {"value": 2000, "unit": "rpm", "source": "PCNA-TD-2025", "note": "Automobil Revue gives 1950 rpm."},
+    "torque_plateau_end_rpm": {"value": 5000, "unit": "rpm", "source": "PCNA-TD-2025"},
+    "torque_at_1500_rpm": {"value": 300, "unit": "Nm", "source": "PAG-PK-2024"},
+    "max_rpm": {"value": 7500, "unit": "rpm", "source": "PCNA-TD-2025"},
+    "torque_curve": {
+      "x": [1000, 1500, 2000, 5000, 6500, 7500],
+      "y": [200, 300, 450, 450, 426, 340],
+      "x_unit": "rpm", "y_unit": "Nm",
+      "source": "DS-EST", "estimate": true,
+      "method": "Published points: 300 Nm at 1500 rpm and 450 Nm from 2000 to 5000 rpm [PAG-PK-2024, PCNA-TD-2025]. 426 Nm at 6500 rpm is 290 kW divided by 6500 rpm. 200 Nm at 1000 rpm and 340 Nm at 7500 rpm are estimates (linear boost build-up; about 8 % power drop to the limiter). Replace with a digitised dyno curve when one is found."
+    }
+  },
+  "transmission": {
+    "type": {"text": "8-speed dual-clutch (PDK), rear-wheel drive", "source": "PCNA-TD-2025"},
+    "gear_ratios": {"values": [4.89, 3.17, 2.15, 1.56, 1.18, 0.94, 0.76, 0.61], "unit": "1", "source": "PCNA-TD-2025"},
+    "reverse_ratio": {"value": 3.99, "unit": "1", "source": "PCNA-TD-2025"},
+    "axle_ratio": {"value": 3.39, "unit": "1", "source": "PCNA-TD-2025"},
+    "constant_ratio": {"value": 0.92, "unit": "1", "source": "PCNA-TD-2025", "note": "Rear constant transaxle ratio; overall final drive = 3.39 x 0.92."},
+    "overall_axle_ratio_epa": {"value": 3.12, "unit": "1", "source": "EPA-TCL-2025", "note": "Matches 3.39 x 0.92 = 3.119."},
+    "clutch_diameters": {"values": [8.7, 6.6], "unit": "in", "source": "PCNA-TD-2025"}
+  },
+  "tyres": {
+    "front": {
+      "size": {"text": "235/40 ZR 19", "source": "PCNA-TD-2025"},
+      "rim_width": {"value": 8.5, "unit": "in", "source": "PCNA-TD-2025"}
+    },
+    "rear": {
+      "size": {"text": "295/35 ZR 20", "source": "PCNA-TD-2025"},
+      "rim_width": {"value": 11.5, "unit": "in", "source": "PCNA-TD-2025"}
+    }
+  },
+  "brakes": {
+    "disc_diameter_front": {"value": 350, "unit": "mm", "source": "PCNA-TD-2025"},
+    "disc_diameter_rear": {"value": 350, "unit": "mm", "source": "PCNA-TD-2025"},
+    "disc_thickness_front": {"value": 34, "unit": "mm", "source": "PCNA-TD-2025"},
+    "disc_thickness_rear": {"value": 28, "unit": "mm", "source": "PCNA-TD-2025"},
+    "pistons_front": {"value": 6, "unit": "count", "source": "PCNA-TD-2025"},
+    "pistons_rear": {"value": 4, "unit": "count", "source": "PCNA-TD-2025"}
+  },
+  "aero": {
+    "cd": {"value": 0.30, "unit": "1", "source": "US-CD", "note": "Third-party figure. The EPA coastdown C term below is the measured drag."},
+    "spoiler_eco_speed": {"value": 90, "unit": "km/h", "source": "MA-2019", "proxy": "992.1 (EU logic)"},
+    "spoiler_performance_speed": {"value": 170, "unit": "km/h", "source": "MA-2019", "proxy": "992.1 (EU logic)"}
+  },
+  "performance": {
+    "accel_0_100": {"value": 4.1, "unit": "s", "source": "PAG-PK-2024"},
+    "accel_0_100_sport_chrono": {"value": 3.9, "unit": "s", "source": "PAG-PK-2024"},
+    "accel_0_160": {"value": 9.2, "unit": "s", "source": "PAT-TD"},
+    "accel_0_200": {"value": 14.1, "unit": "s", "source": "PAT-TD"},
+    "accel_80_120": {"value": 2.5, "unit": "s", "source": "PAT-TD"},
+    "accel_0_60mph": {"value": 3.9, "unit": "s", "source": "PCNA-TD-2025"},
+    "accel_0_60mph_launch": {"value": 3.7, "unit": "s", "source": "PCNA-TD-2025", "note": "Launch Control (Sport Chrono)."},
+    "quarter_mile": {"value": 12.3, "unit": "s", "source": "PCNA-TD-2025"},
+    "quarter_mile_launch": {"value": 12.1, "unit": "s", "source": "PCNA-TD-2025"},
+    "top_speed": {"value": 294, "unit": "km/h", "source": "PAG-PK-2024", "note": "The US sheet gives 183 mph."},
+    "braking_60_0mph": {"value": 98, "unit": "ft", "source": "EDM-T-2025", "proxy": "2025 Carrera T (manual, 20/21-inch wheels)"},
+    "skidpad_200ft": {"value": 1.10, "unit": "g", "source": "EDM-T-2025", "proxy": "2025 Carrera T (manual, 20/21-inch wheels)"}
+  },
+  "road_load": {
+    "a": {"value": 38.31, "unit": "lbf", "source": "EPA-TCL-2025", "proxy": "911 Carrera Cabriolet test vehicle FE-992-25"},
+    "b": {"value": 0.4385, "unit": "lbf/mph", "source": "EPA-TCL-2025", "proxy": "911 Carrera Cabriolet test vehicle FE-992-25"},
+    "c": {"value": 0.01812, "unit": "lbf/mph2", "source": "EPA-TCL-2025", "proxy": "911 Carrera Cabriolet test vehicle FE-992-25"},
+    "test_weight": {"value": 3875, "unit": "lb", "source": "EPA-TCL-2025", "note": "Equivalent test weight class. A second configuration at 4000 lb has A 38.37 lbf, B 0.5355 lbf/mph, C 0.01609 lbf/mph2."},
+    "test_vehicle": {"text": "FE-992-25, listed as 911 Carrera Cabriolet, 8-speed PDK, axle ratio 3.12", "source": "EPA-TCL-2025"}
+  },
+  "consumption": {
+    "wltp_combined_best": {"value": 10.1, "unit": "l/100km", "source": "PAG-PK-2024"},
+    "wltp_combined_worst": {"value": 10.7, "unit": "l/100km", "source": "PAG-PK-2024"},
+    "epa_city": {"value": 18, "unit": "mpg", "source": "PCNA-TD-2025"},
+    "epa_highway": {"value": 25, "unit": "mpg", "source": "PCNA-TD-2025"},
+    "epa_combined": {"value": 21, "unit": "mpg", "source": "PCNA-TD-2025"}
+  },
+  "estimates": {
+    "cog_height": {"value": 0.46, "unit": "m", "source": "DS-EST", "estimate": true,
+      "method": "No published figure. Typical of low rear-engined coupes (about 0.35 x track). To be checked against a static stability factor or tilt-table figure if one is found."},
+    "inertia_roll": {"value": 482, "unit": "kg*m2", "source": "DS-EST", "estimate": true,
+      "method": "kerb_eu x k^2 with an assumed radius of gyration k = 0.55 m. Replaced by the component mass breakdown in Phase 5."},
+    "inertia_pitch": {"value": 2297, "unit": "kg*m2", "source": "DS-EST", "estimate": true,
+      "method": "kerb_eu x k^2 with k = 1.20 m (rear-engined layout)."},
+    "inertia_yaw": {"value": 2492, "unit": "kg*m2", "source": "DS-EST", "estimate": true,
+      "method": "kerb_eu x k^2 with k = 1.25 m."},
+    "driveline_efficiency": {"value": 0.88, "unit": "1", "source": "DS-EST", "estimate": true,
+      "method": "Typical wet dual-clutch transaxle, 10-15 % loss (see the master plan, Phase 4). Calibrated against the acceleration figures in Phase 4."},
+    "frontal_area": {"value": 2.04, "unit": "m2", "source": "DS-EST", "estimate": true,
+      "method": "0.85 x width (1.852 m) x height (1.298 m), the usual ratio for a coupe body."}
+  },
+  "gaps": [
+    {"field": "engine.torque_curve", "note": "No digitised dyno curve for the 992.2 Carrera yet; the curve is an estimate built from the published points."},
+    {"field": "consumption.wltp_phases", "note": "WLTP low, medium, high and extra-high phase values not found; only the combined range."},
+    {"field": "performance.braking_100_0", "note": "No instrumented 100-0 km/h test of the 992.2 Carrera found. The 60-0 mph figure is from the Carrera T."},
+    {"field": "performance.slalom", "note": "No published slalom or ISO lane-change result for the 992.2 Carrera."},
+    {"field": "aero.lift", "note": "Front and rear lift coefficients are not published."},
+    {"field": "crash", "note": "Neither Euro NCAP nor NHTSA has crash-tested the 992. A comparable-mass proxy is chosen in Phase 8."},
+    {"field": "suspension", "note": "Spring rates, damper curves, roll centres and anti-roll bar rates are not published; Phase 5 estimates them."}
+  ]
+}

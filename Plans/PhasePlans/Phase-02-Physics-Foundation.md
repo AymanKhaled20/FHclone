@@ -1,6 +1,6 @@
 # Phase 2: Physics foundation & validation lab
 
-**Status:** ✅ 2.1 merged · 🔄 2.2 in review · **Depends on:** Phase 1 · **Unlocks:** Phases 3–8, 10
+**Status:** ✅ 2.1 merged · ✅ 2.2 merged · 🔄 2.3 in review · **Depends on:** Phase 1 · **Unlocks:** Phases 3–8, 10
 
 ## Goal
 Build the skeleton that every later physics feature plugs into:
@@ -157,6 +157,15 @@ Any spike finding that changes this plan updates this file before coding continu
 
 **Tests:** validation of the JSON schema, a unit-conversion round-trip, and `FDSVehicleParams` built from the JSON passing its sanity checks (mass > 0, weight distribution sums to 100 %, and so on).
 **Your checklist (optional):** skim the reference sheet and flag any source you don't trust.
+
+**As built (2.3):**
+- The hero car is the **992.2** Carrera Coupé (PDK, model year 2025: 290 kW / 394 PS, 450 Nm), the current model, not the 992.1. The files are named for it: `Docs/Reference/911-carrera-992-2.md` and `Data/Vehicles/porsche_911_carrera_992_2.json`.
+- Every quantity is `{value | values, unit, source}` in the source's own units; `validate_vehicle.py` converts to SI. Proxies (992.1 weight split and spoiler speeds, Carrera T braking and skidpad, the EPA Cabriolet test car) carry `proxy` and show ⚠. Estimates use the `DS-EST` source, which requires `estimate: true` and a `method`.
+- The reference sheet's tables are generated from the JSON (`validate_vehicle.py --markdown`); a Python test fails if they drift.
+- No crash data was found for the 992; it is listed under gaps, for Phase 8 to fill or proxy.
+- `UDSVehicleDefinition` stores the SI values the sim uses. The pure `DS::MakeVehicleParams()` (`Sim/DSVehicleSpec.h`) builds `FDSVehicleParams` from them on top of the placeholder tyre, suspension and drive, and `DS::CheckVehicleParams()` is the sanity gate. The sim component runs it at BeginPlay and logs any problem.
+- `ADSVehiclePawn` uses `/Game/DriveSim/Vehicles/DA_Porsche911Carrera992_2` by default, falling back to the box car if the asset is missing.
+- Cross-check: power-limited top speed from the derived drag and rolling resistance is 302 km/h against 294 km/h published.
 
 ---
 

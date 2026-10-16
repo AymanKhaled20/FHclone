@@ -1,0 +1,46 @@
+#pragma once
+
+// Bridge from cited reference data to the sim's parameters.
+// FDSVehicleSpec holds the SI values derived from Data/Vehicles/<car>.json (see Tools/Analysis/validate_vehicle.py,
+// sim_params()); MakeVehicleParams() turns them into FDSVehicleParams on top of the placeholder subsystems.
+// CheckVehicleParams() is the sanity gate every parameter set passes before the sim uses it.
+
+#include "Sim/DSVehicleParams.h"
+
+#include <string>
+#include <vector>
+
+namespace DS
+{
+	struct FDSVehicleSpec
+	{
+		FKilograms Mass = 0.0;
+		FVec3d InertiaDiag;                       // kg*m^2 about the CoG (roll, pitch, yaw)
+		FMetres Wheelbase = 0.0;
+		FMetres TrackFront = 0.0;
+		FMetres TrackRear = 0.0;
+		FMetres CoGX = 0.0;                       // from mid-wheelbase, +forward
+		FMetres CoGHeight = 0.0;                  // above the ground at static ride height
+		FMetres TyreRadiusFront = 0.0, TyreRadiusRear = 0.0;
+		FMetres TyreWidthFront = 0.0, TyreWidthRear = 0.0;
+		FNewtonMetres MaxWheelTorque = 0.0;       // driven axle, placeholder drive
+		double MaxWheelPower = 0.0;               // W at the wheels
+		FRadians MaxSteerAngle = 0.0;
+		double DragArea = 0.0;                    // Cd*A, m^2
+		double RollingResistance = 0.0;           // Crr
+		double FuelTankLitres = 0.0;
+	};
+
+	// Fraction of the static weight on the front axle implied by the CoG position.
+	DRIVESIMPHYSICS_API double FrontAxleShare(const FDSVehicleParams& P);
+
+	// Placeholder suspension at static sag: height of the ground below the body origin (negative, body frame).
+	DRIVESIMPHYSICS_API double StaticGroundZ(const FDSVehicleParams& P);
+
+	// Real geometry, mass and resistances from the spec; everything the spec does not cover keeps the
+	// box-car placeholder values (tyre stiffness, suspension, brakes) until its own phase replaces it.
+	DRIVESIMPHYSICS_API FDSVehicleParams MakeVehicleParams(const FDSVehicleSpec& Spec);
+
+	// Empty when the parameters are physically consistent; otherwise one message per problem.
+	DRIVESIMPHYSICS_API std::vector<std::string> CheckVehicleParams(const FDSVehicleParams& P);
+}
