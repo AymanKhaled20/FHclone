@@ -32,7 +32,7 @@ ds.save_all()                             # 3. save
 2. **Metres and degrees.** `ds_editor` takes positions in metres and rotations as `(pitch, yaw, roll)` in degrees. Only `ds_editor` converts to Unreal centimetres.
 3. **Labels are stable IDs.** Give every actor a unique label; other scripts and tests find actors by label.
 4. **Assets by path.** Created assets live under `/Game/DriveSim/...`. Creating an asset that already exists updates it in place.
-5. **Screenshots** come from a `CameraActor` placed by the level script (for example `Cam_Overview`). `capture_screenshot()` waits for shaders and textures, then renders 32 warm-up frames so exposure and Lumen settle.
+5. **Screenshots** come from the `CameraActor`s placed by the level script. `screenshot.py` captures every camera labelled `Cam_*` to `Saved/Screenshots/<map>_<camera>.png`. `capture_screenshot()` waits for shaders and textures, then renders 32 warm-up frames so exposure and Lumen settle.
 
 ## `ds_editor` reference
 | Function | Purpose |

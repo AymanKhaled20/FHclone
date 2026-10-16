@@ -27,6 +27,12 @@ public:
 	UDSVehicleSimComponent* GetSim() const { return Sim; }
 	UDSTelemetryRecorder* GetTelemetry() const { return Telemetry; }
 
+	// Places the car with its wheels just touching GroundPoint (cm, world), facing YawDeg, at rest.
+	void PlaceOnGround(const FVector& GroundPoint, float YawDeg);
+
+	// Height of the body origin above flat ground with the suspension fully extended (m).
+	static double FullExtensionHeight(const DS::FDSVehicleParams& P);
+
 	// When false, inputs are set by code (tests, robot drivers) instead of the keyboard.
 	UPROPERTY(EditAnywhere, Category = "DriveSim|Vehicle")
 	bool bKeyboardDriving = true;

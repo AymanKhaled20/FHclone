@@ -13,23 +13,16 @@
 namespace DS::Test
 {
 	// Rest height of the body origin with the lowest wheel just touching z = 0 at full extension.
-	inline double FullExtensionHeight(const DS::FDSVehicleParams& P)
-	{
-		double Lowest = 0.0;
-		for (const DS::FDSWheelParams& W : P.Wheels)
-		{
-			Lowest = FMath::Min(Lowest, W.Hardpoint.Z - P.Suspension.RestLength - W.Radius);
-		}
-		return -Lowest;
-	}
+	inline double FullExtensionHeight(const DS::FDSVehicleParams& P) { return ADSVehiclePawn::FullExtensionHeight(P); }
 
-	inline void SpawnGround(UWorld* World)
+	// Flat slab with its top face at z = 0, centred on (CentreX, CentreY) m. Defaults to a 4 km square.
+	inline void SpawnGround(UWorld* World, double CentreX = 0.0, double CentreY = 0.0, double SizeX = 4000.0, double SizeY = 4000.0)
 	{
-		AStaticMeshActor* Ground = World->SpawnActor<AStaticMeshActor>(FVector(0.0, 0.0, -50.0), FRotator::ZeroRotator);
+		AStaticMeshActor* Ground = World->SpawnActor<AStaticMeshActor>(FVector(CentreX * 100.0, CentreY * 100.0, -50.0), FRotator::ZeroRotator);
 		UStaticMeshComponent* Mesh = Ground->GetStaticMeshComponent();
 		Mesh->SetMobility(EComponentMobility::Movable);
 		Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
-		Mesh->SetWorldScale3D(FVector(4000.0, 4000.0, 1.0)); // 4 km square, top face at z = 0
+		Mesh->SetWorldScale3D(FVector(SizeX, SizeY, 1.0)); // the engine cube is 1 m across
 		Mesh->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
 	}
 
