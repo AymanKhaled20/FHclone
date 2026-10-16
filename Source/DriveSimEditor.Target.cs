@@ -7,6 +7,6 @@ public class DriveSimEditorTarget : TargetRules
 		Type = TargetType.Editor;
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
-		ExtraModuleNames.AddRange(new[] { "DriveSimPhysics", "DriveSim", "DriveSimEditor" });
+		ExtraModuleNames.AddRange(new[] { "DriveSimPhysics", "DriveSim", "DriveSimEditor", "DriveSimTests" });
 	}
 }

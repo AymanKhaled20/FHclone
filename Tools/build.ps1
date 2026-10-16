@@ -17,6 +17,18 @@ $UERoot = if ($env:UE_ROOT) { $env:UE_ROOT } else { 'C:\Program Files\Epic Games
 $BuildBat = Join-Path $UERoot 'Engine\Build\BatchFiles\Build.bat'
 if (-not (Test-Path $BuildBat)) { throw "Build.bat not found at $BuildBat (set UE_ROOT)" }
 
+# UBT's cached makefile can miss a source file added or removed just before a build: the first
+# build then skips the new file or tries to compile the deleted one. Track the file list ourselves
+# and discard the cached makefile whenever it changes.
+$SourceList = (Get-ChildItem (Join-Path $Root 'Source') -Recurse -File |
+    ForEach-Object { $_.FullName.Substring($Root.Length) } | Sort-Object) -join "`n"
+$ListFile = Join-Path $Root 'Intermediate\DSSourceList.txt'
+$Makefile = Join-Path $Root "Intermediate\Build\Win64\x64\$Target\$Configuration\Makefile.bin"
+if ((Test-Path $ListFile) -and ((Get-Content $ListFile -Raw) -ne $SourceList) -and (Test-Path $Makefile)) {
+    Write-Host 'Source file list changed: discarding cached UBT makefile'
+    Remove-Item $Makefile -Force
+}
+
 $Log = New-Object System.Collections.Generic.List[string]
 & $BuildBat $Target Win64 $Configuration "-Project=$UProject" -WaitMutex -NoHotReloadFromIDE 2>&1 |
     ForEach-Object { $Log.Add("$_"); Write-Host $_ }
@@ -29,9 +41,12 @@ if ($BuildExit -ne 0) {
     Write-Host "BUILD FAILED (exit $BuildExit)" -ForegroundColor Red
     exit $BuildExit
 }
+New-Item -ItemType Directory -Force (Split-Path $ListFile) | Out-Null
+Set-Content -Path $ListFile -Value $SourceList -NoNewline
 if ($OurWarnings) {
     Write-Host "BUILD FAILED: $($OurWarnings.Count) warning(s) in Source/" -ForegroundColor Red
     $OurWarnings | ForEach-Object { Write-Host "  $_" -ForegroundColor Yellow }
     exit 1
 }
 Write-Host "BUILD OK ($Target $Configuration)" -ForegroundColor Green
+exit 0
