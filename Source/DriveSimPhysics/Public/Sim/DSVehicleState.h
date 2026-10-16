@@ -40,6 +40,10 @@ namespace DS
 
 		FMetres Compression = 0.0;  // 0 = full extension
 		double CompressionVelocity = 0.0;
+		FMetres TyreDeflection = 0.0; // radial, along the contact normal; < 0 is a gap under the tyre
+		FMetres RollingRadius = 0.0;  // effective rolling radius this step
+		int ContactRayHits = 0;
+		bool bContactFallback = false; // the sphere sweep found the ground instead of the ray grid
 		FNewtons Fz = 0.0;
 		FNewtons Fx = 0.0;          // along the wheel heading, in the road plane
 		FNewtons Fy = 0.0;          // to the wheel's right, in the road plane

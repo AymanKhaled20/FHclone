@@ -1,6 +1,6 @@
 # Phase 3: Tyres & road contact
 
-**Status:** ⏳ · **Depends on:** Phase 2 · **Unlocks:** Phases 4, 5
+**Status:** 🚧 3.1 in progress · **Depends on:** Phase 2 · **Unlocks:** Phases 4, 5
 
 ## Goal
 Replace the placeholder tyre and single-ray contact with a full tyre model:
@@ -9,7 +9,7 @@ Replace the placeholder tyre and single-ray contact with a full tyre model:
 - **Dynamics:** transient relaxation, a stable low-speed model, and a 3-node thermal model with wear.
 - **Surfaces:** a data-driven surface table, including aquaplaning.
 
-All of it is pure C++ in `DriveSimPhysics/Sim/Tyre/`, with equations documented in `Docs/Physics/03-tyres.md`.
+All of it is pure C++ in `DriveSimPhysics/Sim/Tyre/`, with equations documented in `Docs/Physics/04-tyres.md`.
 
 ## Branch order
 | # | Branch | Summary | Size |
@@ -42,6 +42,21 @@ All of it is pure C++ in `DriveSimPhysics/Sim/Tyre/`, with equations documented 
 - A 5 cm step at 30 km/h: the peak Fz rate is at least 5× lower than with single-ray contact (smoothing works).
 - Driving half-on a kerb at 45°: the normal tilts and there's no tunnelling.
 - Gaps narrower than 30 % of the patch don't drop the wheel.
+
+**As built (3.1):** see `Docs/Physics/04-tyres.md`.
+- **Grid orientation.** The grid is 5 rows *along* the heading × 3 columns across, not 5 across × 3 along. Enveloping happens along the heading, and the outer rows must sit 0.75 R ahead and behind.
+- **Sample memory.** Hits are kept in world space while they stay under the tyre. The road is then sampled every `v·dt` as the wheel rolls, which is what turns a step into a ramp. Without it, the grid alone only cut the peak Fz rate about 1.8× (Python prototype).
+- **Plane fit.** Touching samples are weighted by penetration. Samples below the tyre fade by e every 1 cm. The slopes are pulled towards the hit-surface normals, which fixes kerb faces with one touching column, and a car standing still.
+  - The deflection is the larger of the plane distance and the deepest single sample.
+- **Massless wheel.** The suspension and tyre springs are solved in series, with one implicit step per 500 Hz step. Phase 5 adds the unsprung mass.
+- **Results** (`DriveSim.Unit.Tyre.Contact`):
+  - On a 5 cm step at 30 km/h, the peak Fz rate is 6× lower than a single ray.
+  - A 5 cm gap at 5 and 30 km/h causes no drop.
+  - On a 45° face, the normal tilts 45° and the tyre doesn't tunnel.
+  - The sphere fallback finds a 2 cm bar.
+- **Side effects:**
+  - The rest-settle test window went from 2 s to 2.5 s, because the tyre compliance slows the pitch mode slightly.
+  - The robot's yaw damping now grows with speed above 33 m/s, so it holds the placeholder car at 290 km/h on `straight_full_power`.
 
 ---
 
@@ -161,4 +176,4 @@ All of it is pure C++ in `DriveSimPhysics/Sim/Tyre/`, with equations documented 
 
 ## Exit criteria
 - [ ] All branches merged and Phase 3 report-card rows green.
-- [ ] `Docs/Physics/03-tyres.md` contains every equation with a citation.
+- [ ] `Docs/Physics/04-tyres.md` contains every equation with a citation.

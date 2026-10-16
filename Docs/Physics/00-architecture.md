@@ -36,8 +36,8 @@ Chaos works in cm, kg and s. The model works in SI. Conversions happen only in t
 ## Fixed step order (`FDSVehicleModel::Step`)
 1. Read the chassis state from Chaos: position, rotation, CoG, linear and angular velocity.
 2. Steering → wheel steer angles.
-3. Contact query per wheel: a ray from the suspension hardpoint along −body-up, `RestLength + Radius` long.
-4. Suspension → Fz per wheel. Compression velocity is the finite difference over the step.
+3. Contact patch per wheel: a 5 × 3 ray grid under the wheel centre, a memory of road samples, and an effective road plane ([04-tyres.md](04-tyres.md)).
+4. Corner vertical solve: suspension and tyre springs in series → compression, tyre deflection and tyre load Fz per wheel.
 5. Aero forces (drag only until Phase 6).
 6. Powertrain torque → driven wheels.
 7. Brake torque requests. Phase 7 aids modulate these per wheel.
@@ -46,7 +46,7 @@ Chaos works in cm, kg and s. The model works in SI. Conversions happen only in t
 10. Write the accumulator. The glue reduces it to one force at the CoG plus a torque, then calls `AddForce` and `AddTorque`.
 
 ## Wheel contact
-Contact uses `UWorld::LineTraceSingleByChannel` (ECC_WorldDynamic, ignoring the car itself), **called from the physics thread**. Chaos Vehicles does the same in `UChaosWheeledVehicleSimulation::PerformSuspensionTraces`, so spike option A works and the option B collision cache isn't needed. Phase 3 replaces the single ray with a multi-ray/cylinder sweep behind the same `IDSContactProvider` interface.
+Contact uses `UWorld::LineTraceSingleByChannel` (ECC_WorldDynamic, ignoring the car itself), **called from the physics thread**. Chaos Vehicles does the same in `UChaosWheeledVehicleSimulation::PerformSuspensionTraces`, so spike option A works and the option B collision cache isn't needed. Since Phase 3.1 the interface offers `Raycast` and `SphereSweep` (`SweepSingleByChannel`), and `FDSContactModel` builds the multi-point patch from them ([04-tyres.md](04-tyres.md)).
 
 ## Spike results (UE 5.8.3)
 | Question | Result |

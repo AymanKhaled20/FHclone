@@ -72,15 +72,16 @@ void FDSSimArchSpec::Define()
 		const TArray<DS::FDSVehicleState>& H = Car->GetSim()->GetHistory();
 		if (!TestTrue(TEXT("physics produced at least 1400 steps"), H.Num() >= 1400)) { return; }
 
-		// Settled by 2 s (step 1000): vertical speed and body rates stay tiny from there on.
+		// Settled by 2.5 s (step 1250): vertical speed and body rates stay tiny from there on. The tyre's
+		// vertical compliance (Phase 3.1) slows the pitch mode slightly; it is under 0.005 m/s by 2.4 s.
 		double MaxVz = 0.0, MaxW = 0.0;
 		for (const DS::FDSVehicleState& S : H)
 		{
-			if (S.StepIndex < 1000) { continue; }
+			if (S.StepIndex < 1250) { continue; }
 			MaxVz = FMath::Max(MaxVz, FMath::Abs(S.Chassis.LinearVelocity.Z));
 			MaxW = FMath::Max(MaxW, S.Chassis.AngularVelocity.Length());
 		}
-		TestTrue(*FString::Printf(TEXT("settled within 2 s (max |vz| %.4f m/s, max |w| %.4f rad/s)"), MaxVz, MaxW),
+		TestTrue(*FString::Printf(TEXT("settled within 2.5 s (max |vz| %.4f m/s, max |w| %.4f rad/s)"), MaxVz, MaxW),
 			MaxVz < 0.01 && MaxW < 0.01);
 
 		const DS::FDSVehicleState& Last = H.Last();

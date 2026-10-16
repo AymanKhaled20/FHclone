@@ -6,6 +6,8 @@
 // the real, cited values from Data/Vehicles/*.json.
 
 #include "Sim/DSMath.h"
+#include "Sim/Tyre/DSContactModel.h"
+#include "Sim/Tyre/DSTyreVertical.h"
 
 namespace DS
 {
@@ -89,6 +91,8 @@ namespace DS
 		FDSChassisParams Chassis;
 		FDSWheelParams Wheels[NumWheels];
 		FDSTyreParams Tyre;
+		FDSTyreVerticalParams TyreVertical;
+		FDSContactParams Contact;
 		FDSSuspensionParams Suspension;
 		FDSDriveParams Drive;
 		FDSBrakeParams Brakes;
