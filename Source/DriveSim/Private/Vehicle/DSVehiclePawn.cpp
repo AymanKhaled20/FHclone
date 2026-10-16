@@ -149,3 +149,23 @@ void ADSVehiclePawn::UpdateWheelVisuals()
 		WheelMeshes[i]->SetRelativeScale3D(FVector(WP.Radius * 2.0, WP.Radius * 2.0, WP.Width));
 	}
 }
+
+double ADSVehiclePawn::FullExtensionHeight(const DS::FDSVehicleParams& P)
+{
+	double Lowest = 0.0;
+	for (const DS::FDSWheelParams& W : P.Wheels)
+	{
+		Lowest = FMath::Min(Lowest, W.Hardpoint.Z - P.Suspension.RestLength - W.Radius);
+	}
+	return -Lowest;
+}
+
+void ADSVehiclePawn::PlaceOnGround(const FVector& GroundPoint, float YawDeg)
+{
+	const FVector Location = GroundPoint + FVector(0.0, 0.0, (FullExtensionHeight(Sim->GetParams()) + 0.02) * CmPerM);
+	Chassis->SetWorldLocationAndRotation(Location, FRotator(0.f, YawDeg, 0.f), false, nullptr, ETeleportType::ResetPhysics);
+	Chassis->SetPhysicsLinearVelocity(FVector::ZeroVector);
+	Chassis->SetPhysicsAngularVelocityInRadians(FVector::ZeroVector);
+	SteerSmoothed = 0.f;
+	Gear = 1;
+}
