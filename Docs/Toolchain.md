@@ -14,3 +14,4 @@ Recorded at the end of Phase 0 (2026-10-15).
 
 ## Rules learned in Phase 0
 - **Keep the repo on a short path** (`C:\Dev\DriveSim`). Deep folders push UE's intermediate file paths past Windows' 260-character limit and the build fails.
+- **Engine association is a machine ID.** The Microsoft Store Epic launcher doesn't record UE 5.8 under the name "5.8", so the editor registers the engine as `{FEF805E2-47FA-7200-FC9D-FEA959994DF1}` (in `HKCU\Software\Epic Games\Unreal Engine\Builds`) and writes that ID into `DriveSim.uproject`. Our scripts call the engine by path (`UE_ROOT`), so they don't depend on it. On another machine, right-click the `.uproject` → *Switch Unreal Engine version*.
