@@ -67,6 +67,12 @@ bool FDSRobotControlTest::RunTest(const FString& Parameters)
 	for (int i = 0; i < 100; ++i) { Pid.Update(1.0, 0.1); }
 	TestTrue(TEXT("integral clamped"), NearlyEqual(Pid.Update(0.0, 0.1), 0.5, 1e-12));
 
+	// Anti-windup: while the output is saturated the integral holds, so it recovers at once.
+	FPid Sat = { 1.0, 1.0, 0.0, 10.0, -1.0, 1.0 };
+	for (int i = 0; i < 100; ++i) { Sat.Update(5.0, 0.1); }
+	TestTrue(TEXT("no windup while saturated"), NearlyEqual(Sat.Integral, 0.0, 1e-12));
+	TestTrue(TEXT("unsaturated output integrates"), Sat.Update(0.5, 0.1) > 0.5);
+
 	// Runner: phase transitions and the lateral-error limit, with a fake car.
 	{
 		FManoeuvre M;

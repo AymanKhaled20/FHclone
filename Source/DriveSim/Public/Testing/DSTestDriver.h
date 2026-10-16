@@ -47,10 +47,13 @@ private:
 	void OnFinished();
 	bool StartNextQueued();
 	void TeleportToStart(const DS::Robot::FManoeuvre& M);
+	void StopTelemetry();
 
 	TUniquePtr<DS::Robot::FManoeuvreRunner> Runner;
 	TArray<FString> Queue;
 	bool bRestoreKeyboard = false;
 	bool bReported = false;
+	bool bRunStarted = false; // past the settle, the runner is driving
+	bool bRecording = false;  // this driver started the pawn's telemetry recording (ds.robot.record)
 	double SettleUntil = -1.0; // sim time; the car settles on its springs after a teleport before the run starts
 };

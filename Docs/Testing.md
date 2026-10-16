@@ -4,6 +4,7 @@
 .\Tools\run_tests.ps1                    # purity check + build + every DriveSim test
 .\Tools\run_tests.ps1 -Filter DriveSim.Unit
 .\Tools\run_tests.ps1 -NoBuild           # skip the build
+.\Tools\run_tests.ps1 -PreCmds "ds.robot.record 1"   # console commands before the tests (here: record robot telemetry)
 ```
 The runner prints a pass/fail table and exits non-zero on any failure, or if no tests matched. Logs: `Saved/Logs/run_tests.log`; raw results: `Saved/TestReport/index.json`.
 
