@@ -100,7 +100,6 @@ The speed hold is a PI controller with anti-windup: the integral holds while the
 ### Telemetry plots
 To record and plot every manoeuvre headless:
 ```powershell
-.\Tools
 .\Tools\run_tests.ps1 -NoBuild -Filter DriveSim.Sim.Robot -PreCmds "ds.robot.record 1"
 Get-ChildItem Saved\Telemetry\*robot_*.dstl | ForEach-Object { py -3 Tools\Analysis\plot_run.py $_.FullName }
 ```
