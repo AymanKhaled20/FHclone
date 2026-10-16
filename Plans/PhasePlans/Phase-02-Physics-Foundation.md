@@ -1,6 +1,6 @@
 # Phase 2: Physics foundation & validation lab
 
-**Status:** ✅ 2.1 merged · ✅ 2.2 merged · ✅ 2.3 merged · 🔄 2.4 in progress · **Depends on:** Phase 1 · **Unlocks:** Phases 3–8, 10
+**Status:** ✅ 2.1 merged · ✅ 2.2 merged · ✅ 2.3 merged · ✅ 2.4 merged · **Depends on:** Phase 1 · **Unlocks:** Phases 3–8, 10
 
 ## Goal
 Build the skeleton that every later physics feature plugs into:
