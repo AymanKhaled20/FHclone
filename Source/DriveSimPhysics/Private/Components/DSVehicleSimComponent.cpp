@@ -1,6 +1,7 @@
 #include "Components/DSVehicleSimComponent.h"
 
 #include "DSVehicleDebugDraw.h"
+#include "Data/DSVehicleDefinition.h"
 #include "Chaos/SimCallbackInput.h"
 #include "Chaos/SimCallbackObject.h"
 #include "Components/PrimitiveComponent.h"
@@ -11,6 +12,7 @@
 #include "Sim/DSTelemetry.h"
 #include "Sim/DSUnits.h"
 #include "Sim/DSVehicleModel.h"
+#include "Sim/DSVehicleSpec.h"
 
 namespace
 {
@@ -176,9 +178,28 @@ UPrimitiveComponent* UDSVehicleSimComponent::GetChassis() const
 	return GetOwner() ? Cast<UPrimitiveComponent>(GetOwner()->GetRootComponent()) : nullptr;
 }
 
+void UDSVehicleSimComponent::SetDefinition(UDSVehicleDefinition* InDefinition)
+{
+	Definition = InDefinition;
+	if (Definition)
+	{
+		Params = Definition->BuildParams();
+	}
+}
+
 void UDSVehicleSimComponent::BeginPlay()
 {
 	Super::BeginPlay();
+
+	if (Definition)
+	{
+		Params = Definition->BuildParams();
+	}
+	for (const std::string& Problem : DS::CheckVehicleParams(Params))
+	{
+		UE_LOG(LogTemp, Error, TEXT("DSVehicleSim: %s params (%s): %hs"), *GetNameSafe(GetOwner()),
+			Definition ? *Definition->DisplayName : TEXT("code"), Problem.c_str());
+	}
 
 	UPrimitiveComponent* Chassis = GetChassis();
 	UWorld* World = GetWorld();

@@ -1,0 +1,132 @@
+#include "Sim/DSVehicleSpec.h"
+
+#include <cmath>
+#include <cstdio>
+
+namespace DS
+{
+	namespace
+	{
+		constexpr double G = 9.80665;
+
+		double FrontAxleX(const FDSVehicleParams& P) { return 0.5 * (P.Wheels[FL].Hardpoint.X + P.Wheels[FR].Hardpoint.X); }
+		double RearAxleX(const FDSVehicleParams& P) { return 0.5 * (P.Wheels[RL].Hardpoint.X + P.Wheels[RR].Hardpoint.X); }
+
+		template <typename... Args>
+		void Fail(std::vector<std::string>& Out, const char* Fmt, Args... A)
+		{
+			char Buf[256];
+			std::snprintf(Buf, sizeof(Buf), Fmt, A...);
+			Out.emplace_back(Buf);
+		}
+
+		void Fail(std::vector<std::string>& Out, const char* Msg) { Out.emplace_back(Msg); }
+	}
+
+	double FrontAxleShare(const FDSVehicleParams& P)
+	{
+		const double Front = FrontAxleX(P), Rear = RearAxleX(P);
+		return (P.Chassis.CoGOffset.X - Rear) / (Front - Rear);
+	}
+
+	double StaticGroundZ(const FDSVehicleParams& P)
+	{
+		const double FrontShare = FrontAxleShare(P);
+		double Sum = 0.0;
+		for (int i = 0; i < NumWheels; ++i)
+		{
+			const double AxleShare = i < 2 ? FrontShare : 1.0 - FrontShare;
+			const double Fz = P.Chassis.Mass * G * AxleShare * 0.5;
+			const double Sag = Fz / P.Suspension.SpringRate;
+			const double WheelCentreZ = P.Wheels[i].Hardpoint.Z - (P.Suspension.RestLength - Sag);
+			Sum += WheelCentreZ - P.Wheels[i].Radius;
+		}
+		return Sum / NumWheels;
+	}
+
+	FDSVehicleParams MakeVehicleParams(const FDSVehicleSpec& S)
+	{
+		FDSVehicleParams P = FDSVehicleParams::MakeBoxCar();
+		P.Chassis.Mass = S.Mass;
+		P.Chassis.InertiaDiag = S.InertiaDiag;
+
+		const double HalfWb = 0.5 * S.Wheelbase;
+		const double HalfTrack[2] = { 0.5 * S.TrackFront, 0.5 * S.TrackRear };
+		for (int i = 0; i < NumWheels; ++i)
+		{
+			const bool bFront = i < 2;
+			const bool bLeft = i == FL || i == RL; // +Y is right
+			FDSWheelParams& W = P.Wheels[i];
+			W.Hardpoint = { bFront ? HalfWb : -HalfWb, (bLeft ? -1.0 : 1.0) * HalfTrack[bFront ? 0 : 1], W.Hardpoint.Z };
+			W.Radius = bFront ? S.TyreRadiusFront : S.TyreRadiusRear;
+			W.Width = bFront ? S.TyreWidthFront : S.TyreWidthRear;
+		}
+
+		// CoG height is measured from the ground, which depends on how far the springs sag under the load split
+		// the CoG's x position sets; that split does not depend on z, so x first, then z.
+		P.Chassis.CoGOffset = { S.CoGX, 0.0, 0.0 };
+		P.Chassis.CoGOffset.Z = StaticGroundZ(P) + S.CoGHeight;
+
+		P.Drive.MaxWheelTorque = S.MaxWheelTorque;
+		P.Drive.MaxPower = S.MaxWheelPower;
+		P.Steering.MaxWheelAngle = S.MaxSteerAngle;
+		P.Aero.DragArea = S.DragArea;
+		P.Tyre.RollingResistance = S.RollingResistance;
+		P.Fuel.TankLitres = S.FuelTankLitres;
+		return P;
+	}
+
+	std::vector<std::string> CheckVehicleParams(const FDSVehicleParams& P)
+	{
+		std::vector<std::string> E;
+		const FDSChassisParams& C = P.Chassis;
+		if (!(C.Mass > 300.0 && C.Mass < 10000.0)) { Fail(E, "mass %.1f kg outside 300-10000 kg", C.Mass); }
+
+		const FVec3d& I = C.InertiaDiag;
+		if (!(I.X > 0.0 && I.Y > 0.0 && I.Z > 0.0)) { Fail(E, "inertia must be positive (%.1f, %.1f, %.1f)", I.X, I.Y, I.Z); }
+		// A real body's principal moments obey the triangle inequality.
+		else if (I.X + I.Y < I.Z || I.Y + I.Z < I.X || I.Z + I.X < I.Y) { Fail(E, "inertia (%.1f, %.1f, %.1f) violates the triangle inequality", I.X, I.Y, I.Z); }
+
+		const double Front = FrontAxleX(P), Rear = RearAxleX(P);
+		if (!(Front > Rear)) { Fail(E, "front axle x %.3f m is not ahead of rear axle x %.3f m", Front, Rear); }
+		for (int Axle = 0; Axle < 2; ++Axle)
+		{
+			const FDSWheelParams& L = P.Wheels[Axle * 2];
+			const FDSWheelParams& R = P.Wheels[Axle * 2 + 1];
+			if (!(L.Hardpoint.Y < 0.0 && R.Hardpoint.Y > 0.0)) { Fail(E, "axle %d: left wheel must be at -Y and right at +Y", Axle); }
+			if (std::abs(L.Hardpoint.Y + R.Hardpoint.Y) > 1e-6 || std::abs(L.Hardpoint.X - R.Hardpoint.X) > 1e-6) { Fail(E, "axle %d is not symmetric", Axle); }
+			if (std::abs(L.BrakeShare + R.BrakeShare - 1.0) > 1e-6) { Fail(E, "axle %d brake shares sum to %.3f, not 1", Axle, L.BrakeShare + R.BrakeShare); }
+		}
+
+		int Driven = 0, Steered = 0;
+		for (int i = 0; i < NumWheels; ++i)
+		{
+			const FDSWheelParams& W = P.Wheels[i];
+			if (!(W.Radius > 0.15 && W.Radius < 0.6)) { Fail(E, "wheel %d radius %.3f m outside 0.15-0.6 m", i, W.Radius); }
+			if (!(W.Width > 0.1 && W.Width < 0.45)) { Fail(E, "wheel %d width %.3f m outside 0.1-0.45 m", i, W.Width); }
+			if (!(W.Inertia > 0.0)) { Fail(E, "wheel %d inertia must be positive", i); }
+			Driven += W.bDriven ? 1 : 0;
+			Steered += W.bSteered ? 1 : 0;
+		}
+		if (Driven == 0) { Fail(E, "no driven wheels"); }
+		if (Steered == 0) { Fail(E, "no steered wheels"); }
+
+		if (!(P.Suspension.SpringRate > 0.0 && P.Suspension.Damping >= 0.0)) { Fail(E, "suspension rates must be positive"); }
+		else if (Front > Rear)
+		{
+			const double Share = FrontAxleShare(P);
+			if (!(Share > 0.2 && Share < 0.8)) { Fail(E, "front axle share %.3f outside 0.2-0.8 (CoG x %.3f m)", Share, C.CoGOffset.X); }
+			const double CoGHeight = C.CoGOffset.Z - StaticGroundZ(P);
+			if (!(CoGHeight > 0.2 && CoGHeight < 1.2)) { Fail(E, "CoG height %.3f m above ground outside 0.2-1.2 m", CoGHeight); }
+		}
+		if (std::abs(C.CoGOffset.Y) > 0.05) { Fail(E, "CoG is %.3f m off the centreline", C.CoGOffset.Y); }
+
+		if (!(P.Drive.MaxWheelTorque > 0.0 && P.Drive.MaxPower > 0.0)) { Fail(E, "drive torque and power must be positive"); }
+		if (!(P.Steering.MaxWheelAngle > 0.1 && P.Steering.MaxWheelAngle < 1.0)) { Fail(E, "steering lock %.3f rad outside 0.1-1.0 rad", P.Steering.MaxWheelAngle); }
+		if (!(P.Aero.DragArea > 0.1 && P.Aero.DragArea < 3.0)) { Fail(E, "drag area %.3f m^2 outside 0.1-3.0", P.Aero.DragArea); }
+		if (!(P.Tyre.RollingResistance >= 0.0 && P.Tyre.RollingResistance < 0.05)) { Fail(E, "rolling resistance %.4f outside 0-0.05", P.Tyre.RollingResistance); }
+		if (!(P.Tyre.Mu > 0.0)) { Fail(E, "tyre friction must be positive"); }
+		if (!(P.Fuel.TankLitres > 0.0)) { Fail(E, "fuel tank must be positive"); }
+		return E;
+	}
+}

@@ -1,0 +1,83 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DataAsset.h"
+#include "Sim/DSVehicleSpec.h"
+#include "DSVehicleDefinition.generated.h"
+
+// A real car's cited reference data, reduced to the SI values the sim uses.
+// Written by Tools/Editor/scripts/import_vehicle_json.py from Data/Vehicles/<car>.json; do not hand-edit,
+// re-run the importer instead. Property names match validate_vehicle.sim_params() keys.
+UCLASS(BlueprintType)
+class DRIVESIMPHYSICS_API UDSVehicleDefinition : public UDataAsset
+{
+	GENERATED_BODY()
+
+public:
+	DS::FDSVehicleSpec ToSpec() const;
+	DS::FDSVehicleParams BuildParams() const { return DS::MakeVehicleParams(ToSpec()); }
+
+	UPROPERTY(EditAnywhere, Category = "Source")
+	FString DisplayName;
+
+	// Repo-relative path of the JSON this asset was imported from.
+	UPROPERTY(EditAnywhere, Category = "Source")
+	FString SourceFile;
+
+	UPROPERTY(EditAnywhere, Category = "Chassis", meta = (ToolTip = "kg"))
+	double MassKg = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Chassis", meta = (ToolTip = "kg*m^2 about the CoG"))
+	double InertiaRoll = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Chassis", meta = (ToolTip = "kg*m^2 about the CoG"))
+	double InertiaPitch = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Chassis", meta = (ToolTip = "kg*m^2 about the CoG"))
+	double InertiaYaw = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Chassis", meta = (ToolTip = "m, From mid-wheelbase, +forward"))
+	double CogX = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Chassis", meta = (ToolTip = "m, Above the ground at static ride height"))
+	double CogHeight = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Geometry", meta = (ToolTip = "m"))
+	double Wheelbase = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Geometry", meta = (ToolTip = "m"))
+	double TrackFront = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Geometry", meta = (ToolTip = "m"))
+	double TrackRear = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Wheels", meta = (ToolTip = "m"))
+	double TyreRadiusFront = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Wheels", meta = (ToolTip = "m"))
+	double TyreRadiusRear = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Wheels", meta = (ToolTip = "m"))
+	double TyreWidthFront = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Wheels", meta = (ToolTip = "m"))
+	double TyreWidthRear = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Drive", meta = (ToolTip = "N*m at the driven axle"))
+	double MaxWheelTorque = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Drive", meta = (ToolTip = "W at the wheels"))
+	double MaxWheelPower = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Steering", meta = (ToolTip = "rad, mean road-wheel angle at full lock"))
+	double MaxSteerAngle = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Resistance", meta = (ToolTip = "Cd*A, m^2"))
+	double DragArea = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Resistance", meta = (ToolTip = "Crr"))
+	double RollingResistance = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Fuel")
+	double FuelTankLitres = 0.0;
+};

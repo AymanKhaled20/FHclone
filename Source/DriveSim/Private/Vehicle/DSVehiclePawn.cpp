@@ -5,6 +5,7 @@
 #include "Components/DSTelemetryRecorder.h"
 #include "Components/DSVehicleSimComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Data/DSVehicleDefinition.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -25,6 +26,8 @@ ADSVehiclePawn::ADSVehiclePawn()
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	// Hero car reference data (Tools/Editor/scripts/import_vehicle_json.py); the box car is the fallback.
+	static ConstructorHelpers::FObjectFinder<UDSVehicleDefinition> HeroCar(TEXT("/Game/DriveSim/Vehicles/DA_Porsche911Carrera992_2.DA_Porsche911Carrera992_2"));
 
 	const DS::FDSVehicleParams Params = DS::FDSVehicleParams::MakeBoxCar();
 	const DS::FVec3d& Half = Params.Chassis.CollisionHalfExtent;
@@ -53,7 +56,14 @@ ADSVehiclePawn::ADSVehiclePawn()
 	}
 
 	Sim = CreateDefaultSubobject<UDSVehicleSimComponent>(TEXT("Sim"));
-	Sim->SetParams(Params);
+	if (HeroCar.Succeeded())
+	{
+		Sim->SetDefinition(HeroCar.Object);
+	}
+	else
+	{
+		Sim->SetParams(Params);
+	}
 	Telemetry = CreateDefaultSubobject<UDSTelemetryRecorder>(TEXT("Telemetry"));
 
 	CameraArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));

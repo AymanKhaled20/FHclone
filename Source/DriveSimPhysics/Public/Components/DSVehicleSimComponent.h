@@ -10,6 +10,7 @@
 #include "DSVehicleSimComponent.generated.h"
 
 class UPrimitiveComponent;
+class UDSVehicleDefinition;
 class FDSVehicleSimCallback;
 namespace DS { class FDSTelemetryRing; }
 namespace DS::Debug { class FSlipGraph; }
@@ -25,8 +26,11 @@ public:
 	UDSVehicleSimComponent();
 	virtual ~UDSVehicleSimComponent() override;
 
-	// Must be called before BeginPlay to take effect.
-	void SetParams(const DS::FDSVehicleParams& InParams) { Params = InParams; }
+	// Must be called before BeginPlay to take effect. Clears Definition, so explicit params win.
+	void SetParams(const DS::FDSVehicleParams& InParams) { Params = InParams; Definition = nullptr; }
+	// Builds the params from a reference-data asset (and keeps it, so editor changes to it apply at BeginPlay).
+	void SetDefinition(UDSVehicleDefinition* InDefinition);
+	UDSVehicleDefinition* GetDefinition() const { return Definition; }
 	const DS::FDSVehicleParams& GetParams() const { return Params; }
 
 	// Latest inputs; sent to the physics thread every game frame.
@@ -49,6 +53,10 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "DriveSim|Vehicle")
 	bool bRecordHistory = false;
+
+	// Reference-data asset the params are built from at BeginPlay; null keeps the params set in code.
+	UPROPERTY(EditAnywhere, Category = "DriveSim|Vehicle")
+	TObjectPtr<UDSVehicleDefinition> Definition;
 
 protected:
 	virtual void BeginPlay() override;

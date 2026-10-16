@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://drivesim.local/schema/vehicle.json",
+  "title": "DriveSim vehicle reference data",
+  "description": "Every number is a quantity: {value | values, unit, source}. Values are stored in the units the source published; Tools/Analysis/validate_vehicle.py converts to SI. x-dimension names the physical dimension a quantity must have, and x-range is the plausible SI range [min, max] for a road car.",
+  "type": "object",
+  "required": ["id", "name", "sources", "dimensions", "mass", "engine", "transmission", "tyres", "brakes", "aero", "performance", "road_load", "consumption", "estimates"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "id": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+    "name": {"type": "string"},
+    "notes": {"type": "string"},
+    "sources": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {"$ref": "#/$defs/source"}
+    },
+    "dimensions": {
+      "type": "object", "additionalProperties": false,
+      "required": ["wheelbase", "track_front", "track_rear", "length", "width", "height", "turning_circle"],
+      "properties": {
+        "wheelbase": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [1.8, 3.5]},
+        "track_front": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [1.2, 2.0]},
+        "track_rear": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [1.2, 2.0]},
+        "length": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [3.0, 6.0]},
+        "width": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [1.4, 2.3]},
+        "height": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [0.9, 2.2]},
+        "turning_circle": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [8.0, 15.0]}
+      }
+    },
+    "mass": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kerb_din", "kerb_eu", "front_share", "fuel_tank"],
+      "properties": {
+        "kerb_din": {"$ref": "#/$defs/quantity", "x-dimension": "mass", "x-range": [700, 3500]},
+        "kerb_eu": {"$ref": "#/$defs/quantity", "x-dimension": "mass", "x-range": [700, 3500]},
+        "kerb_us": {"$ref": "#/$defs/quantity", "x-dimension": "mass", "x-range": [700, 3500]},
+        "gross": {"$ref": "#/$defs/quantity", "x-dimension": "mass", "x-range": [900, 4500]},
+        "front_share": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [0.25, 0.70]},
+        "fuel_tank": {"$ref": "#/$defs/quantity", "x-dimension": "volume", "x-range": [0.02, 0.15]},
+        "fuel_tank_us": {"$ref": "#/$defs/quantity", "x-dimension": "volume", "x-range": [0.02, 0.15]}
+      }
+    },
+    "engine": {
+      "type": "object", "additionalProperties": false,
+      "required": ["power_peak", "power_peak_rpm", "torque_peak", "max_rpm", "torque_curve"],
+      "properties": {
+        "layout": {"$ref": "#/$defs/text"},
+        "displacement": {"$ref": "#/$defs/quantity", "x-dimension": "volume", "x-range": [0.0008, 0.009]},
+        "bore": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [0.05, 0.12]},
+        "stroke": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [0.05, 0.12]},
+        "compression_ratio": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [7, 15]},
+        "power_peak": {"$ref": "#/$defs/quantity", "x-dimension": "power", "x-range": [40000, 1200000]},
+        "power_peak_rpm": {"$ref": "#/$defs/quantity", "x-dimension": "angular_speed", "x-range": [300, 1300]},
+        "torque_peak": {"$ref": "#/$defs/quantity", "x-dimension": "torque", "x-range": [80, 1500]},
+        "torque_plateau_start_rpm": {"$ref": "#/$defs/quantity", "x-dimension": "angular_speed", "x-range": [100, 800]},
+        "torque_plateau_end_rpm": {"$ref": "#/$defs/quantity", "x-dimension": "angular_speed", "x-range": [150, 1000]},
+        "torque_at_1500_rpm": {"$ref": "#/$defs/quantity", "x-dimension": "torque", "x-range": [50, 1500]},
+        "max_rpm": {"$ref": "#/$defs/quantity", "x-dimension": "angular_speed", "x-range": [500, 1400]},
+        "torque_curve": {"$ref": "#/$defs/curve", "x-dimension": ["angular_speed", "torque"]}
+      }
+    },
+    "transmission": {
+      "type": "object", "additionalProperties": false,
+      "required": ["gear_ratios", "axle_ratio"],
+      "properties": {
+        "type": {"$ref": "#/$defs/text"},
+        "gear_ratios": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [0.4, 6.0]},
+        "reverse_ratio": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [1.5, 6.0]},
+        "axle_ratio": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [2.0, 6.0]},
+        "constant_ratio": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [0.5, 1.5]},
+        "overall_axle_ratio_epa": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [2.0, 6.0]},
+        "clutch_diameters": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [0.1, 0.35]}
+      }
+    },
+    "tyres": {
+      "type": "object", "additionalProperties": false,
+      "required": ["front", "rear"],
+      "properties": {
+        "front": {"$ref": "#/$defs/tyre"},
+        "rear": {"$ref": "#/$defs/tyre"}
+      }
+    },
+    "brakes": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "disc_diameter_front": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [0.25, 0.45]},
+        "disc_diameter_rear": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [0.25, 0.45]},
+        "disc_thickness_front": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [0.01, 0.05]},
+        "disc_thickness_rear": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [0.01, 0.05]},
+        "pistons_front": {"$ref": "#/$defs/quantity", "x-dimension": "count", "x-range": [1, 10]},
+        "pistons_rear": {"$ref": "#/$defs/quantity", "x-dimension": "count", "x-range": [1, 10]}
+      }
+    },
+    "aero": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "cd": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [0.2, 0.5]},
+        "spoiler_eco_speed": {"$ref": "#/$defs/quantity", "x-dimension": "speed", "x-range": [10, 80]},
+        "spoiler_performance_speed": {"$ref": "#/$defs/quantity", "x-dimension": "speed", "x-range": [10, 80]}
+      }
+    },
+    "performance": {
+      "type": "object", "additionalProperties": false,
+      "required": ["accel_0_100", "top_speed"],
+      "properties": {
+        "accel_0_100": {"$ref": "#/$defs/quantity", "x-dimension": "time", "x-range": [1.8, 20]},
+        "accel_0_100_sport_chrono": {"$ref": "#/$defs/quantity", "x-dimension": "time", "x-range": [1.8, 20]},
+        "accel_0_160": {"$ref": "#/$defs/quantity", "x-dimension": "time", "x-range": [4, 40]},
+        "accel_0_200": {"$ref": "#/$defs/quantity", "x-dimension": "time", "x-range": [6, 60]},
+        "accel_80_120": {"$ref": "#/$defs/quantity", "x-dimension": "time", "x-range": [1, 20]},
+        "accel_0_60mph": {"$ref": "#/$defs/quantity", "x-dimension": "time", "x-range": [1.8, 20]},
+        "accel_0_60mph_launch": {"$ref": "#/$defs/quantity", "x-dimension": "time", "x-range": [1.8, 20]},
+        "quarter_mile": {"$ref": "#/$defs/quantity", "x-dimension": "time", "x-range": [8, 25]},
+        "quarter_mile_launch": {"$ref": "#/$defs/quantity", "x-dimension": "time", "x-range": [8, 25]},
+        "top_speed": {"$ref": "#/$defs/quantity", "x-dimension": "speed", "x-range": [30, 120]},
+        "braking_60_0mph": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [25, 50]},
+        "skidpad_200ft": {"$ref": "#/$defs/quantity", "x-dimension": "acceleration", "x-range": [6, 15]}
+      }
+    },
+    "road_load": {
+      "type": "object", "additionalProperties": false,
+      "required": ["a", "b", "c", "test_weight"],
+      "properties": {
+        "a": {"$ref": "#/$defs/quantity", "x-dimension": "force", "x-range": [50, 400]},
+        "b": {"$ref": "#/$defs/quantity", "x-dimension": "force_per_speed", "x-range": [-5, 20]},
+        "c": {"$ref": "#/$defs/quantity", "x-dimension": "force_per_speed2", "x-range": [0.2, 1.0]},
+        "test_weight": {"$ref": "#/$defs/quantity", "x-dimension": "mass", "x-range": [700, 3500]},
+        "test_vehicle": {"$ref": "#/$defs/text"}
+      }
+    },
+    "consumption": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "wltp_combined_best": {"$ref": "#/$defs/quantity", "x-dimension": "fuel_consumption", "x-range": [3e-8, 3e-7]},
+        "wltp_combined_worst": {"$ref": "#/$defs/quantity", "x-dimension": "fuel_consumption", "x-range": [3e-8, 3e-7]},
+        "epa_city": {"$ref": "#/$defs/quantity", "x-dimension": "fuel_consumption", "x-range": [3e-8, 3e-7]},
+        "epa_highway": {"$ref": "#/$defs/quantity", "x-dimension": "fuel_consumption", "x-range": [3e-8, 3e-7]},
+        "epa_combined": {"$ref": "#/$defs/quantity", "x-dimension": "fuel_consumption", "x-range": [3e-8, 3e-7]}
+      }
+    },
+    "estimates": {
+      "description": "Values no source publishes. Each one is marked estimate: true and states its method.",
+      "type": "object", "additionalProperties": false,
+      "required": ["cog_height", "inertia_roll", "inertia_pitch", "inertia_yaw", "driveline_efficiency", "frontal_area"],
+      "properties": {
+        "cog_height": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [0.3, 0.9]},
+        "inertia_roll": {"$ref": "#/$defs/quantity", "x-dimension": "inertia", "x-range": [200, 1500]},
+        "inertia_pitch": {"$ref": "#/$defs/quantity", "x-dimension": "inertia", "x-range": [900, 6000]},
+        "inertia_yaw": {"$ref": "#/$defs/quantity", "x-dimension": "inertia", "x-range": [900, 6500]},
+        "driveline_efficiency": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [0.7, 0.98]},
+        "frontal_area": {"$ref": "#/$defs/quantity", "x-dimension": "area", "x-range": [1.5, 3.5]}
+      }
+    },
+    "gaps": {
+      "description": "Data the reference sheet wants but no acceptable source has been found for yet.",
+      "type": "array",
+      "items": {"type": "object", "required": ["field", "note"], "additionalProperties": false,
+                "properties": {"field": {"type": "string"}, "note": {"type": "string"}}}
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["title", "publisher", "kind", "accessed"],
+      "properties": {
+        "title": {"type": "string"},
+        "publisher": {"type": "string"},
+        "url": {"type": "string"},
+        "date": {"type": "string"},
+        "accessed": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "kind": {"enum": ["manufacturer", "regulator", "instrumented-test", "press", "third-party", "estimate"]},
+        "note": {"type": "string"}
+      }
+    },
+    "quantity": {
+      "type": "object", "additionalProperties": false,
+      "required": ["unit", "source"],
+      "oneOf": [{"required": ["value"]}, {"required": ["values"]}],
+      "properties": {
+        "value": {"type": "number"},
+        "values": {"type": "array", "minItems": 1, "items": {"type": "number"}},
+        "unit": {"type": "string"},
+        "source": {"type": "string"},
+        "note": {"type": "string"},
+        "proxy": {"type": "string", "description": "The data is from this related car or model year, not the exact variant."},
+        "estimate": {"type": "boolean"},
+        "method": {"type": "string"}
+      }
+    },
+    "curve": {
+      "type": "object", "additionalProperties": false,
+      "required": ["x", "y", "x_unit", "y_unit", "source"],
+      "properties": {
+        "x": {"type": "array", "minItems": 2, "items": {"type": "number"}},
+        "y": {"type": "array", "minItems": 2, "items": {"type": "number"}},
+        "x_unit": {"type": "string"},
+        "y_unit": {"type": "string"},
+        "source": {"type": "string"},
+        "note": {"type": "string"},
+        "estimate": {"type": "boolean"},
+        "method": {"type": "string"}
+      }
+    },
+    "text": {
+      "type": "object", "additionalProperties": false,
+      "required": ["text", "source"],
+      "properties": {"text": {"type": "string"}, "source": {"type": "string"}, "note": {"type": "string"}}
+    },
+    "tyre": {
+      "type": "object", "additionalProperties": false,
+      "required": ["size", "rim_width"],
+      "properties": {
+        "size": {"$ref": "#/$defs/text", "x-pattern": "^\\d{3}/\\d{2} Z?R ?\\d{2}$"},
+        "rim_width": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [0.15, 0.36]}
+      }
+    }
+  }
+}

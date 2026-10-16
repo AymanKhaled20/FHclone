@@ -1,6 +1,6 @@
 #pragma once
 
-// Shared scene setup for physics specs: a flat 4 km ground slab and the Phase 2 box-car.
+// Shared scene setup for physics specs: a flat 4 km ground slab and the default vehicle pawn.
 
 #include "Components/DSVehicleSimComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -35,7 +35,8 @@ namespace DS::Test
 
 	inline ADSVehiclePawn* SpawnCar(UWorld* World, double DropHeight)
 	{
-		const double Z = FullExtensionHeight(DS::FDSVehicleParams::MakeBoxCar()) + DropHeight;
+		// The pawn's default params: the hero car's reference data, or the box car if its asset is missing.
+		const double Z = FullExtensionHeight(GetDefault<ADSVehiclePawn>()->GetSim()->GetParams()) + DropHeight;
 		ADSVehiclePawn* Car = World->SpawnActor<ADSVehiclePawn>(FVector(0.0, 0.0, DS::Units::MToCm(Z)), FRotator::ZeroRotator);
 		Car->bKeyboardDriving = false;
 		Car->GetSim()->bRecordHistory = true;

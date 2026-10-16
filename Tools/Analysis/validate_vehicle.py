@@ -1,0 +1,399 @@
+"""Validate DriveSim vehicle reference data (Data/Vehicles/*.json) and derive the sim's SI parameters.
+
+Checks, driven by Data/Vehicles/schema.json:
+- structure: required fields, no unknown keys, value types;
+- every number is a quantity {value | values, unit, source} and every source key is defined;
+- units are known and have the dimension the schema expects (x-dimension), and SI values sit in x-range;
+- estimates (estimate: true) state a method, and only the estimate source is used for them.
+
+Standard library only: the editor importer (Tools/Editor/scripts/import_vehicle_json.py) runs this
+module inside Unreal's Python.
+
+Usage:
+    py -3 Tools/Analysis/validate_vehicle.py [file.json ...]            validate (default: all vehicles)
+    py -3 Tools/Analysis/validate_vehicle.py <file.json> --sim           print the derived sim parameters
+    py -3 Tools/Analysis/validate_vehicle.py <file.json> --markdown <md> rewrite the generated tables in <md>
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+VEHICLES = ROOT / "Data" / "Vehicles"
+SCHEMA = VEHICLES / "schema.json"
+
+G0 = 9.80665               # standard gravity, m/s^2
+RHO_EPA = 1.2041           # air density at EPA standard conditions (20 C, 101.325 kPa), kg/m^3
+LBF = 4.4482216152605      # N
+MPH = 0.44704              # m/s
+
+# unit -> (dimension, factor to SI). Fuel economy in mpg is inverse and handled in to_si().
+UNITS = {
+    "m": ("length", 1.0), "mm": ("length", 1e-3), "cm": ("length", 1e-2), "in": ("length", 0.0254), "ft": ("length", 0.3048),
+    "kg": ("mass", 1.0), "lb": ("mass", 0.45359237),
+    "m3": ("volume", 1.0), "l": ("volume", 1e-3), "cm3": ("volume", 1e-6), "gal": ("volume", 3.785411784e-3),
+    "W": ("power", 1.0), "kW": ("power", 1e3), "hp": ("power", 745.69987158), "PS": ("power", 735.49875),
+    "Nm": ("torque", 1.0), "lbft": ("torque", 1.3558179483),
+    "rad/s": ("angular_speed", 1.0), "rpm": ("angular_speed", 2.0 * math.pi / 60.0),
+    "m/s": ("speed", 1.0), "km/h": ("speed", 1.0 / 3.6), "mph": ("speed", MPH),
+    "s": ("time", 1.0),
+    "m/s2": ("acceleration", 1.0), "g": ("acceleration", G0),
+    "N": ("force", 1.0), "lbf": ("force", LBF),
+    "N*s/m": ("force_per_speed", 1.0), "lbf/mph": ("force_per_speed", LBF / MPH),
+    "N*s2/m2": ("force_per_speed2", 1.0), "lbf/mph2": ("force_per_speed2", LBF / MPH ** 2),
+    "1": ("ratio", 1.0), "%": ("ratio", 0.01),
+    "count": ("count", 1.0),
+    "kg*m2": ("inertia", 1.0),
+    "m2": ("area", 1.0),
+    "rad": ("angle", 1.0), "deg": ("angle", math.pi / 180.0),
+    "m3/m": ("fuel_consumption", 1.0), "l/100km": ("fuel_consumption", 1e-8), "mpg": ("fuel_consumption", None),
+}
+SI_UNIT = {"length": "m", "mass": "kg", "volume": "m3", "power": "W", "torque": "Nm", "angular_speed": "rad/s",
+           "speed": "m/s", "time": "s", "acceleration": "m/s2", "force": "N", "force_per_speed": "N*s/m",
+           "force_per_speed2": "N*s2/m2", "ratio": "1", "count": "count", "inertia": "kg*m2", "area": "m2",
+           "angle": "rad", "fuel_consumption": "m3/m"}
+
+
+def to_si(value: float, unit: str) -> float:
+    dim, factor = UNITS[unit]
+    if unit == "mpg":  # US miles per gallon -> m^3 of fuel per m travelled
+        return (3.785411784e-3 / 1609.344) / value
+    return value * factor
+
+
+def from_si(value: float, unit: str) -> float:
+    if unit == "mpg":
+        return (3.785411784e-3 / 1609.344) / value
+    return value / UNITS[unit][1]
+
+
+class VehicleError(ValueError):
+    def __init__(self, errors):
+        super().__init__("\n".join(errors))
+        self.errors = errors
+
+
+# ------------------------------------------------------------------ validation
+
+class _Validator:
+    def __init__(self, schema, data):
+        self.schema, self.data, self.errors = schema, data, []
+        self.sources = data.get("sources", {}) if isinstance(data, dict) else {}
+
+    def resolve(self, node):
+        while "$ref" in node:
+            ref = node["$ref"]
+            if not ref.startswith("#/$defs/"):
+                raise ValueError(f"unsupported $ref {ref}")
+            extra = {k: v for k, v in node.items() if k != "$ref"}
+            node = {**self.schema["$defs"][ref[len("#/$defs/"):]], **extra}
+        return node
+
+    def err(self, path, msg):
+        self.errors.append(f"{path or '<root>'}: {msg}")
+
+    def check(self, node, value, path=""):
+        node = self.resolve(node)
+        kind = node.get("type")
+        if kind == "object" or "properties" in node:
+            self._object(node, value, path)
+        elif kind == "array":
+            if not isinstance(value, list):
+                return self.err(path, "expected a list")
+            if len(value) < node.get("minItems", 0):
+                self.err(path, f"needs at least {node['minItems']} items")
+            for i, item in enumerate(value):
+                if "items" in node:
+                    self.check(node["items"], item, f"{path}[{i}]")
+        elif kind == "string":
+            if not isinstance(value, str):
+                return self.err(path, "expected a string")
+            if "pattern" in node and not re.search(node["pattern"], value):
+                self.err(path, f"{value!r} does not match {node['pattern']}")
+        elif kind == "number":
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                self.err(path, "expected a number")
+        elif kind == "boolean":
+            if not isinstance(value, bool):
+                self.err(path, "expected true or false")
+        if "enum" in node and value not in node["enum"]:
+            self.err(path, f"{value!r} is not one of {node['enum']}")
+
+    def _object(self, node, value, path):
+        if not isinstance(value, dict):
+            return self.err(path, "expected an object")
+        props = node.get("properties", {})
+        for key in node.get("required", []):
+            if key not in value:
+                self.err(path, f"missing required field '{key}'")
+        if len(value) < node.get("minProperties", 0):
+            self.err(path, f"needs at least {node['minProperties']} entries")
+        for key, item in value.items():
+            sub = f"{path}.{key}" if path else key
+            if key in props:
+                self.check(props[key], item, sub)
+            elif isinstance(node.get("additionalProperties"), dict):
+                self.check(node["additionalProperties"], item, sub)
+            elif node.get("additionalProperties") is False:
+                self.err(path, f"unknown field '{key}'")
+        # Leaf semantics: the schema marks quantities, curves and texts by their $defs shape.
+        if "unit" in props and "source" in props:
+            self._quantity(node, value, path)
+        elif "x_unit" in props:
+            self._curve(node, value, path)
+        elif "text" in props:
+            self._source_ref(value, path)
+            if "x-pattern" in node and isinstance(value.get("text"), str) and not re.search(node["x-pattern"], value["text"]):
+                self.err(path, f"{value['text']!r} does not match {node['x-pattern']}")
+
+    def _source_ref(self, value, path, estimate=False):
+        key = value.get("source")
+        if not isinstance(key, str):
+            return
+        src = self.sources.get(key)
+        if src is None:
+            return self.err(path, f"source '{key}' is not defined in sources")
+        is_estimate_source = src.get("kind") == "estimate"
+        if is_estimate_source and not estimate:
+            self.err(path, f"source '{key}' is an estimate, so the value needs estimate: true and a method")
+        if estimate and not is_estimate_source:
+            self.err(path, f"estimate cites '{key}', which is not an estimate source")
+
+    def _unit(self, unit, dim, path):
+        if unit not in UNITS:
+            self.err(path, f"unknown unit '{unit}'")
+            return False
+        if dim and UNITS[unit][0] != dim:
+            self.err(path, f"unit '{unit}' is a {UNITS[unit][0]}, expected a {dim}")
+            return False
+        return True
+
+    def _quantity(self, node, q, path):
+        has_value, has_values = "value" in q, "values" in q
+        if has_value == has_values:
+            self.err(path, "needs exactly one of 'value' or 'values'")
+        estimate = q.get("estimate") is True
+        if estimate and not q.get("method"):
+            self.err(path, "estimate without a method")
+        self._source_ref(q, path, estimate)
+        unit, dim = q.get("unit"), node.get("x-dimension")
+        if not isinstance(unit, str) or not self._unit(unit, dim, path):
+            return
+        nums = [q["value"]] if has_value else q.get("values", [])
+        lo, hi = node.get("x-range", (-math.inf, math.inf))
+        for x in nums:
+            if isinstance(x, bool) or not isinstance(x, (int, float)):
+                continue  # already reported by the type check
+            si = to_si(x, unit)
+            if not lo <= si <= hi:
+                self.err(path, f"{x} {unit} = {si:.6g} {SI_UNIT[UNITS[unit][0]]} is outside the plausible range [{lo}, {hi}]")
+
+    def _curve(self, node, c, path):
+        estimate = c.get("estimate") is True
+        if estimate and not c.get("method"):
+            self.err(path, "estimate without a method")
+        self._source_ref(c, path, estimate)
+        xd, yd = node.get("x-dimension", (None, None))
+        self._unit(c.get("x_unit"), xd, path)
+        self._unit(c.get("y_unit"), yd, path)
+        xs, ys = c.get("x", []), c.get("y", [])
+        if len(xs) != len(ys):
+            self.err(path, f"x has {len(xs)} points but y has {len(ys)}")
+        if any(b <= a for a, b in zip(xs, xs[1:])):
+            self.err(path, "x must be strictly increasing")
+
+
+def load_schema():
+    return json.loads(SCHEMA.read_text(encoding="utf-8"))
+
+
+def validate(data, schema=None) -> list[str]:
+    """Returns a list of problems; empty when the vehicle data is valid."""
+    v = _Validator(schema or load_schema(), data)
+    v.check(v.schema, data)
+    return v.errors
+
+
+def load(path) -> dict:
+    """Reads and validates a vehicle file. Raises VehicleError listing every problem."""
+    data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+    errors = validate(data)
+    if errors:
+        raise VehicleError([f"{pathlib.Path(path).name}: {e}" for e in errors])
+    return data
+
+
+# ------------------------------------------------------------------ SI access and derived sim parameters
+
+def si(q) -> float | list[float]:
+    """A quantity's value(s) in SI units."""
+    if "values" in q:
+        return [to_si(x, q["unit"]) for x in q["values"]]
+    return to_si(q["value"], q["unit"])
+
+
+def tyre_radius(size: str) -> tuple[float, float]:
+    """Unloaded radius and section width in metres from an ISO size such as '235/40 ZR 19'."""
+    m = re.match(r"^(\d{3})/(\d{2}) Z?R ?(\d{2})$", size)
+    if not m:
+        raise ValueError(f"unrecognised tyre size {size!r}")
+    width_mm, aspect, rim_in = (int(g) for g in m.groups())
+    return (rim_in * 25.4 / 2.0 + width_mm * aspect / 100.0) / 1000.0, width_mm / 1000.0
+
+
+def steer_angle_from_turning_circle(diameter, wheelbase, track_front) -> float:
+    """Mean of the outer and inner front-wheel angles (rad) for a kerb-to-kerb turning circle."""
+    r = diameter / 2.0
+    outer = math.asin(wheelbase / r)
+    inner = math.atan(wheelbase / (math.sqrt(r * r - wheelbase * wheelbase) - track_front))
+    return 0.5 * (outer + inner)
+
+
+def sim_params(v: dict) -> dict:
+    """The SI values UDSVehicleDefinition stores, keyed by its Python property names.
+
+    Mapping (each derivation is documented in Docs/Reference/911-carrera-992-2.md):
+      mass = EU kerb weight (includes the 75 kg driver); CoG x from the front-axle share;
+      tyre radii from the tyre sizes; drag area and rolling resistance from the EPA coastdown fit;
+      placeholder drive torque = peak torque x first gear x final drive x driveline efficiency.
+    """
+    d, m, e, t, est, rl = v["dimensions"], v["mass"], v["engine"], v["transmission"], v["estimates"], v["road_load"]
+    wheelbase = si(d["wheelbase"])
+    front_share = si(m["front_share"])
+    rf, wf = tyre_radius(v["tyres"]["front"]["size"]["text"])
+    rr, wr = tyre_radius(v["tyres"]["rear"]["size"]["text"])
+    final_drive = si(t["axle_ratio"]) * (si(t["constant_ratio"]) if "constant_ratio" in t else 1.0)
+    eff = si(est["driveline_efficiency"])
+    return {
+        "display_name": v["name"],
+        "mass_kg": si(m["kerb_eu"]),
+        "inertia_roll": si(est["inertia_roll"]),
+        "inertia_pitch": si(est["inertia_pitch"]),
+        "inertia_yaw": si(est["inertia_yaw"]),
+        "wheelbase": wheelbase,
+        "track_front": si(d["track_front"]),
+        "track_rear": si(d["track_rear"]),
+        # Body origin is mid-wheelbase, +X forward: the CoG sits (1 - front share) x wheelbase behind the front axle.
+        "cog_x": wheelbase / 2.0 - wheelbase * (1.0 - front_share),
+        "cog_height": si(est["cog_height"]),
+        "tyre_radius_front": rf, "tyre_radius_rear": rr,
+        "tyre_width_front": wf, "tyre_width_rear": wr,
+        "max_wheel_torque": si(e["torque_peak"]) * si(t["gear_ratios"])[0] * final_drive * eff,
+        "max_wheel_power": si(e["power_peak"]) * eff,
+        "max_steer_angle": steer_angle_from_turning_circle(si(d["turning_circle"]), wheelbase, si(d["track_front"])),
+        # Coastdown F = A + B v + C v^2: the v^2 term is aerodynamic drag, the constant term rolling resistance.
+        "drag_area": 2.0 * si(rl["c"]) / RHO_EPA,
+        "rolling_resistance": si(rl["a"]) / (si(rl["test_weight"]) * G0),
+        "fuel_tank_litres": si(m["fuel_tank"]) * 1000.0,
+    }
+
+
+def predicted_top_speed(p: dict, air_density=1.225) -> float:
+    """Speed (m/s) where wheel power equals drag plus rolling resistance, ignoring gearing limits."""
+    lo, hi = 1.0, 200.0
+    for _ in range(100):
+        v = 0.5 * (lo + hi)
+        demand = v * (0.5 * air_density * p["drag_area"] * v * v + p["rolling_resistance"] * p["mass_kg"] * G0)
+        lo, hi = (v, hi) if demand < p["max_wheel_power"] else (lo, v)
+    return 0.5 * (lo + hi)
+
+
+# ------------------------------------------------------------------ markdown tables
+
+BEGIN, END = "<!-- BEGIN GENERATED: validate_vehicle.py --markdown -->", "<!-- END GENERATED -->"
+SECTIONS = [("dimensions", "Dimensions"), ("mass", "Mass"), ("engine", "Engine"), ("transmission", "Transmission"),
+            ("tyres", "Tyres"), ("brakes", "Brakes"), ("aero", "Aerodynamics"), ("performance", "Performance"),
+            ("road_load", "Road load (EPA coastdown)"), ("consumption", "Consumption"), ("estimates", "Estimates")]
+
+
+def _fmt(x):
+    return f"{x:.6g}"
+
+
+def _leaves(node, prefix=""):
+    for key, item in node.items():
+        name = f"{prefix}{key}"
+        if isinstance(item, dict) and not any(k in item for k in ("unit", "x_unit", "text")):
+            yield from _leaves(item, f"{name}.")
+        else:
+            yield name, item
+
+
+def markdown_tables(v: dict) -> str:
+    out = [BEGIN, "", f"Generated from `Data/Vehicles/{v['id']}.json`. ⚠ = estimate or proxy data; see Notes.", ""]
+    for key, title in SECTIONS:
+        out += [f"### {title}", "", "| Quantity | Published | SI | Source | Notes |", "|---|---|---|---|---|"]
+        for name, q in _leaves(v[key]):
+            flag = "⚠ " if q.get("estimate") or q.get("proxy") else ""
+            notes = "; ".join(x for x in (f"proxy: {q['proxy']}" if q.get("proxy") else "", q.get("method", ""), q.get("note", "")) if x)
+            if "text" in q:
+                pub, s = q["text"], ""
+            elif "x_unit" in q:
+                pub = ", ".join(f"{_fmt(a)} {q['x_unit']}: {_fmt(b)} {q['y_unit']}" for a, b in zip(q["x"], q["y"]))
+                s = ""
+            else:
+                vals = q["values"] if "values" in q else [q["value"]]
+                pub = ", ".join(_fmt(x) for x in vals) + f" {q['unit']}"
+                dim = UNITS[q["unit"]][0]
+                s = "" if q["unit"] == SI_UNIT[dim] else ", ".join(_fmt(to_si(x, q["unit"])) for x in vals) + f" {SI_UNIT[dim]}"
+            out.append(f"| {flag}{name} | {pub} | {s} | [{q['source']}] | {notes.replace('|', '/')} |")
+        out.append("")
+    p = sim_params(v)
+    out += ["### Derived sim parameters", "", "What `UDSVehicleDefinition` receives (SI).", "",
+            "| Parameter | Value |", "|---|---|"]
+    out += [f"| {k} | {_fmt(x) if isinstance(x, float) else x} |" for k, x in p.items()]
+    out += ["", f"Cross-check: wheel power against coastdown drag predicts {predicted_top_speed(p) * 3.6:.0f} km/h; "
+                f"published top speed {_fmt(si(v['performance']['top_speed']) * 3.6)} km/h.", ""]
+    out += ["### Sources", "", "| Key | Source | Kind | Accessed |", "|---|---|---|---|"]
+    for key, s in v["sources"].items():
+        title = f"[{s['title']}]({s['url']})" if s.get("url") else s["title"]
+        date = f", {s['date']}" if s.get("date") else ""
+        out.append(f"| {key} | {s['publisher']}: {title}{date}{'. ' + s['note'] if s.get('note') else ''} | {s['kind']} | {s['accessed']} |")
+    out += ["", "### Gaps", ""] + [f"- `{g['field']}`: {g['note']}" for g in v.get("gaps", [])] + ["", END]
+    return "\n".join(out)
+
+
+def update_markdown(md_path, v: dict) -> bool:
+    """Replaces the generated block in md_path. Returns True if the file changed."""
+    md_path = pathlib.Path(md_path)
+    text = md_path.read_text(encoding="utf-8")
+    start, end = text.find(BEGIN), text.find(END)
+    if start < 0 or end < 0:
+        raise ValueError(f"{md_path}: generated-block markers not found")
+    new = text[:start] + markdown_tables(v) + text[end + len(END):]
+    if new != text:
+        md_path.write_text(new, encoding="utf-8", newline="\n")
+    return new != text
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("files", nargs="*", help="vehicle JSON files (default: every file in Data/Vehicles except the schema)")
+    ap.add_argument("--sim", action="store_true", help="print the derived sim parameters")
+    ap.add_argument("--markdown", metavar="MD", help="rewrite the generated tables in this reference sheet")
+    a = ap.parse_args(argv)
+    files = [pathlib.Path(f) for f in a.files] or sorted(p for p in VEHICLES.glob("*.json") if p != SCHEMA)
+    failed = False
+    for f in files:
+        try:
+            v = load(f)
+        except VehicleError as e:
+            failed = True
+            print(f"FAIL {f.name}\n  " + "\n  ".join(e.errors))
+            continue
+        print(f"OK   {f.name}")
+        if a.sim:
+            for k, x in sim_params(v).items():
+                print(f"  {k:20s} {_fmt(x) if isinstance(x, float) else x}")
+        if a.markdown:
+            print(f"  {'updated' if update_markdown(a.markdown, v) else 'unchanged'} {a.markdown}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

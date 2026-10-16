@@ -12,10 +12,10 @@ The runner prints a pass/fail table and exits non-zero on any failure, or if no 
 |---|---|
 | Header purity (`Tools/check_header_purity.py`) | `Source/DriveSimPhysics/Public/Sim/` has no engine includes, `CoreMinimal.h`, reflection macros or `UObject` |
 | Build (`Tools/build.ps1`) | The editor target compiles, with no warnings from `Source/` |
-| `DriveSim.Unit.*` | Pure-math tests (no world), fast |
+| `DriveSim.Unit.*` | Pure-math tests (no world), fast; includes the vehicle parameter sanity check |
 | `DriveSim.Smoke.*` | Map loading and world ticking |
-| `DriveSim.Sim.*` | Vehicle simulation in a headless world: rest, free roll, determinism, frame-rate independence, telemetry recording |
-| Python (`Tools/Analysis/tests`) | Telemetry file I/O, CSV round trip, reference compare, plotting |
+| `DriveSim.Sim.*` | Vehicle simulation in a headless world: rest, free roll, determinism, frame-rate independence, telemetry recording, the hero car's data asset matching its cited values |
+| Python (`Tools/Analysis/tests`) | Telemetry file I/O, CSV round trip, reference compare, plotting; vehicle JSON validation, unit conversions, and the reference sheet being up to date |
 
 ## Writing tests
 - Tests live in `Source/DriveSimTests/Private/`: `Unit/` for math, `Smoke/` for worlds and maps.
@@ -32,3 +32,11 @@ The runner prints a pass/fail table and exits non-zero on any failure, or if no 
 
 ## Known build quirk
 UBT's cached makefile can miss a source file added or removed just before a build. `build.ps1` tracks the file list and discards the cached makefile when it changes, so the first build after adding or deleting a file is correct.
+
+## Vehicle reference data
+After editing `Data/Vehicles/<car>.json`:
+```powershell
+py -3 Tools\Analysis\validate_vehicle.py --sim --markdown Docs\Reference\911-carrera-992-2.md
+.\Tools\Editor\run_editor_script.ps1 -Script Tools\Editor\scripts\import_vehicle_json.py
+```
+The first validates the file and regenerates the sheet's tables; the second rebuilds the data asset. `DriveSim.Sim.VehicleDefinition` fails if the asset is stale or missing.
