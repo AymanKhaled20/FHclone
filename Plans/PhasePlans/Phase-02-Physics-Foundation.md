@@ -1,6 +1,6 @@
 # Phase 2: Physics foundation & validation lab
 
-**Status:** 🔄 2.1 in review · **Depends on:** Phase 1 · **Unlocks:** Phases 3–8, 10
+**Status:** ✅ 2.1 merged · 🔄 2.2 in review · **Depends on:** Phase 1 · **Unlocks:** Phases 3–8, 10
 
 ## Goal
 Build the skeleton that every later physics feature plugs into:
@@ -125,6 +125,15 @@ Any spike finding that changes this plan updates this file before coding continu
 
 **Tests:** a 10 s recording at 500 Hz has exactly 5000 frames, the CSV round-trips, and recording costs < 0.05 ms per physics step.
 **Your checklist:** drive with forces shown, then open the PNG plot I send.
+
+**As built (2.2):**
+- 125 channels. Those for subsystems that don't exist yet record 0.
+- The ring holds 4096 frames (about 8 s, not 1 s), so a loading hitch doesn't drop frames.
+- The step budget is enforced on the physics thread, so recordings are exact.
+- The console command is `ds.telemetry start <tag> [seconds]` / `ds.telemetry stop`.
+- The format, sign conventions and tools are described in `Docs/Physics/02-telemetry.md`.
+- The reference checks are YAML: `report_card.py --run <file> --reference <yaml>`.
+- Python unit tests run in `Tools/run_tests.ps1`.
 
 ---
 

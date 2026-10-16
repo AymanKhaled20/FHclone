@@ -2,7 +2,7 @@
 .SYNOPSIS
   Builds DriveSim and runs every automated check headless, then prints a pass/fail table.
 .DESCRIPTION
-  1. Header-purity check on Source/DriveSimPhysics/Public/Sim.
+  1. Header-purity check on Source/DriveSimPhysics/Public/Sim, and the Python analysis-tool unit tests.
   2. Build (Tools/build.ps1) unless -NoBuild.
   3. UE automation tests matching -Filter, run in the headless editor.
   Exits non-zero if anything fails or no tests ran.
@@ -25,6 +25,13 @@ $EditorCmd = Join-Path $UERoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 # 1. Header purity
 & py -3 (Join-Path $Root 'Tools\check_header_purity.py')
 if ($LASTEXITCODE -ne 0) { exit 1 }
+# unittest reports on stderr; under 'Stop', PowerShell 5.1 would treat that as a terminating error.
+$ErrorActionPreference = 'Continue'
+$PyLog = & py -3 -m unittest discover -s (Join-Path $Root 'Tools\Analysis\tests') 2>&1 | Out-String
+$PyExit = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($PyExit -ne 0) { Write-Host $PyLog; Write-Host 'PYTHON TESTS FAILED' -ForegroundColor Red; exit 1 }
+Write-Host "PYTHON TESTS OK ($([regex]::Match($PyLog, 'Ran (\d+) test').Groups[1].Value) tests in Tools/Analysis/tests)"
 
 # 2. Build
 if (-not $NoBuild) {

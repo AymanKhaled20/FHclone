@@ -1,0 +1,175 @@
+#include "DSVehicleDebugDraw.h"
+
+#if ENABLE_DRAW_DEBUG
+
+#include "CanvasItem.h"
+#include "Components/DSVehicleSimComponent.h"
+#include "Debug/DebugDrawService.h"
+#include "DrawDebugHelpers.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Sim/DSUnits.h"
+
+namespace DS::Debug
+{
+	namespace
+	{
+		TAutoConsoleVariable<bool> CVarForces(TEXT("ds.debug.forces"), false,
+			TEXT("Draw per-wheel Fz (blue) and tyre force (orange) arrows, friction circles (green), CoG and velocity (yellow)."));
+		TAutoConsoleVariable<bool> CVarGraph(TEXT("ds.debug.graph"), false,
+			TEXT("Draw live slip-angle and slip-ratio traces for the viewed vehicle."));
+
+		constexpr double ForceScaleCm = 0.02; // 1 m of arrow per 5 kN
+		constexpr double GraphSeconds = 5.0;
+		const TCHAR* const WheelNames[NumWheels] = { TEXT("FL"), TEXT("FR"), TEXT("RL"), TEXT("RR") };
+
+		// Chart palette categorical slots 1-4 (fixed order; one per wheel in the graph).
+		const FColor Slot1(0x2a, 0x78, 0xd6);
+		const FColor Slot2(0xeb, 0x68, 0x34);
+		const FColor Slot3(0x1b, 0xaf, 0x7a);
+		const FColor Slot4(0xed, 0xa1, 0x00);
+		const FColor WheelColours[NumWheels] = { Slot1, Slot2, Slot3, Slot4 };
+
+		FVector ToUE(const FVec3d& V) { return FVector(V.X, V.Y, V.Z) * 100.0; }
+		FVector ToUEDir(const FVec3d& V) { return FVector(V.X, V.Y, V.Z); }
+	}
+
+	bool ForcesEnabled() { return CVarForces.GetValueOnGameThread(); }
+	bool GraphEnabled() { return CVarGraph.GetValueOnGameThread(); }
+
+	void DrawForces(const UWorld* World, const FDSVehicleParams& P, const FDSVehicleState& S)
+	{
+		if (!World) { return; }
+		const FDSChassisState& C = S.Chassis;
+		const FVec3d BodyUp = C.Rotation.Rotate({ 0.0, 0.0, 1.0 });
+
+		for (int w = 0; w < NumWheels; ++w)
+		{
+			const FDSWheelState& W = S.Wheels[w];
+			if (!W.bContact) { continue; }
+
+			// Same wheel frame as the model: steered heading projected on the contact plane.
+			const FVec3d N = W.ContactNormal;
+			const FVec3d Heading = C.Rotation.Rotate({ std::cos(W.SteerAngle), std::sin(W.SteerAngle), 0.0 });
+			const FVec3d Fwd = (Heading - N * Dot(Heading, N)).Normalized();
+			const FVec3d Right = Cross(N, Fwd);
+
+			const FVector Patch = ToUE(W.ContactPoint) + ToUEDir(N) * 2.0;
+			DrawDebugDirectionalArrow(World, Patch, Patch + ToUEDir(N) * (W.Fz * ForceScaleCm), 12.f, Slot1, false, -1.f, 0, 2.f);
+
+			const FVec3d Tyre = Fwd * W.Fx + Right * W.Fy;
+			DrawDebugDirectionalArrow(World, Patch, Patch + ToUEDir(Tyre) * ForceScaleCm, 12.f, Slot2, false, -1.f, 0, 3.f);
+
+			const double Limit = P.Tyre.Mu * W.Fz;
+			DrawDebugCircle(World, Patch, Limit * ForceScaleCm, 32, Slot3, false, -1.f, 0, 1.5f,
+				ToUEDir(Fwd), ToUEDir(Right), false);
+		}
+
+		const FVector CoG = ToUE(C.CoGPosition);
+		DrawDebugSphere(World, CoG, 6.f, 8, Slot4, false, -1.f, 0, 1.5f);
+		DrawDebugDirectionalArrow(World, CoG, CoG + ToUE(C.LinearVelocity) * 0.25, 20.f, Slot4, false, -1.f, 0, 2.f);
+		DrawDebugLine(World, CoG, CoG + ToUEDir(BodyUp) * 40.0, Slot4, false, -1.f, 0, 1.f);
+	}
+
+	FSlipGraph::FSlipGraph(const UDSVehicleSimComponent* InOwner)
+		: Owner(InOwner)
+	{
+		DrawHandle = UDebugDrawService::Register(TEXT("Game"), FDebugDrawDelegate::CreateRaw(this, &FSlipGraph::Draw));
+	}
+
+	FSlipGraph::~FSlipGraph()
+	{
+		UDebugDrawService::Unregister(DrawHandle);
+	}
+
+	void FSlipGraph::AddSample(const FDSVehicleState& State)
+	{
+		FSample& S = Samples.AddDefaulted_GetRef();
+		S.Time = State.SimTime;
+		for (int w = 0; w < NumWheels; ++w)
+		{
+			S.SlipAngleDeg[w] = static_cast<float>(Units::RadToDeg(State.Wheels[w].SlipAngle));
+			S.SlipRatio[w] = static_cast<float>(State.Wheels[w].SlipRatio);
+		}
+		const int32 FirstKept = Samples.IndexOfByPredicate([&S](const FSample& X) { return X.Time >= S.Time - GraphSeconds; });
+		if (FirstKept > 0)
+		{
+			Samples.RemoveAt(0, FirstKept, EAllowShrinking::No);
+		}
+	}
+
+	void FSlipGraph::Draw(UCanvas* Canvas, APlayerController* PC)
+	{
+		const UDSVehicleSimComponent* Sim = Owner.Get();
+		if (!Canvas || !Sim || Samples.Num() < 2) { return; }
+		// Only the vehicle the local player is driving.
+		if (!PC || PC->GetPawn() != Sim->GetOwner()) { return; }
+
+		const UFont* Font = GEngine->GetSmallFont();
+		const FLinearColor Panel(0.04f, 0.04f, 0.04f, 0.65f);
+		const FLinearColor Ink(0.99f, 0.99f, 0.98f);
+		const FLinearColor Ink2(0.75f, 0.75f, 0.73f);
+		const FLinearColor Grid(1.f, 1.f, 1.f, 0.18f);
+		const double Now = Samples.Last().Time;
+
+		struct FPanelSpec { const TCHAR* Title; float Range; bool bAngle; };
+		const FPanelSpec Panels[2] = { { TEXT("Slip angle (deg)"), 12.f, true }, { TEXT("Slip ratio"), 0.3f, false } };
+		const float X0 = 24.f, W = 500.f, H = 120.f, Gap = 34.f;
+		float Y0 = 120.f;
+
+		for (const FPanelSpec& Spec : Panels)
+		{
+			FCanvasTileItem Bg(FVector2D(X0 - 8.f, Y0 - 22.f), FVector2D(W + 16.f, H + 30.f), Panel);
+			Bg.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(Bg);
+			Canvas->SetDrawColor(Ink.ToFColor(true));
+			Canvas->DrawText(Font, Spec.Title, X0, Y0 - 19.f);
+
+			const float MidY = Y0 + H * 0.5f;
+			auto ToY = [&](float V) { return MidY - FMath::Clamp(V / Spec.Range, -1.f, 1.f) * H * 0.5f; };
+			auto ToX = [&](double T) { return X0 + static_cast<float>((T - (Now - GraphSeconds)) / GraphSeconds) * W; };
+
+			for (float G : { -Spec.Range, 0.f, Spec.Range })
+			{
+				FCanvasLineItem L(FVector2D(X0, ToY(G)), FVector2D(X0 + W, ToY(G)));
+				L.SetColor(Grid);
+				Canvas->DrawItem(L);
+				Canvas->SetDrawColor(Ink2.ToFColor(true));
+				Canvas->DrawText(Font, (Spec.bAngle ? FString::Printf(TEXT("%+.0f"), G) : FString::Printf(TEXT("%+.2f"), G)), X0 + W - 34.f, ToY(G) - 12.f);
+			}
+
+			for (int w = 0; w < NumWheels; ++w)
+			{
+				for (int32 i = 1; i < Samples.Num(); ++i)
+				{
+					const FSample& A = Samples[i - 1];
+					const FSample& B = Samples[i];
+					const float VA = Spec.bAngle ? A.SlipAngleDeg[w] : A.SlipRatio[w];
+					const float VB = Spec.bAngle ? B.SlipAngleDeg[w] : B.SlipRatio[w];
+					FCanvasLineItem L(FVector2D(ToX(A.Time), ToY(VA)), FVector2D(ToX(B.Time), ToY(VB)));
+					L.SetColor(FLinearColor(WheelColours[w]));
+					L.LineThickness = 2.f;
+					Canvas->DrawItem(L);
+				}
+			}
+			Y0 += H + Gap;
+		}
+
+		// Legend: colour swatch plus wheel name and its current value, in text ink.
+		float LX = X0;
+		for (int w = 0; w < NumWheels; ++w)
+		{
+			FCanvasTileItem Swatch(FVector2D(LX, Y0 - 16.f), FVector2D(14.f, 4.f), FLinearColor(WheelColours[w]));
+			Canvas->DrawItem(Swatch);
+			Canvas->SetDrawColor(Ink.ToFColor(true));
+			Canvas->DrawText(Font, FString::Printf(TEXT("%s %+.1f deg %+.2f"), WheelNames[w],
+				Samples.Last().SlipAngleDeg[w], Samples.Last().SlipRatio[w]), LX + 18.f, Y0 - 22.f);
+			LX += 125.f;
+		}
+	}
+}
+
+#endif
