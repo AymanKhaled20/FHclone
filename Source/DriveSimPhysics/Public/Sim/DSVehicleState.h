@@ -4,6 +4,7 @@
 // everything else is owned and integrated by FDSVehicleModel. Pure C++.
 
 #include "Sim/DSMath.h"
+#include "Sim/DSVehicleInputs.h"
 #include "Sim/DSVehicleParams.h"
 
 #include <cstdint>
@@ -53,7 +54,9 @@ namespace DS
 		std::int64_t StepIndex = 0;
 		FSeconds SimTime = 0.0;
 		FDSChassisState Chassis;
+		FVec3d ChassisAcceleration; // world, m/s^2, CoG velocity change over the previous step
 		FDSWheelState Wheels[NumWheels];
+		FDSVehicleInputs Inputs;    // the inputs this step used
 		FVec3d AeroForce;
 		double FuelMassKg = 0.0;
 	};
