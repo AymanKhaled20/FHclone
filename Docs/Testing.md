@@ -1,0 +1,28 @@
+# Testing
+
+```powershell
+.\Tools\run_tests.ps1                    # purity check + build + every DriveSim test
+.\Tools\run_tests.ps1 -Filter DriveSim.Unit
+.\Tools\run_tests.ps1 -NoBuild           # skip the build
+```
+The runner prints a pass/fail table and exits non-zero on any failure, or if no tests matched. Logs: `Saved/Logs/run_tests.log`; raw results: `Saved/TestReport/index.json`.
+
+## What runs
+| Step | What it checks |
+|---|---|
+| Header purity (`Tools/check_header_purity.py`) | `Source/DriveSimPhysics/Public/Sim/` has no engine includes, `CoreMinimal.h`, reflection macros or `UObject` |
+| Build (`Tools/build.ps1`) | The editor target compiles, with no warnings from `Source/` |
+| `DriveSim.Unit.*` | Pure-math tests (no world), fast |
+| `DriveSim.Smoke.*` | Map loading and world ticking |
+
+## Writing tests
+- Tests live in `Source/DriveSimTests/Private/`: `Unit/` for math, `Smoke/` for worlds and maps.
+- Name them `DriveSim.<Group>.<Name>` so the filters pick them up.
+- `DSTestHelpers.h` has `NearlyEqual`, `WithinPercent`, and `FTestWorld` / `SpawnTestWorld()`: a throwaway game world with `TickFixed(seconds, dt)`.
+- Simple tests use `IMPLEMENT_SIMPLE_AUTOMATION_TEST`; grouped ones use `BEGIN_DEFINE_SPEC` (see `Smoke/SmokeSpec.cpp`).
+
+## Report cards
+`Tools/Analysis/report_card.py rows.json --out Saved/ReportCards/<name>` turns `{test, target, result, tolerance | tolerance_pct, unit, source}` rows into a Markdown table plus a PNG, and exits 1 if any row is outside tolerance. The physics phases fill the rows from telemetry; Phase 7 runs the full suite.
+
+## Known build quirk
+UBT's cached makefile can miss a source file added or removed just before a build. `build.ps1` tracks the file list and discards the cached makefile when it changes, so the first build after adding or deleting a file is correct.

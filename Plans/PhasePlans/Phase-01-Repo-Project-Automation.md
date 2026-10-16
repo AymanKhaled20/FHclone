@@ -96,6 +96,12 @@ A clean git repo holding a three-module UE 5.8 C++ project, a headless editor sc
 
 **Done when** `run_tests.ps1` runs the smoke and one sample unit test, both green, and a deliberately failing test makes the script exit non-zero (checked locally, not committed).
 
+**As built (2026-10-16):**
+- Smoke tests: the Sandbox map loads with exactly one PlayerStart, and a fresh test world ticks 120 fixed frames (2 s of game time). Ticking the Sandbox map itself waits for the first physics test in Phase 2.
+- `run_tests.ps1` also runs the header-purity check first. The failure path was checked with a deliberately failing test (exit 1, message shown) and a probe engine include in `Public/Sim` (purity exit 1); both probes were removed.
+- `build.ps1` now discards UBT's cached makefile when the source file list changes: without this, the first build after adding or deleting a file skipped it or failed.
+- Tools use `py -3`: `python` on this machine is the Microsoft Store placeholder.
+
 ## Exit criteria
 - [ ] All four merges are done on `main`.
 - [ ] A fresh clone, `build.ps1` and `run_tests.ps1` all succeed.

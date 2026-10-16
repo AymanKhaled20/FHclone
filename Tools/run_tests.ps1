@@ -1,0 +1,61 @@
+<#
+.SYNOPSIS
+  Builds DriveSim and runs every automated check headless, then prints a pass/fail table.
+.DESCRIPTION
+  1. Header-purity check on Source/DriveSimPhysics/Public/Sim.
+  2. Build (Tools/build.ps1) unless -NoBuild.
+  3. UE automation tests matching -Filter, run in the headless editor.
+  Exits non-zero if anything fails or no tests ran.
+.PARAMETER Filter
+  Automation test filter (default: DriveSim). Examples: DriveSim.Unit, DriveSim.Smoke.
+.EXAMPLE
+  .\Tools\run_tests.ps1 -Filter DriveSim.Unit
+#>
+param(
+    [string]$Filter = 'DriveSim',
+    [switch]$NoBuild
+)
+$ErrorActionPreference = 'Stop'
+
+$Root = Split-Path -Parent $PSScriptRoot
+$UProject = Join-Path $Root 'DriveSim.uproject'
+$UERoot = if ($env:UE_ROOT) { $env:UE_ROOT } else { 'C:\Program Files\Epic Games\UE_5.8' }
+$EditorCmd = Join-Path $UERoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+
+# 1. Header purity
+& py -3 (Join-Path $Root 'Tools\check_header_purity.py')
+if ($LASTEXITCODE -ne 0) { exit 1 }
+
+# 2. Build
+if (-not $NoBuild) {
+    & (Join-Path $PSScriptRoot 'build.ps1') *> $null
+    if ($LASTEXITCODE -ne 0) { Write-Host 'BUILD FAILED (run Tools\build.ps1 for details)' -ForegroundColor Red; exit 1 }
+    Write-Host 'BUILD OK'
+}
+
+# 3. Automation tests
+$ReportDir = Join-Path $Root 'Saved\TestReport'
+if (Test-Path $ReportDir) { Remove-Item $ReportDir -Recurse -Force }
+$LogFile = Join-Path $Root 'Saved\Logs\run_tests.log'
+Write-Host "Running automation tests '$Filter' (log: $LogFile)"
+& $EditorCmd $UProject "-ExecCmds=Automation RunTests $Filter" -unattended -nullrhi -nosplash -nop4 -NoSound `
+    "-ReportExportPath=$ReportDir" "-abslog=$LogFile" -TestExit="Automation Test Queue Empty" | Out-Null
+
+$Index = Join-Path $ReportDir 'index.json'
+if (-not (Test-Path $Index)) { Write-Host "NO TEST REPORT (editor exit $LASTEXITCODE; see $LogFile)" -ForegroundColor Red; exit 1 }
+# index.json may start with a UTF-8 BOM
+$Report = [IO.File]::ReadAllText($Index).TrimStart([char]0xFEFF) | ConvertFrom-Json
+
+$Rows = foreach ($t in $Report.tests) {
+    [pscustomobject]@{
+        Result = if ($t.state -eq 'Success') { 'PASS' } else { 'FAIL' }
+        Test   = $t.fullTestPath
+        Errors = ($t.entries | Where-Object { $_.event.type -eq 'Error' } | ForEach-Object { $_.event.message }) -join ' | '
+    }
+}
+if (-not $Rows) { Write-Host "NO TESTS MATCHED '$Filter'" -ForegroundColor Red; exit 1 }
+$Rows | Format-Table -AutoSize -Wrap | Out-String | Write-Host
+
+$Failed = @($Rows | Where-Object Result -ne 'PASS')
+if ($Failed.Count) { Write-Host "$($Failed.Count) of $(@($Rows).Count) test(s) FAILED" -ForegroundColor Red; exit 1 }
+Write-Host "ALL $(@($Rows).Count) TEST(S) PASSED" -ForegroundColor Green
