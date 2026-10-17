@@ -171,6 +171,17 @@ def build(L) -> list[dict]:
          {"name": "stop", "steer": "path", "drive": {"brake": 0.6}, "until": {"speed_kmh_below": 0.5}}],
         max_lateral=0.5, max_duration=180))
 
+    # Right-hand wheels along the kerb centre line (the wheels sit ~0.78 m right of the body origin).
+    kb = L["kerbs"]
+    ky = kb["items"][0]["y"] - 0.78
+    (kx0, kx1) = kb["pad"]["x"]
+    pts = line((kx0 - 60, ky), (kx1 + 10, ky), step=2.0)
+    out.append(manoeuvre(
+        "kerb_run", "Right-hand wheels over the sawtooth, flat and rumble kerbs at 30 km/h.", "kerbs", pts,
+        [{"name": "run", "steer": "path", "drive": {"hold_kmh": 30}, "until": {"distance_m": kx1 - kx0 + 50}},
+         {"name": "stop", "steer": "path", "drive": {"brake": 0.6}, "until": {"speed_kmh_below": 0.5}}],
+        max_lateral=0.5, max_duration=120))
+
     ov = L["oval"]
     pts = circle(ov["centre"], ov["radius"], -math.pi / 2, True, step_deg=0.5)
     out.append(manoeuvre(

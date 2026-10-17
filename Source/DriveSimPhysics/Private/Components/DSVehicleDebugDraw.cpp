@@ -17,8 +17,8 @@ namespace DS::Debug
 {
 	namespace
 	{
-		TAutoConsoleVariable<bool> CVarForces(TEXT("ds.debug.forces"), false,
-			TEXT("Draw per-wheel Fz (blue) and tyre force (orange) arrows, friction circles (green), CoG and velocity (yellow)."));
+		TAutoConsoleVariable<int32> CVarForces(TEXT("ds.debug.forces"), 0,
+			TEXT("1: draw per-wheel Fz (blue) and tyre force (orange) arrows, CoG and velocity (yellow), on top of the car. 2: also friction circles (green)."));
 		TAutoConsoleVariable<bool> CVarGraph(TEXT("ds.debug.graph"), false,
 			TEXT("Draw live slip-angle and slip-ratio traces for the viewed vehicle."));
 
@@ -37,7 +37,7 @@ namespace DS::Debug
 		FVector ToUEDir(const FVec3d& V) { return FVector(V.X, V.Y, V.Z); }
 	}
 
-	bool ForcesEnabled() { return CVarForces.GetValueOnGameThread(); }
+	bool ForcesEnabled() { return CVarForces.GetValueOnGameThread() > 0; }
 	bool GraphEnabled() { return CVarGraph.GetValueOnGameThread(); }
 
 	void DrawForces(const UWorld* World, const FDSVehicleParams& P, const FDSVehicleState& S)
@@ -45,6 +45,8 @@ namespace DS::Debug
 		if (!World) { return; }
 		const FDSChassisState& C = S.Chassis;
 		const FVec3d BodyUp = C.Rotation.Rotate({ 0.0, 0.0, 1.0 });
+		const bool bCircles = CVarForces.GetValueOnGameThread() >= 2;
+		constexpr uint8 OnTop = SDPG_Foreground; // drawn over the wheels and body
 
 		for (int w = 0; w < NumWheels; ++w)
 		{
@@ -58,20 +60,21 @@ namespace DS::Debug
 			const FVec3d Right = Cross(N, Fwd);
 
 			const FVector Patch = ToUE(W.ContactPoint) + ToUEDir(N) * 2.0;
-			DrawDebugDirectionalArrow(World, Patch, Patch + ToUEDir(N) * (W.Fz * ForceScaleCm), 12.f, Slot1, false, -1.f, 0, 2.f);
+			DrawDebugDirectionalArrow(World, Patch, Patch + ToUEDir(N) * (W.Fz * ForceScaleCm), 12.f, Slot1, false, -1.f, OnTop, 2.f);
 
 			const FVec3d Tyre = Fwd * W.Fx + Right * W.Fy;
-			DrawDebugDirectionalArrow(World, Patch, Patch + ToUEDir(Tyre) * ForceScaleCm, 12.f, Slot2, false, -1.f, 0, 3.f);
+			DrawDebugDirectionalArrow(World, Patch, Patch + ToUEDir(Tyre) * ForceScaleCm, 12.f, Slot2, false, -1.f, OnTop, 3.f);
 
+			if (!bCircles) { continue; }
 			const double Limit = P.Tyre.Mu * W.Fz;
 			DrawDebugCircle(World, Patch, Limit * ForceScaleCm, 32, Slot3, false, -1.f, 0, 1.5f,
 				ToUEDir(Fwd), ToUEDir(Right), false);
 		}
 
 		const FVector CoG = ToUE(C.CoGPosition);
-		DrawDebugSphere(World, CoG, 6.f, 8, Slot4, false, -1.f, 0, 1.5f);
-		DrawDebugDirectionalArrow(World, CoG, CoG + ToUE(C.LinearVelocity) * 0.25, 20.f, Slot4, false, -1.f, 0, 2.f);
-		DrawDebugLine(World, CoG, CoG + ToUEDir(BodyUp) * 40.0, Slot4, false, -1.f, 0, 1.f);
+		DrawDebugSphere(World, CoG, 6.f, 8, Slot4, false, -1.f, OnTop, 1.5f);
+		DrawDebugDirectionalArrow(World, CoG, CoG + ToUE(C.LinearVelocity) * 0.25, 20.f, Slot4, false, -1.f, OnTop, 2.f);
+		DrawDebugLine(World, CoG, CoG + ToUEDir(BodyUp) * 40.0, Slot4, false, -1.f, OnTop, 1.f);
 	}
 
 	FSlipGraph::FSlipGraph(const UDSVehicleSimComponent* InOwner)

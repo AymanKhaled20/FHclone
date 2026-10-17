@@ -338,7 +338,7 @@ namespace
 
 	FAutoConsoleCommandWithWorldAndArgs GRobotCommand(
 		TEXT("ds.robot"),
-		TEXT("ds.robot <manoeuvre> | list | demo | stop - drive the player's car with a proving-ground robot."),
+		TEXT("ds.robot <manoeuvre> [<manoeuvre> ...] | list | demo | stop - drive the player's car with a proving-ground robot."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			ADSVehiclePawn* Pawn = nullptr;
@@ -373,7 +373,7 @@ namespace
 			}
 			else
 			{
-				Driver->StartQueue({ Cmd });
+				Driver->StartQueue(Args); // one or more manoeuvres, run back to back
 			}
 		}));
 }
