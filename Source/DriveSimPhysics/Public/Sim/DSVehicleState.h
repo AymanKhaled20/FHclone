@@ -49,6 +49,7 @@ namespace DS
 		FNewtons Fy = 0.0;          // to the wheel's right, in the road plane
 		double SlipRatio = 0.0;
 		FRadians SlipAngle = 0.0;
+		FNewtonMetres Mz = 0.0;    // tyre aligning moment about the contact normal, + turns the wheel right
 		FNewtonMetres DriveTorque = 0.0;
 		FNewtonMetres BrakeTorque = 0.0;
 	};

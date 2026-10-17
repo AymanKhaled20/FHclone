@@ -73,6 +73,19 @@ namespace DS
 		P.Aero.DragArea = S.DragArea;
 		P.Tyre.RollingResistance = S.RollingResistance;
 		P.Fuel.TankLitres = S.FuelTankLitres;
+
+		if (!S.TyreTirFront.empty() || !S.TyreTirRear.empty())
+		{
+			const std::string* Text[2] = { &S.TyreTirFront, &S.TyreTirRear };
+			const char* Axle[2] = { "front", "rear" };
+			bool bOk = true;
+			for (int a = 0; a < 2 && bOk; ++a)
+			{
+				const FDSTirParseResult R = ParseTir(*Text[a], P.TyreMF[a]);
+				if (!R.bOk) { P.TyreError = std::string(Axle[a]) + " tyre: " + R.Error; bOk = false; }
+			}
+			if (bOk) { P.TyreModel = EDSTyreModel::MagicFormula; }
+		}
 		return P;
 	}
 
@@ -127,6 +140,17 @@ namespace DS
 		if (!(P.Aero.DragArea > 0.1 && P.Aero.DragArea < 3.0)) { Fail(E, "drag area %.3f m^2 outside 0.1-3.0", P.Aero.DragArea); }
 		if (!(P.Tyre.RollingResistance >= 0.0 && P.Tyre.RollingResistance < 0.05)) { Fail(E, "rolling resistance %.4f outside 0-0.05", P.Tyre.RollingResistance); }
 		if (!(P.Tyre.Mu > 0.0)) { Fail(E, "tyre friction must be positive"); }
+		if (!P.TyreError.empty()) { Fail(E, P.TyreError.c_str()); }
+		if (P.TyreModel == EDSTyreModel::MagicFormula)
+		{
+			for (int a = 0; a < 2; ++a)
+			{
+				const FDSMagicFormulaParams& T = P.TyreMF[a];
+				const double R = P.Wheels[a * 2].Radius;
+				if (!(T.FNOMIN > 0.0 && T.NOMPRES > 0.0 && T.LONGVL > 0.0)) { Fail(E, "axle %d tyre: FNOMIN, NOMPRES and LONGVL must be positive", a); }
+				if (std::abs(T.UNLOADED_RADIUS - R) > 0.01) { Fail(E, "axle %d tyre: .tir radius %.4f m does not match the wheel's %.4f m", a, T.UNLOADED_RADIUS, R); }
+			}
+		}
 		if (!(P.Fuel.TankLitres > 0.0)) { Fail(E, "fuel tank must be positive"); }
 		return E;
 	}

@@ -53,9 +53,6 @@ class MagicFormulaTest(unittest.TestCase):
         self.assertEqual(r["Fy"], 0.0)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class DerivedTyresTest(unittest.TestCase):
     def test_derived_files_are_up_to_date(self):
@@ -70,3 +67,7 @@ class DerivedTyresTest(unittest.TestCase):
         front = mf.parse_tir(next(t for p, t in dt.build().items() if "front" in p.name))
         self.assertAlmostEqual(front["UNLOADED_RADIUS"], 0.235 * 0.40 + 19 * 0.0254 / 2, places=4)
         self.assertAlmostEqual(front["FNOMIN"], 6752 * 235 / 255, delta=1.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
