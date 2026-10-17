@@ -47,7 +47,7 @@ After editing a `.tir` in `Data/Tyres/`, or the car's tyre sizes:
 ```powershell
 py -3 Tools\Analysis\derive_tyres.py                 # rewrite the hero car's per-axle .tir files
 py -3 Tools\Analysis\magic_formula.py --reference    # rewrite Data/Tyres/reference/*.csv
-.\Tools\Editorun_editor_script.ps1 -Script Tools\Editor\scripts\import_vehicle_json.py
+.\Tools\Editor\run_editor_script.ps1 -Script Tools\Editor\scripts\import_vehicle_json.py
 ```
 The Python tests fail on stale derived files or reference points; `DriveSim.Sim.VehicleDefinition` fails if the asset's copy of the tyre text is stale. `magic_formula.py --plot out.png --tir <file>` draws the Fx, Fy and friction-ellipse curves.
 
