@@ -31,6 +31,12 @@ namespace DS
 	{
 		State = FDSVehicleState();
 		bHasPrevVelocity = false;
+		for (int i = 0; i < NumWheels; ++i)
+		{
+			ContactModels[i].Reset();
+			PrevRoadInput[i] = 0.0;
+			bHasRoadInput[i] = false;
+		}
 		State.FuelMassKg = Params.Fuel.TankLitres * Params.Fuel.DensityKgPerLitre;
 	}
 
@@ -55,22 +61,35 @@ namespace DS
 			State.Wheels[i].SteerAngle = Params.Wheels[i].bSteered ? Steer : 0.0;
 		}
 
-		// 3. Contact query and 4. suspension -> Fz.
+		// 3. Contact patch per wheel and 4. corner vertical solve -> tyre load.
 		for (int i = 0; i < NumWheels; ++i)
 		{
 			const FDSWheelParams& WP = Params.Wheels[i];
 			FDSWheelState& W = State.Wheels[i];
-			const FVec3d Origin = Chassis.BodyToWorld(WP.Hardpoint);
-			const FDSContactPatch Patch = Contact.QueryWheel(i, Origin, -Up, Susp.RestLength + WP.Radius, WP.Radius, WP.Width);
+			const FVec3d Hub = Chassis.BodyToWorld(WP.Hardpoint) - Up * (Susp.RestLength - W.Compression);
+			const FVec3d Heading = FQuatd::FromAxisAngle(Up, W.SteerAngle).Rotate(BodyForward);
+			const FDSContactPatch Patch = ContactModels[i].Evaluate(Params.Contact, Contact, Hub, Up, Heading, WP.Radius, WP.Width, State.SimTime);
+			const double Nz = Patch.bHasGround ? std::max(Dot(Patch.Normal, Up), 0.1) : 1.0;
 
-			const double PrevCompression = W.Compression;
-			W.bContact = Patch.bHit;
-			W.Compression = Patch.bHit ? std::max(Susp.RestLength + WP.Radius - Patch.Distance, 0.0) : 0.0;
-			W.CompressionVelocity = W.bContact ? (W.Compression - PrevCompression) / Dt : 0.0;
-			W.ContactPoint = Patch.bHit ? Patch.Point : Origin - Up * (Susp.RestLength + WP.Radius);
-			W.ContactNormal = Patch.bHit ? Patch.Normal : Up;
+			// Deflection the tyre would have at full extension: the road input to the corner.
+			const double RoadInput = Patch.Deflection + W.Compression * Nz;
+			const double RoadRate = Patch.bHasGround && bHasRoadInput[i] ? (RoadInput - PrevRoadInput[i]) / Dt : 0.0;
+			PrevRoadInput[i] = RoadInput;
+			bHasRoadInput[i] = Patch.bHasGround;
+
+			const FDSCornerVertical V = SolveCornerVertical(Susp, Params.TyreVertical, W.Compression, Patch.bHasGround, RoadInput, RoadRate, Nz, Dt);
+			const FVec3d NewHub = Hub + Up * (V.Compression - W.Compression);
+			W.CompressionVelocity = (V.Compression - W.Compression) / Dt;
+			W.Compression = V.Compression;
+			W.TyreDeflection = Patch.bHasGround ? V.TyreDeflection : 0.0;
+			W.Fz = V.TyreLoad;
+			W.bContact = V.TyreLoad > 0.0;
+			W.ContactNormal = Patch.bHasGround ? Patch.Normal : Up;
+			W.ContactPoint = NewHub - W.ContactNormal * LoadedRadius(WP.Radius, W.TyreDeflection);
 			W.SurfaceId = Patch.SurfaceId;
-			W.Fz = W.bContact ? EvalPlaceholderSuspension(Susp, W.Compression, W.CompressionVelocity) : 0.0;
+			W.ContactRayHits = Patch.NumRayHits;
+			W.bContactFallback = Patch.bSphereFallback;
+			W.RollingRadius = EffectiveRollingRadius(Params.TyreVertical, WP.Radius, W.TyreDeflection);
 		}
 
 		// 5. Aero: drag only until Phase 6.
@@ -116,14 +135,15 @@ namespace DS
 				FDSWheelState& W = State.Wheels[i];
 				const FWheelFrame& F = Frames[i];
 
-				const FDSTyreForces T0 = EvalPlaceholderTyre(Params.Tyre, F.Vx, F.Vy, W.Omega, WP.Radius, W.Fz);
-				const double RollingTorque = Params.Tyre.RollingResistance * W.Fz * WP.Radius;
+				const double Arm = LoadedRadius(WP.Radius, W.TyreDeflection);
+				const FDSTyreForces T0 = EvalPlaceholderTyre(Params.Tyre, F.Vx, F.Vy, W.Omega, W.RollingRadius, W.Fz);
+				const double RollingTorque = Params.Tyre.RollingResistance * W.Fz * Arm;
 				const FDSWheelSpinResult Spin = IntegrateWheelSpin(W.Omega, WP.Inertia, SubDt, W.DriveTorque,
-					WP.Radius * T0.Fx, WP.Radius * T0.DFxDOmega, W.BrakeTorque + RollingTorque);
+					Arm * T0.Fx, Arm * T0.DFxDOmega, W.BrakeTorque + RollingTorque);
 				W.Omega = Spin.Omega;
 				W.bLocked = Spin.bLocked;
 
-				const FDSTyreForces T1 = EvalPlaceholderTyre(Params.Tyre, F.Vx, F.Vy, W.Omega, WP.Radius, W.Fz);
+				const FDSTyreForces T1 = EvalPlaceholderTyre(Params.Tyre, F.Vx, F.Vy, W.Omega, W.RollingRadius, W.Fz);
 				SumFx[i] += T1.Fx;
 				SumFy[i] += T1.Fy;
 				W.SlipRatio = T1.SlipRatio;

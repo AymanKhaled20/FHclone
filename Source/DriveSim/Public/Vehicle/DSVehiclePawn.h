@@ -62,7 +62,9 @@ protected:
 private:
 	void UpdateKeyboardInputs(float DeltaSeconds);
 	void UpdateWheelVisuals();
+	void UpdateCameraMode();
 
 	float SteerSmoothed = 0.f;
 	int32 Gear = 1;
+	int32 CameraMode = 0;
 };

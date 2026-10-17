@@ -195,8 +195,10 @@ namespace DS::Robot
 		const double Pursuit = PurePursuitAngle(Rear, S.Yaw, Target, Wheelbase);
 		// Yaw-rate damping against the rate the pursuit arc asks for: holds a car that is directionally unstable at
 		// speed (the oversteering placeholder tyres above ~110 km/h), the way a steering robot's yaw loop does.
+		// The instability grows with speed, so the damping does too above YawDampingSpeed.
 		const double YawRateError = YawRate - S.Speed * std::tan(Pursuit) / Wheelbase;
-		const double Angle = Pursuit - Schedule * Tuning.Lateral.Update(LastLateralError, Dt) - Tuning.YawDamping * YawRateError;
+		const double YawGain = Tuning.YawDamping * std::max(1.0, V / Tuning.YawDampingSpeed);
+		const double Angle = Pursuit - Schedule * Tuning.Lateral.Update(LastLateralError, Dt) - YawGain * YawRateError;
 		return Clamp(Angle / MaxSteerAngle, -1.0, 1.0);
 	}
 

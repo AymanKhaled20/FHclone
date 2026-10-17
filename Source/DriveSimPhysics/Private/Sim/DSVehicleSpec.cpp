@@ -39,7 +39,7 @@ namespace DS
 			const double Fz = P.Chassis.Mass * G * AxleShare * 0.5;
 			const double Sag = Fz / P.Suspension.SpringRate;
 			const double WheelCentreZ = P.Wheels[i].Hardpoint.Z - (P.Suspension.RestLength - Sag);
-			Sum += WheelCentreZ - P.Wheels[i].Radius;
+			Sum += WheelCentreZ - LoadedRadius(P.Wheels[i].Radius, Fz / P.TyreVertical.Stiffness);
 		}
 		return Sum / NumWheels;
 	}
@@ -112,6 +112,7 @@ namespace DS
 		if (Steered == 0) { Fail(E, "no steered wheels"); }
 
 		if (!(P.Suspension.SpringRate > 0.0 && P.Suspension.Damping >= 0.0)) { Fail(E, "suspension rates must be positive"); }
+		if (!(P.TyreVertical.Stiffness > 0.0 && P.TyreVertical.Damping >= 0.0)) { Fail(E, "tyre vertical rates must be positive"); }
 		else if (Front > Rear)
 		{
 			const double Share = FrontAxleShare(P);

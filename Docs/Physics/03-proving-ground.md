@@ -78,9 +78,9 @@ Manoeuvres: `straight_accel_brake`, `straight_full_power`, `skidpad_right`, `ski
 Path steering is built from three terms:
 - **Pure pursuit** on a target `3 m + 0.4 s × speed` ahead.
 - **Lateral PI** (0.04 rad/m, 0.02 rad/(m·s)). It is scheduled down by (12 m/s ÷ v)² above 12 m/s, because the lateral response grows with speed².
-- **Yaw-rate damping** (0.04 rad per rad/s) against the yaw rate the pursuit arc asks for.
+- **Yaw-rate damping** (0.04 rad per rad/s, growing in proportion to speed above 33 m/s) against the yaw rate the pursuit arc asks for.
 
-The yaw damping is what holds the placeholder car at 120 km/h. With equal tyres front and rear, the rear-heavy 911 oversteers and becomes directionally unstable above about 110 km/h. Phase 3's staggered Pacejka tyres should remove that; the damping stays, as on a real steering robot.
+The yaw damping is what holds the placeholder car at 120 km/h, and its growth with speed holds it at 290 km/h on `straight_full_power`. With equal tyres front and rear, the rear-heavy 911 oversteers and becomes directionally unstable above about 110 km/h. Phase 3's staggered Pacejka tyres should remove that; the damping stays, as on a real steering robot.
 
 ### In game
 Open the console (`~`) and type one of these:

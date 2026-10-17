@@ -9,6 +9,8 @@
 #include "Engine/StaticMesh.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "DrawDebugHelpers.h"
+#include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
 #include "Sim/DSUnits.h"
 #include "UObject/ConstructorHelpers.h"
@@ -17,6 +19,9 @@ namespace
 {
 	constexpr double CmPerM = 100.0;
 	FVector ToUE(const DS::FVec3d& V) { return FVector(V.X, V.Y, V.Z) * CmPerM; }
+
+	TAutoConsoleVariable<int32> CVarCamera(TEXT("ds.cam"), 0,
+		TEXT("Vehicle camera: 0 chase, 1 side view (right), 2 close on the front-right wheel, 3 close on the rear-right wheel. Side views show the body as a wireframe so the wheels are visible."));
 }
 
 ADSVehiclePawn::ADSVehiclePawn()
@@ -93,6 +98,44 @@ void ADSVehiclePawn::Tick(float DeltaSeconds)
 		UpdateKeyboardInputs(DeltaSeconds);
 	}
 	UpdateWheelVisuals();
+	UpdateCameraMode();
+#if ENABLE_DRAW_DEBUG
+	if (CameraMode != 0)
+	{
+		DrawDebugBox(GetWorld(), Chassis->GetComponentLocation(), Chassis->GetScaledBoxExtent(), Chassis->GetComponentQuat(),
+			FColor(40, 40, 40), false, -1.f, 0, 1.5f);
+	}
+#endif
+}
+
+void ADSVehiclePawn::UpdateCameraMode()
+{
+	const int32 Mode = FMath::Clamp(CVarCamera.GetValueOnGameThread(), 0, 3);
+	if (Mode == CameraMode) { return; }
+	CameraMode = Mode;
+	CameraArm->bEnableCameraLag = Mode == 0;
+	// Side views: the body box is as wide as the track and would hide the wheels; motion blur smears them.
+	Body->SetVisibility(Mode == 0);
+	Camera->PostProcessSettings.bOverride_MotionBlurAmount = Mode != 0;
+	Camera->PostProcessSettings.MotionBlurAmount = 0.f;
+	const DS::FDSVehicleParams& P = Sim->GetParams();
+	if (Mode == 0)
+	{
+		CameraArm->SetRelativeLocation(FVector::ZeroVector);
+		CameraArm->SetRelativeRotation(FRotator(-10.f, 0.f, 0.f));
+		CameraArm->TargetArmLength = 650.f;
+		CameraArm->SocketOffset = FVector(0.f, 0.f, 150.f);
+		CameraArm->bEnableCameraRotationLag = true;
+		return;
+	}
+	// Side views: level with the axles, looking at the car's right side, following its yaw but not its
+	// pitch or roll, so body motion and wheel travel show against the horizon.
+	const double WheelX = Mode == 2 ? P.Wheels[DS::FR].Hardpoint.X : (Mode == 3 ? P.Wheels[DS::RR].Hardpoint.X : 0.0);
+	CameraArm->SetRelativeLocation(FVector(WheelX * CmPerM, 0.f, -20.f));
+	CameraArm->SetRelativeRotation(FRotator(-3.f, -90.f, 0.f));
+	CameraArm->TargetArmLength = Mode == 1 ? 700.f : 300.f;
+	CameraArm->SocketOffset = FVector::ZeroVector;
+	CameraArm->bEnableCameraRotationLag = false;
 }
 
 void ADSVehiclePawn::UpdateKeyboardInputs(float DeltaSeconds)

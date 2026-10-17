@@ -9,6 +9,7 @@
 #include "Sim/DSVehicleInputs.h"
 #include "Sim/DSVehicleParams.h"
 #include "Sim/DSVehicleState.h"
+#include "Sim/Tyre/DSContactModel.h"
 
 namespace DS
 {
@@ -35,5 +36,8 @@ namespace DS
 		FDSVehicleState State;
 		FVec3d PrevVelocity;
 		bool bHasPrevVelocity = false;
+		FDSContactModel ContactModels[NumWheels];
+		double PrevRoadInput[NumWheels] = {};
+		bool bHasRoadInput[NumWheels] = {};
 	};
 }

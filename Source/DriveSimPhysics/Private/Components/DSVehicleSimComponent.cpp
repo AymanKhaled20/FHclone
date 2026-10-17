@@ -37,23 +37,40 @@ namespace
 		FDSWorldContactProvider(const UWorld* InWorld, const FCollisionQueryParams& InParams)
 			: World(InWorld), Params(InParams) {}
 
-		FDSContactPatch QueryWheel(int, const FVec3d& Origin, const FVec3d& Dir, FMetres Length, FMetres, FMetres) const override
+		FDSRayHit Raycast(const FVec3d& Origin, const FVec3d& Dir, FMetres Length) const override
 		{
-			FDSContactPatch Patch;
+			FHitResult Hit;
 			const FVector Start = ToUE(Origin);
 			const FVector End = Start + ToUEDir(Dir) * (Length * CmPerM);
+			const bool bHit = World && World->LineTraceSingleByChannel(Hit, Start, End, ECC_WorldDynamic, Params);
+			return ToRayHit(bHit, Hit);
+		}
+
+		FDSRayHit SphereSweep(const FVec3d& Origin, const FVec3d& Dir, FMetres Length, FMetres Radius) const override
+		{
 			FHitResult Hit;
-			if (World && World->LineTraceSingleByChannel(Hit, Start, End, ECC_WorldDynamic, Params) && Hit.bBlockingHit)
-			{
-				Patch.bHit = true;
-				Patch.Point = ToSI(Hit.ImpactPoint);
-				Patch.Normal = ToDS(Hit.ImpactNormal);
-				Patch.Distance = Hit.Distance / CmPerM;
-			}
-			return Patch;
+			const FVector Start = ToUE(Origin);
+			const FVector End = Start + ToUEDir(Dir) * (Length * CmPerM);
+			const bool bHit = World && World->SweepSingleByChannel(Hit, Start, End, FQuat::Identity, ECC_WorldDynamic,
+				FCollisionShape::MakeSphere(static_cast<float>(Radius * CmPerM)), Params);
+			// A sweep that starts inside geometry reports no usable touch point.
+			return ToRayHit(bHit && !Hit.bStartPenetrating, Hit);
 		}
 
 	private:
+		static FDSRayHit ToRayHit(bool bHit, const FHitResult& Hit)
+		{
+			FDSRayHit H;
+			if (bHit && Hit.bBlockingHit)
+			{
+				H.bHit = true;
+				H.Point = ToSI(Hit.ImpactPoint);
+				H.Normal = ToDS(Hit.ImpactNormal);
+				H.Distance = Hit.Distance / CmPerM;
+			}
+			return H;
+		}
+
 		const UWorld* World;
 		FCollisionQueryParams Params;
 	};

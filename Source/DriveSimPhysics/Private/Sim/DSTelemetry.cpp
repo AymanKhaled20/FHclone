@@ -113,6 +113,7 @@ namespace DS
 			Out[TelWheel(E::SteerAngle_FL, w)] = Deg(W.SteerAngle);
 			Out[TelWheel(E::Travel_FL, w)] = F(W.Compression);
 			Out[TelWheel(E::DamperVel_FL, w)] = F(W.CompressionVelocity);
+			Out[TelWheel(E::TyreDeflection_FL, w)] = F(W.TyreDeflection);
 			Out[TelWheel(E::DriveTorque_FL, w)] = F(W.DriveTorque);
 			Out[TelWheel(E::BrakeTorque_FL, w)] = F(W.BrakeTorque);
 			Out[TelWheel(E::Contact_FL, w)] = W.bContact ? 1.0f : 0.0f;

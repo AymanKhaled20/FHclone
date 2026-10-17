@@ -136,6 +136,7 @@ namespace DS::Robot
 		double LookaheadPerMs = 0.4; // s: lookahead grows with speed
 		double GainScheduleSpeed = 12.0; // m/s: lateral correction falls with 1/v^2 above this
 		double YawDamping = 0.04;    // rad of steer per rad/s of yaw-rate error
+		double YawDampingSpeed = 33.0; // m/s: above this the yaw damping grows with speed
 		double SteerRate = 2.5;      // normalised units per second
 		double ThrottleRate = 2.0;   // per second
 		FPid Lateral = { 0.04, 0.02, 0.0, 0.05 };  // rad per m of lateral error

@@ -59,5 +59,6 @@ Their unit tests are in `Tools/Analysis/tests/`, and `Tools/run_tests.ps1` runs 
 ## Debug overlays
 | Console | Shows |
 |---|---|
-| `ds.debug.forces 1` | At each contact patch:<br>• Fz arrow (blue)<br>• tyre-force arrow Fx+Fy (orange)<br>• friction circle μ·Fz (green)<br>Plus the CoG and velocity vector (yellow). Scale: 1 m of arrow per 5 kN. |
+| `ds.debug.forces 1` | At each contact patch:<br>• Fz arrow (blue)<br>• tyre-force arrow Fx+Fy (orange)<br>Plus the CoG and velocity vector (yellow), drawn over the car. Scale: 1 m of arrow per 5 kN. `ds.debug.forces 2` adds the friction circle μ·Fz (green). |
+| `ds.cam 0–3` | Camera: 0 chase, 1 side view, 2 front-right wheel close-up, 3 rear-right wheel close-up. Side views show the body as a wireframe and turn off motion blur. |
 | `ds.debug.graph 1` | The last 5 s of slip angle (±12°) and slip ratio (±0.3) per wheel, with a legend showing current values. Drawn only for the vehicle you are driving. |
