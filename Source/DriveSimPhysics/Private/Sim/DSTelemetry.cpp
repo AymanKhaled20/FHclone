@@ -117,6 +117,16 @@ namespace DS
 			Out[TelWheel(E::Travel_FL, w)] = F(W.Compression);
 			Out[TelWheel(E::DamperVel_FL, w)] = F(W.CompressionVelocity);
 			Out[TelWheel(E::TyreDeflection_FL, w)] = F(W.TyreDeflection);
+			if (W.TyreThermal.GasMass > 0.0)
+			{
+				Out[TelWheel(E::TyreTempSurface_FL, w)] = F(W.TyreThermal.Surface - CelsiusZero);
+				Out[TelWheel(E::TyreTempCarcass_FL, w)] = F(W.TyreThermal.Carcass - CelsiusZero);
+				Out[TelWheel(E::TyreTempGas_FL, w)] = F(W.TyreThermal.Gas - CelsiusZero);
+			}
+			Out[TelWheel(E::TyrePressure_FL, w)] = F(W.TyrePressure * 1e-3);
+			Out[TelWheel(E::TyreGrip_FL, w)] = F(W.TyreGrip);
+			Out[TelWheel(E::TreadDepth_FL, w)] = F(W.TreadDepth * 1e3);
+			Out[TelWheel(E::SlipPower_FL, w)] = F(W.SlipPower * 1e-3);
 			Out[TelWheel(E::DriveTorque_FL, w)] = F(W.DriveTorque);
 			Out[TelWheel(E::BrakeTorque_FL, w)] = F(W.BrakeTorque);
 			Out[TelWheel(E::Contact_FL, w)] = W.bContact ? 1.0f : 0.0f;

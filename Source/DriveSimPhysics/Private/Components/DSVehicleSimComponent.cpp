@@ -6,6 +6,7 @@
 #include "Chaos/SimCallbackObject.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Physics/Experimental/PhysScene_Chaos.h"
 #include "PBDRigidsSolver.h"
 #include "PhysicsProxy/SingleParticlePhysicsProxy.h"
@@ -13,6 +14,7 @@
 #include "Sim/DSUnits.h"
 #include "Sim/DSVehicleModel.h"
 #include "Sim/DSVehicleSpec.h"
+#include "UObject/UObjectIterator.h"
 
 namespace
 {
@@ -83,12 +85,16 @@ struct FDSSimCallbackInput : public Chaos::FSimCallbackInput
 	TWeakObjectPtr<const UWorld> World;
 	FCollisionQueryParams QueryParams;
 	std::shared_ptr<FDSTelemetryRing> TelemetryRing;
+	TArray<FDSTyreEdit> TyreEdits;
+	uint32 TyreEditBatch = 0; // the same input can serve several steps: apply each batch once
 
 	void Reset()
 	{
 		Proxy = nullptr;
 		World = nullptr;
 		TelemetryRing.reset();
+		TyreEdits.Reset();
+		TyreEditBatch = 0;
 	}
 };
 
@@ -122,6 +128,11 @@ public:
 			World = In->World.Get();
 			QueryParams = In->QueryParams;
 			TelemetryRing = In->TelemetryRing;
+			if (In->TyreEditBatch != AppliedTyreEditBatch)
+			{
+				for (const FDSTyreEdit& Edit : In->TyreEdits) { Model.ApplyTyreEdit(Edit); }
+				AppliedTyreEditBatch = In->TyreEditBatch;
+			}
 		}
 		if (!Proxy || !World) { return; }
 
@@ -179,6 +190,7 @@ private:
 	const UWorld* World = nullptr;
 	FCollisionQueryParams QueryParams;
 	std::shared_ptr<FDSTelemetryRing> TelemetryRing;
+	uint32 AppliedTyreEditBatch = 0;
 	bool bInertiaApplied = false;
 };
 
@@ -253,6 +265,7 @@ void UDSVehicleSimComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		Callback = nullptr;
 	}
 	SlipGraph.Reset();
+	TyrePanel.Reset();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -284,6 +297,10 @@ void UDSVehicleSimComponent::DrawDebug()
 	{
 		SlipGraph->AddSample(LatestState);
 	}
+	if (DS::Debug::TyresEnabled() != TyrePanel.IsValid())
+	{
+		TyrePanel = DS::Debug::TyresEnabled() ? MakeShared<DS::Debug::FTyrePanel>(this).ToSharedPtr() : nullptr;
+	}
 #endif
 }
 
@@ -299,6 +316,13 @@ void UDSVehicleSimComponent::PushInputs()
 	In->World = GetWorld();
 	In->QueryParams = FCollisionQueryParams(SCENE_QUERY_STAT(DSWheelTrace), false, GetOwner());
 	In->TelemetryRing = TelemetryRing;
+	if (PendingTyreEdits.Num() > 0)
+	{
+		// Appended: a second push in the same frame gets the same input object.
+		In->TyreEdits.Append(PendingTyreEdits);
+		PendingTyreEdits.Reset();
+		In->TyreEditBatch = ++TyreEditBatch;
+	}
 }
 
 void UDSVehicleSimComponent::PullOutputs()
@@ -318,4 +342,82 @@ void UDSVehicleSimComponent::PullOutputs()
 float UDSVehicleSimComponent::GetSpeedKmh() const
 {
 	return static_cast<float>(DS::Units::MsToKmh(LatestState.Chassis.LinearVelocity.Length()));
+}
+
+namespace
+{
+	// Console tools for play-tests, acting on every simulated car in the world the command runs in.
+	template <typename F>
+	void ForEachSim(UWorld* World, F&& Fn)
+	{
+		for (TObjectIterator<UDSVehicleSimComponent> It; It; ++It)
+		{
+			if (It->GetWorld() == World && It->HasState()) { Fn(**It); }
+		}
+	}
+
+	FDSTyreThermalState ThermalAt(const UDSVehicleSimComponent& Sim, int Wheel, FKelvin T)
+	{
+		FDSTyreThermalState S = Sim.GetState().Wheels[Wheel].TyreThermal;
+		S.Surface = S.Carcass = S.Gas = T;
+		return S;
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs CmdTyresWarm(TEXT("ds.tyres.warm"),
+		TEXT("ds.tyres.warm [C]: bring every tyre to C degrees (default: the grip optimum), keeping its air, so the pressure rises with it."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			ForEachSim(World, [&](UDSVehicleSimComponent& Sim)
+			{
+				const FKelvin T = Args.Num() > 0 ? CelsiusZero + FCString::Atod(*Args[0]) : Sim.GetParams().TyreThermal.OptimumTemperature;
+				for (int w = 0; w < NumWheels; ++w)
+				{
+					FDSTyreEdit E;
+					E.Wheel = w;
+					E.bSetThermal = true;
+					E.Thermal = ThermalAt(Sim, w, T);
+					Sim.EditTyre(E);
+				}
+			});
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs CmdTyresPuncture(TEXT("ds.tyres.puncture"),
+		TEXT("ds.tyres.puncture <FL|FR|RL|RR> [hole diameter mm, default 4]: let the air out of one tyre. 0 mm seals it."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			const TCHAR* const Names[NumWheels] = { TEXT("FL"), TEXT("FR"), TEXT("RL"), TEXT("RR") };
+			int Wheel = -1;
+			for (int w = 0; w < NumWheels && Args.Num() > 0; ++w) { if (Args[0].Equals(Names[w], ESearchCase::IgnoreCase)) { Wheel = w; } }
+			if (Wheel < 0) { UE_LOG(LogTemp, Warning, TEXT("ds.tyres.puncture: name a wheel, FL FR RL or RR")); return; }
+			const double DiameterM = (Args.Num() > 1 ? FCString::Atod(*Args[1]) : 4.0) * 1e-3;
+			ForEachSim(World, [&](UDSVehicleSimComponent& Sim)
+			{
+				FDSTyreEdit E;
+				E.Wheel = Wheel;
+				E.bSetDamage = true;
+				E.Damage.LeakArea = 0.25 * UE_DOUBLE_PI * DiameterM * DiameterM;
+				Sim.EditTyre(E);
+			});
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs CmdTyresReset(TEXT("ds.tyres.reset"),
+		TEXT("ds.tyres.reset: new, undamaged tyres at the air temperature and their set pressure."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+		{
+			ForEachSim(World, [&](UDSVehicleSimComponent& Sim)
+			{
+				const FDSVehicleParams& P = Sim.GetParams();
+				for (int w = 0; w < NumWheels; ++w)
+				{
+					const FDSMagicFormulaParams& MF = P.TyreMF[w < 2 ? 0 : 1];
+					FDSTyreEdit E;
+					E.Wheel = w;
+					E.bSetDamage = true;
+					E.bSetThermal = true;
+					E.Thermal = MakeColdTyre(P.TyreThermal, MakeTyreGeometry(MF), MF.INFLPRES);
+					E.TreadDepth = P.TyreWear.NewTreadDepth;
+					Sim.EditTyre(E);
+				}
+			});
+		}));
 }

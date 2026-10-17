@@ -81,6 +81,9 @@ namespace DS
 		double LONGITUDINAL_STIFFNESS = 0.0, LATERAL_STIFFNESS = 0.0;
 		double PCFX1 = 0.0, PCFX2 = 0.0, PCFX3 = 0.0;
 		double PCFY1 = 0.0, PCFY2 = 0.0, PCFY3 = 0.0;
+
+		// [VERTICAL] pressure effect on the vertical stiffness, Cz ~ (1 + PFZ1 dpi) (Phase 3.4)
+		double PFZ1 = 0.0;
 	};
 
 	struct FDSTirParseResult

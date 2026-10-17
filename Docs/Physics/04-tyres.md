@@ -5,8 +5,9 @@ Phase 3 replaces the placeholder tyre one piece at a time. This doc covers what 
 - **3.1:** how the tyre carries load (`DSTyreVertical.h`);
 - **3.2:** the Magic Formula 6.1 forces and moments (`DSMagicFormula.h`);
 - **3.3:** the transient response: relaxation length and the low-speed bristle model (`DSTyreTransient.h`).
+- **3.4:** temperature, pressure, wear and punctures (`DSTyreThermal.h`, `DSTyreWear.h`).
 
-The later branches add sections for thermal and wear, and surfaces.
+3.5 adds a section for surfaces.
 
 ## Contact patch (`Sim/Tyre/DSContactModel.h`)
 Each wheel builds an `FDSContactPatch` once per 500 Hz step. The patch carries:
@@ -249,7 +250,7 @@ The measured curves are not mirror images. pEx4 and pEy3 make the braking and tr
 
 ### Tests
 **`DriveSim.Unit.Tyre.TirLoader`:**
-- All 158 keys of the baseline are read; LMUV is absent, so it keeps its default.
+- All 159 keys of the baseline are read; LMUV is absent, so it keeps its default.
 - Comment, tab and exponent handling.
 - Rejects MF 5.2, a malformed number, and a missing FNOMIN.
 
@@ -348,3 +349,95 @@ Below **BlendSpeedLow = 1 m/s** the force comes from the deflection as a damped 
 **Whole car:** every `DriveSim.Sim.Robot.*` manoeuvre stays within its limits on the transient tyre.
 
 **Python:** `test_relaxation_lengths` checks Cx = LONGITUDINAL_STIFFNESS at FNOMIN, σy = Kyα/Cy, and that σy grows with load.
+
+## Temperature, pressure and wear (`Sim/Tyre/DSTyreThermal.h`, `DSTyreWear.h`)
+Magic Formula tyres carry a thermal state, a gas mass, a tread depth and a damage state per wheel. Every 500 Hz step the model:
+1. Builds this wheel's tyre for the step: the axle's `.tir` with `INFLPRES` set to the wheel's gas pressure and `LMUX`, `LMUY` scaled by its grip multiplier. The vertical stiffness is scaled by the pressure too.
+2. Runs the step on it.
+3. Feeds the step's slip and rolling power into the thermal model, which updates the temperatures, the pressure and the wear for the next step.
+
+### Thermal network
+Three lumped nodes per tyre: tread surface Ts, carcass Tc and inflation gas Tg. One implicit Euler step per vehicle step (a tridiagonal 3×3 solve), so it is stable at any step size:
+
+```
+Cs dTs/dt = η Pslip + (1 − r) Proll − Gsc (Ts − Tc) − Gsa(V) (Ts − Tair) − Gsr (Ts − Troad)
+Cc dTc/dt = r Proll + Gsc (Ts − Tc) − Gcg (Tc − Tg) − Gca(V) (Tc − Tair)
+Cg dTg/dt = Gcg (Tc − Tg) − Ggr (Tg − Tair)                 Cg = m_gas · cv
+```
+
+- **Slip power** Pslip = |Fx·(Vx − ΩRe)| + |Fy·Vy|, averaged over the four substeps. It is the frictional work in the patch; a share η = 0.7 heats the tread and the rest goes into the road.
+- **Rolling power** Proll = My·|Ω|, the Magic Formula's rolling resistance moment. It is the carcass hysteresis loss, so r = 0.85 of it heats the carcass. (Plan 3.4 listed a separate flex term ∝ Fz·V·δ/R; that is the same energy as My·Ω, so it is not added twice. My already grows as the pressure falls, through QSY8.)
+- **Convection:** G(V) = (h0 + h1·V^0.8)·A, with h0 = 10 and h1 = 5 W/(m²K): forced convection with the flat-plate exponent. The tread area is 2πR0·W and the sidewall area is 2π(R0² − Rrim²), both from the `.tir` dimensions.
+- **Road conduction:** Gsr = 20 W/K × Fz/FNOMIN while the wheel is on the ground.
+- **Gas → rim → air:** Ggr = 4 W/K. Phase 5 will put brake heat into the rim here.
+- **Surroundings:** 20 °C air and 25 °C road, held in `FDSTyreThermalParams` until the weather system (Phase 16) supplies them.
+
+| Value | Front 235/40 R19 | Source |
+|---|---|---|
+| Cs, tread surface | 1500 J/K | ~0.8 kg of rubber at 1.8 kJ/(kg K) (est.) |
+| Cc, carcass | 12 000 J/K | the rest of an ~11 kg tyre (est.) |
+| Gsc, Gcg | 60, 30 W/K | (est.) |
+| Gas volume | 34.0 l | π(R0² − Rrim²)·W·0.85 |
+| Gas mass at 260 kPa, 20 °C | 146 g | ideal gas |
+
+The conductances are estimates, tuned so a road tyre lands in the ranges road and track tyres are reported to run at:
+- 20 min at 120 km/h: about +7 % pressure.
+- 10 min of hard laps (4 kW of slip power per tyre): surface about 65 °C, gas 50 °C, pressure +14 %.
+
+### Pressure
+Ideal gas in a constant volume: p_abs = m·R·Tg/V, gauge = p_abs − 101 325 Pa. The tyre starts at the air temperature and the `.tir` `INFLPRES` (260 kPa); the gas mass then stays fixed unless the tyre has a hole. The pressure feeds back into:
+- **The Magic Formula** through `INFLPRES` (dpi): slip stiffnesses, peak μ, trail and rolling resistance (PPX*, PPY*, PPZ*, QSY8). The MF holds the pressure inside the fit's [PRESMIN, PRESMAX] = [200, 400] kPa. Below PRESMIN, rolling resistance carries on along (p/p0)^QSY8, floored at 20 kPa.
+- **The vertical stiffness:** kz ∝ 1 + PFZ1·dpi (PFZ1 = 0.816, from `[VERTICAL]`), relative to the stiffness at the set pressure. A flat tyre keeps 18 % of it: the carcass alone.
+
+### Grip versus temperature
+A multiplier on LMUX and LMUY, from the tread temperature T = 0.6·Ts + 0.4·Tc:
+
+```
+g(T) = floor + (1 − floor) · exp(−((T − Topt) / w)²)
+cold side (T < Topt): floor 0.90, w = 40 K      hot side: floor 0.85, w = 35 K      Topt = 80 °C
+```
+
+| Tread temperature | 0 °C | 20 °C | 50 °C | 80 °C | 110 °C |
+|---|---|---|---|---|---|
+| Grip multiplier | 0.902 | 0.911 | 0.957 | 1.000 | 0.922 |
+
+The curve is a road-compound estimate (a summer road tyre's window is roughly 70–90 °C). It is data in `FDSTyreThermalParams`, so other compounds get their own. **The car now starts on cold tyres:** at 20 °C a new tyre gives 91 % of its rated grip and warms up as it is driven.
+
+### Wear
+- **Rate:** d(depth)/dt = −k·Pslip, with k = 1.5·10⁻¹⁰ m/J. A hard track day (150 km at 4 kW per tyre) wears about 2.2 mm of a new 8 mm tread.
+- **Dry grip:** 1 + 0.03·4w(1 − w), where w is the worn fraction. Shallower blocks squirm less, so grip peaks at mid-life.
+- **Wet grip:** `TreadWetGrip` falls linearly from 1 to 0.55 at the 1.6 mm legal limit, then to 0.28 when bald. It is applied in 3.5 together with the water film.
+- Tread depth persists in the save from Phase 20; `FDSTyreEdit::TreadDepth` sets it.
+
+### Punctures and running on the rim (hooks for Phase 8)
+- **Leak:** `FDSTyreDamage::LeakArea` is a hole that vents through a sharp-edged orifice, ṁ = Cd·A·√(2ρΔp), with Cd = 0.6. It stops at atmospheric pressure. A 0.5 mm hole (a nail still in the tread) halves the pressure in about 6.5 minutes; a 6 mm hole empties the tyre in seconds.
+- **Rim contact:** once the deflection passes (R0 − Rrim) − 25 mm of rubber cushion, a 2 MN/m rim spring joins the tyre spring. The corner solve linearises about the previous step's deflection, as it does for the bump stop.
+- **Rim grip:** friction blends down to 0.3 over ±5 mm around that point. `FDSWheelState::bOnRim` flags it.
+
+### Driving the state from outside
+`FDSVehicleModel::ApplyTyreEdit(FDSTyreEdit)` sets one tyre's damage, thermal state or tread depth before the next step. On the game thread, `UDSVehicleSimComponent::EditTyre` queues an edit for the physics thread.
+
+Console commands for play-tests:
+- `ds.tyres.warm [°C]`: every node to that temperature, default the grip optimum. The gas mass is kept, so the pressure rises with it.
+- `ds.tyres.puncture <FL|FR|RL|RR> [mm]`: a hole of that diameter, default 4 mm; 0 seals it.
+- `ds.tyres.reset`: new, cold, undamaged tyres.
+- `ds.debug.tyres 1`: a panel showing each tyre's temperatures, pressure, grip, tread and slip power.
+
+### Telemetry
+- `TyreTempSurface_*`, `TyreTempCarcass_*`, `TyreTempGas_*` (°C) and `TyrePressure_*` (kPa) are now filled.
+- New channels: `TyreGrip_*`, `TreadDepth_*` (mm) and `SlipPower_*` (kW).
+
+### Tests
+**`DriveSim.Unit.Tyre.Thermal.*`** (`DSTyreThermalTest.cpp`, the front tyre):
+- **SteadyState:** an hour of hard laps settles within 0.01 K of the network's steady state solved in closed form: 66.15 / 56.72 / 52.40 °C. A 100 ms step lands within 0.001 K of 2 ms steps, and a parked tyre cools to between the air and road temperatures.
+- **Pressure:** p_abs/p0 = Tg/Tg0 to 10⁻¹². Heating the gas from 20 to 50 °C gives +14.2 % (limit 10–15 %), and 10 min of hard laps gives +14.3 % with no air lost.
+- **Leak:** the first step loses exactly Cd·A·√(2ρΔp)·dt. The 0.5 mm hole halves the pressure in 391 s and stops at atmospheric.
+- **GripAndWear:** the curve is 1 at the optimum, reaches its floors and is monotonic on each side. Wear is linear in slip work, and the dry and wet tread curves hit their set points.
+
+**`DriveSim.Sim.TyreThermal.*`** (the hero car in the world):
+- **10 laps of the oval** (400 m radius, flat, the robot holding 120 km/h for 741 s): the mean carcass temperature rises from 20.6 to 43.2 °C. It warms at 6.6 K/min at the start and 0.14 K/min at the end (limit: under a fifth of the start rate and under 0.5 K/min). The surface peaks at 39.9 °C (limit 100 °C). The absolute pressure tracks Tg/Tg0 to 10⁻⁹ on all four tyres; RL ends at 293 kPa from 260 kPa cold.
+- **Cold versus warm grip:** fixed steer with the speed ramped at 1.8 km/h/s past the limit, and the temperatures held with `bSimulateHeat = false`. At 20 °C the car peaks at 0.895 g; at the 80 °C optimum it peaks at 0.969 g. The ratio 0.924 matches the curve's 0.910 within 3 %.
+- **Puncture:** a 6 mm hole in the front-left tyre at 60 km/h with the wheel held straight. The pressure is 67 kPa after 5 s, matching the orifice law integrated in the test (within 10 kPa), and 0 at the end. Over 25 s the car pulls 9.1 m left of the healthy run (limit 1 m).
+- **Known offset:** the healthy run itself drifts 1.9 m right. All four corners use right-side `.tir` files, so their ply-steer and conicity offsets (PHY1, PVY1) add up instead of cancelling. Mirroring the left-side tyres is a separate fix.
+
+**Whole car:** every `DriveSim.Sim.Robot.*` manoeuvre and the 3.3 grade, pull-away and creep tests still pass on cold tyres.
