@@ -1,6 +1,6 @@
 # Phase 3: Tyres & road contact
 
-**Status:** 🚧 3.1 in progress · **Depends on:** Phase 2 · **Unlocks:** Phases 4, 5
+**Status:** ✅ 3.1 merged · 🚧 3.2 in progress · **Depends on:** Phase 2 · **Unlocks:** Phases 4, 5
 
 ## Goal
 Replace the placeholder tyre and single-ray contact with a full tyre model:
