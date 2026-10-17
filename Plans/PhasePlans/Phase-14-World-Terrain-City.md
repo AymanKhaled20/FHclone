@@ -4,39 +4,41 @@
 
 ## Goal
 A streamed **World Partition** open world:
-- A **city district built from City Sample** (from your Fab library), sized to what this machine can edit.
-- A **procedural countryside** around it (~4 × 4 km in total for the slice) with an eroded heightmap and an auto-landscape material.
+- The **full City Sample Big City** (from your Fab library), migrated into DriveSim and optimised to run cleanly on this PC.
+- A **procedural countryside** around it with an eroded heightmap and an auto-landscape material, sized so the city sits inside it with room for mountain and coast roads.
 
 ## 🧑 Your steps in this phase
-1. In the Epic launcher: **Fab Library → City Sample → Create Project** to a separate folder, e.g. `D:\` or `C:\UE\CitySample` (~100 GB). Tell me the path.
-2. (Strongly recommended before this phase) **upgrade to 32 GB RAM.**
+1. In the Epic launcher: **Fab Library → City Sample → Create Project** to a separate folder, e.g. `C:\UE\CitySample` (~100 GB). Tell me the path.
 
-## ⚠ Hardware constraint
-Epic recommends 64 GB RAM for City Sample. On 16 GB:
-- **Never open `Big_City_LVL`** in the editor.
-- We only open `Small_City_LVL` (headless where possible) and **migrate assets**, not maps.
-- Every editor script runs with `-NullRHI` where possible to save VRAM and RAM.
+## Hardware: what limits what
+- **Playing:** a cooked build streams the city in cells and keeps compressed textures and meshes, so 16 GB RAM and this CPU are enough. The **GPU** (GTX 1660 Ti, 6 GB, no hardware ray tracing) is the real limit, and Phase 17 tunes the city for it.
+- **Editing:** Epic's 64 GB recommendation is for opening the whole uncooked Big City in the editor. We never need to:
+  - Editor scripts run headless (`-NullRHI`) and load **World Partition regions** one at a time (load, process, save, unload).
+  - HLODs, navigation and the cook run through **commandlets** (`WorldPartitionBuilderCommandlet`, cook), which process cell by cell.
+  - 14.1 starts with a **memory spike**: open `Big_City_LVL` headless with nothing loaded, then load one region, logging peak RAM. That sets the region size the scripts use.
+  - If a step still does not fit, the fallback is a larger page file (a system setting, so 🧑 yours) or more RAM. Not expected to be needed.
 
 ## Branch order
 | # | Branch | Summary | Size |
 |---|---|---|---|
-| 14.1 | `feat/world-citysample-import` | Inventory and migrate the City Sample kit into DriveSim | L |
+| 14.1 | `feat/world-citysample-import` | Memory spike, inventory, migrate the full Big City into DriveSim | L |
 | 14.2 | `feat/world-heightmap-gen` | Python heightmap generator with erosion | M |
 | 14.3 | `feat/world-landscape-partition` | World Partition landscape, streaming, HLOD, data layers | M |
 | 14.4 | `feat/world-landscape-material` | Auto-material, RVT, textures | M |
-| 14.5 | `feat/world-city-district` | Scripted city district layout from the kit | L |
+| 14.5 | `feat/world-city-integration` | Place the Big City in the open world, connect it to the countryside, optimise it for this PC | L |
 
 ---
 
 ## 14.1 `feat/world-citysample-import`
-1. **Inventory script** (`Tools/Editor/scripts/citysample_inventory.py`, run inside the City Sample project headless): lists the modular building kit, road/sidewalk/intersection pieces, street props, materials and master materials, Mass Traffic and Mass Crowd plugins and assets, crowd characters, the vehicle set, and HDRIs. Output: `Docs/World/citysample_inventory.md` with sizes.
-2. **Selection** (written to `Data/World/citysample_migrate.json`): only what we use.
-3. **Migrate:** the UE asset migration (`AssetTools.migrate_packages`) to `Content/CitySample/` in DriveSim, keeping folder structure so references stay intact. City Sample **plugins** (MassTraffic, MassCrowd, ZoneGraph, CitySampleSensorGrid and so on) are copied into `Plugins/` and enabled.
+1. **Memory spike** (`Tools/Editor/scripts/citysample_probe.py`, headless in the City Sample project): open `Big_City_LVL` with no regions loaded, then load one region at a time, logging peak RAM per step. Output: `Docs/World/citysample_memory.md` and the region size every later script uses.
+2. **Inventory script** (`Tools/Editor/scripts/citysample_inventory.py`): lists the Big City map and its World Partition cells and data layers, the building kit, road pieces, street props, materials, Mass Traffic and Mass Crowd plugins and assets, crowd characters, the vehicle set, and HDRIs. Output: `Docs/World/citysample_inventory.md` with sizes.
+3. **Strip the demo:** the Matrix-demo cinematics, the drone and demo-only gameplay, and the hardware-ray-tracing-only content are left out (listed in `Data/World/citysample_migrate.json`). Everything that makes the city (buildings, roads, props, traffic, crowds, lights) comes across.
+4. **Migrate:** the Big City map and its dependencies through the UE asset migration (`AssetTools.migrate_packages`) to `Content/CitySample/` in DriveSim, keeping folder structure so references stay intact, in region-sized batches. City Sample **plugins** (MassTraffic, MassCrowd, ZoneGraph, CitySampleSensorGrid and so on) are copied into `Plugins/` and enabled.
 4. **Licence:** City Sample is under the Epic content licence (UE-only use). Logged in `Docs/Assets/sources.md`.
 5. **Surfaces:** assign `UDSPhysicalMaterial` surface ids (Phase 3.5) to City Sample materials (asphalt, concrete, cobble, painted lines, metal grates, grass) via `assign_surfaces.py`.
 6. **Proving ground swap:** the Phase 2.4 script swaps placeholder materials and props for City Sample ones.
 
-**Tests:** DriveSim opens with no missing references (a reference-check commandlet); git LFS size is reported (expected in the GBs); the proving ground uses the City Sample materials.
+**Tests:** DriveSim opens with no missing references (a reference-check commandlet); every migration batch stays under the peak RAM the spike measured; git LFS size is reported (expected in the tens of GB); the proving ground uses the City Sample materials.
 
 ## 14.2 `feat/world-heightmap-gen`
 `Tools/World/heightmap.py` (numpy/scipy), deterministic by seed:
@@ -67,20 +69,25 @@ Epic recommends 64 GB RAM for City Sample. On 16 GB:
 
 **Tests:** material compiles within instruction budgets; screenshot set from 6 viewpoints sent to you; surface-id probe at test points returns the expected surface.
 
-## 14.5 `feat/world-city-district`
-- `Tools/World/city_layout.py` writes `Data/World/city_layout.json` (a block grid with variation, a downtown core, a highway interchange, a harbour, alleys, a park, a parking garage, and a tunnel connection to the countryside).
-- `Tools/Editor/scripts/build_city.py` places City Sample **road kit pieces** (lanes, intersections, crosswalks, sidewalks), **modular buildings** (procedural facade assembly, with density by zone), **street furniture** (lamps, signs, hydrants, benches, bins and traffic lights; breakables come in Phase 8.7), and parked cars.
-- District size ~1.5 × 1.5 km at the start, expandable.
-- **ZoneGraph lanes** for Mass Traffic and sidewalks for Mass Crowd are generated from the road layout (used in Phases 19 and 20).
-- Traffic signal timing data for intersections (used by traffic AI in Phase 20 and the red-light HUD).
+## 14.5 `feat/world-city-integration`
+- **Placement:** the Big City goes into `Maps/OpenWorld` on the flat zone 14.2 leaves for it (the heightmap is sized around the city's real footprint, read from the inventory). Its freeways leave the city through tunnel and bridge connections to the countryside roads (Phase 15).
+- **Keep what the city already has:** its **ZoneGraph lanes** for Mass Traffic and sidewalks for Mass Crowd (used in Phases 19 and 20), its traffic lights, and its street furniture (breakables come in Phase 8.7). Signal timing is read into data for traffic AI (Phase 20) and the red-light HUD.
+- **Surfaces:** every road, sidewalk, line and kerb material gets its surface id (Phase 3.5) through `assign_surfaces.py`.
+- **Optimise for this PC** (the "compressed" city):
+  - Texture budgets: max texture size and LOD bias per texture group for far buildings and props, so the city's streaming pool fits 6 GB VRAM with the car and the countryside.
+  - Nanite on for every static city mesh, with fallback meshes checked; HLODs rebuilt for our streaming ranges.
+  - Software Lumen settings for the city (the PS5 demo relied on hardware ray tracing); emissive windows and street lights within a light budget.
+  - Crowd and traffic density and parked-car counts tied to the scalability presets (Phase 17).
+  - Hand-off to Phase 17's benchmark, which measures it.
 - Exports the city road graph into the global road graph (Phase 15).
 
-**Tests:** the generated district loads in the editor on 16 GB without running out of memory (peak RAM logged); ZoneGraph builds with no errors; navigation from the city edge to the countryside road is connected.
+**Tests:** a cooked build loads the whole open world and drives a lap of the city with RAM and VRAM within the Phase 17 budgets (logged); every editor step stayed within the measured memory; ZoneGraph builds with no errors; navigation from downtown to the countryside road is connected.
 
 ## Your play-test checklist
 1. Approve the heightmap preview before import.
 2. Fly through the city and countryside screenshots I send.
 3. Drive from downtown out through the tunnel into the hills at speed, watching for streaming pop-in.
+4. Drive the city in a cooked build and tell me how it runs (Phase 17 makes the numbers official).
 
 ## Exit criteria
-- [ ] Every branch merged; streaming test green; RAM budget documented.
+- [ ] Every branch merged; streaming test green; editor memory (spike) and game memory (cooked) documented.
