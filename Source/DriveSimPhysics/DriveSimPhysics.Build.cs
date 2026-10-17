@@ -8,5 +8,6 @@ public class DriveSimPhysics : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "PhysicsCore", "Chaos" });
+		PrivateDependencyModuleNames.AddRange(new[] { "Json" });
 	}
 }

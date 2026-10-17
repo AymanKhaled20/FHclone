@@ -249,6 +249,34 @@ bool FDSContactModelTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("bar: normal points from the bar to the wheel"), P.Normal.X < 0.0 && P.Normal.Z > 0.9);
 	}
 
+	// Surface tags: the patch reports the surface, wetness and water depth of the hits, on the grid and
+	// through the sphere fallback.
+	{
+		class FTagged final : public IDSContactProvider
+		{
+		public:
+			explicit FTagged(const IDSContactProvider& InInner) : Inner(InInner) {}
+			FDSRayHit Raycast(const FVec3d& O, const FVec3d& D, FMetres L) const override { return Tag(Inner.Raycast(O, D, L)); }
+			FDSRayHit SphereSweep(const FVec3d& O, const FVec3d& D, FMetres L, FMetres Rad) const override { return Tag(Inner.SphereSweep(O, D, L, Rad)); }
+		private:
+			static FDSRayHit Tag(FDSRayHit H) { H.SurfaceId = 3; H.Wetness = 0.8; H.WaterDepth = 0.003; return H; }
+			const IDSContactProvider& Inner;
+		};
+		const FDSFlatGround Flat(0.0);
+		const FTagged Wet(Flat);
+		FDSContactModel M;
+		const FDSContactPatch P = M.Evaluate(Grid, Wet, { 0.0, 0.0, R - 0.01 }, Up, Fwd, R, W, 0.0);
+		TestTrue(TEXT("tags: grid patch carries the surface"), P.SurfaceId == 3 && P.Wetness == 0.8 && P.WaterDepth == 0.003);
+		const FHeightField Bar([](double X, double) { return std::abs(X - 0.06) < 0.01 ? 0.0 : std::numeric_limits<double>::quiet_NaN(); });
+		const FTagged WetBar(Bar);
+		FDSContactModel M2;
+		const FDSContactPatch B = M2.Evaluate(Grid, WetBar, { 0.0, 0.0, R - 0.005 }, Up, Fwd, R, W, 0.0);
+		TestTrue(TEXT("tags: sphere fallback carries the surface"), B.bSphereFallback && B.SurfaceId == 3 && B.Wetness == 0.8 && B.WaterDepth == 0.003);
+		FDSContactModel M3;
+		const FDSContactPatch D = M3.Evaluate(Grid, Flat, { 0.0, 0.0, R - 0.01 }, Up, Fwd, R, W, 0.0);
+		TestTrue(TEXT("tags: untagged ground is the dry default"), D.SurfaceId == 0 && D.Wetness == 0.0 && D.WaterDepth == 0.0);
+	}
+
 	// Memory: driving on, the samples under the tyre accumulate; a teleport clears them.
 	{
 		const FDSFlatGround Flat(0.0);

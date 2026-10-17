@@ -1,6 +1,8 @@
 #include "Components/DSVehicleSimComponent.h"
 
 #include "DSVehicleDebugDraw.h"
+#include "Data/DSPhysicalMaterial.h"
+#include "Data/DSSurfaceLibrary.h"
 #include "Data/DSVehicleDefinition.h"
 #include "Chaos/SimCallbackInput.h"
 #include "Chaos/SimCallbackObject.h"
@@ -13,6 +15,32 @@
 #include "Sim/DSUnits.h"
 #include "Sim/DSVehicleModel.h"
 #include "Sim/DSVehicleSpec.h"
+
+// Physical material -> surface table index. Built on the game thread at BeginPlay, then only read.
+struct FDSSurfaceLookup
+{
+	DS::FDSSurfaceTable Table;
+	TMap<FName, int32> Index;
+
+	explicit FDSSurfaceLookup(DS::FDSSurfaceTable InTable) : Table(MoveTemp(InTable))
+	{
+		for (int32 i = 0; i < static_cast<int32>(Table.Surfaces.size()); ++i)
+		{
+			Index.Add(FName(UTF8_TO_TCHAR(Table.Surfaces[i].Id.c_str())), i);
+		}
+	}
+
+	// Surface, wetness and water depth of a hit; anything but a UDSPhysicalMaterial is the dry default surface.
+	void Resolve(const UPhysicalMaterial* Material, DS::FDSRayHit& Hit) const
+	{
+		const UDSPhysicalMaterial* M = Cast<UDSPhysicalMaterial>(Material);
+		if (!M) { return; }
+		const int32* Found = Index.Find(M->SurfaceId);
+		Hit.SurfaceId = Found ? *Found : 0;
+		Hit.Wetness = M->Wetness;
+		Hit.WaterDepth = M->WaterDepth;
+	}
+};
 
 namespace
 {
@@ -34,8 +62,8 @@ namespace
 	class FDSWorldContactProvider final : public IDSContactProvider
 	{
 	public:
-		FDSWorldContactProvider(const UWorld* InWorld, const FCollisionQueryParams& InParams)
-			: World(InWorld), Params(InParams) {}
+		FDSWorldContactProvider(const UWorld* InWorld, const FCollisionQueryParams& InParams, const FDSSurfaceLookup* InSurfaces)
+			: World(InWorld), Params(InParams), Surfaces(InSurfaces) {}
 
 		FDSRayHit Raycast(const FVec3d& Origin, const FVec3d& Dir, FMetres Length) const override
 		{
@@ -58,7 +86,7 @@ namespace
 		}
 
 	private:
-		static FDSRayHit ToRayHit(bool bHit, const FHitResult& Hit)
+		FDSRayHit ToRayHit(bool bHit, const FHitResult& Hit) const
 		{
 			FDSRayHit H;
 			if (bHit && Hit.bBlockingHit)
@@ -67,12 +95,14 @@ namespace
 				H.Point = ToSI(Hit.ImpactPoint);
 				H.Normal = ToDS(Hit.ImpactNormal);
 				H.Distance = Hit.Distance / CmPerM;
+				if (Surfaces) { Surfaces->Resolve(Hit.PhysMaterial.Get(), H); }
 			}
 			return H;
 		}
 
 		const UWorld* World;
 		FCollisionQueryParams Params;
+		const FDSSurfaceLookup* Surfaces;
 	};
 }
 
@@ -83,12 +113,14 @@ struct FDSSimCallbackInput : public Chaos::FSimCallbackInput
 	TWeakObjectPtr<const UWorld> World;
 	FCollisionQueryParams QueryParams;
 	std::shared_ptr<FDSTelemetryRing> TelemetryRing;
+	std::shared_ptr<const FDSSurfaceLookup> Surfaces;
 
 	void Reset()
 	{
 		Proxy = nullptr;
 		World = nullptr;
 		TelemetryRing.reset();
+		Surfaces.reset();
 	}
 };
 
@@ -122,6 +154,7 @@ public:
 			World = In->World.Get();
 			QueryParams = In->QueryParams;
 			TelemetryRing = In->TelemetryRing;
+			Surfaces = In->Surfaces;
 		}
 		if (!Proxy || !World) { return; }
 
@@ -154,7 +187,7 @@ public:
 
 		// 2-10. Step the model.
 		LastInputs.StepIndex = Model.GetState().StepIndex;
-		const FDSWorldContactProvider Contact(World, QueryParams);
+		const FDSWorldContactProvider Contact(World, QueryParams, Surfaces.get());
 		Model.Step(GetDeltaTime_Internal(), LastInputs, Contact, Forces);
 
 		// Apply the accumulated forces at the CoG plus the equivalent torque.
@@ -179,6 +212,7 @@ private:
 	const UWorld* World = nullptr;
 	FCollisionQueryParams QueryParams;
 	std::shared_ptr<FDSTelemetryRing> TelemetryRing;
+	std::shared_ptr<const FDSSurfaceLookup> Surfaces;
 	bool bInertiaApplied = false;
 };
 
@@ -217,6 +251,22 @@ void UDSVehicleSimComponent::BeginPlay()
 		UE_LOG(LogTemp, Error, TEXT("DSVehicleSim: %s params (%s): %hs"), *GetNameSafe(GetOwner()),
 			Definition ? *Definition->DisplayName : TEXT("code"), Problem.c_str());
 	}
+
+	DS::FDSSurfaceTable Surfaces;
+	if (!SurfaceLibrary)
+	{
+		SurfaceLibrary = UDSSurfaceLibrary::LoadDefault();
+	}
+	FString SurfaceError;
+	if (!SurfaceLibrary)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("DSVehicleSim: no surface library at %s; every surface is dry asphalt"), UDSSurfaceLibrary::DefaultPath);
+	}
+	else if (!SurfaceLibrary->BuildTable(Surfaces, SurfaceError))
+	{
+		UE_LOG(LogTemp, Error, TEXT("DSVehicleSim: surface library %s: %s"), *GetNameSafe(SurfaceLibrary), *SurfaceError);
+	}
+	SurfaceLookup = std::make_shared<const FDSSurfaceLookup>(MoveTemp(Surfaces));
 
 	UPrimitiveComponent* Chassis = GetChassis();
 	UWorld* World = GetWorld();
@@ -298,7 +348,9 @@ void UDSVehicleSimComponent::PushInputs()
 	In->Proxy = Chassis->GetBodyInstance() ? Chassis->GetBodyInstance()->GetPhysicsActor() : nullptr;
 	In->World = GetWorld();
 	In->QueryParams = FCollisionQueryParams(SCENE_QUERY_STAT(DSWheelTrace), false, GetOwner());
+	In->QueryParams.bReturnPhysicalMaterial = true;
 	In->TelemetryRing = TelemetryRing;
+	In->Surfaces = SurfaceLookup;
 }
 
 void UDSVehicleSimComponent::PullOutputs()
@@ -313,6 +365,12 @@ void UDSVehicleSimComponent::PullOutputs()
 			History.Add(Out->State);
 		}
 	}
+}
+
+const DS::FDSSurfaceTable& UDSVehicleSimComponent::GetSurfaceTable() const
+{
+	static const DS::FDSSurfaceTable Empty;
+	return SurfaceLookup ? SurfaceLookup->Table : Empty;
 }
 
 float UDSVehicleSimComponent::GetSpeedKmh() const

@@ -32,7 +32,9 @@ namespace DS
 		FVec3d Point;             // patch centre on the effective road plane, world
 		FVec3d Normal = { 0.0, 0.0, 1.0 }; // effective road plane normal, world
 		FMetres Deflection = 0.0; // radial tyre deflection at the queried wheel centre; < 0 is a gap
-		int SurfaceId = 0;
+		int SurfaceId = 0;        // these three from the deepest sample
+		double Wetness = 0.0;
+		FMetres WaterDepth = 0.0;
 		int NumRayHits = 0;
 		int NumSamples = 0;       // rays plus remembered samples used in the fit
 		bool bSphereFallback = false;
@@ -59,6 +61,8 @@ namespace DS
 			FVec3d Normal;
 			FSeconds Time = 0.0;
 			int SurfaceId = 0;
+			double Wetness = 0.0;
+			FMetres WaterDepth = 0.0;
 		};
 
 		FSample Stored[MaxSamples];

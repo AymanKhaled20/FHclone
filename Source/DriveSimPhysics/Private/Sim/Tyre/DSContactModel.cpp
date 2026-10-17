@@ -54,7 +54,7 @@ namespace DS
 			{
 				const double Y = NT == 1 ? 0.0 : Params.LatSpan * HalfW * (2.0 * j / (NT - 1) - 1.0);
 				const FDSRayHit H = Provider.Raycast(Hub + U * Lift + F * X + Rt * Y, -U, Reach);
-				if (H.bHit) { New[NumNew++] = { H.Point, H.Normal, Time, H.SurfaceId }; }
+				if (H.bHit) { New[NumNew++] = { H.Point, H.Normal, Time, H.SurfaceId, H.Wetness, H.WaterDepth }; }
 			}
 		}
 		Out.NumRayHits = NumNew;
@@ -104,6 +104,8 @@ namespace DS
 				Out.bContact = Out.Deflection > 0.0;
 				Out.Point = H.Point;
 				Out.SurfaceId = H.SurfaceId;
+				Out.Wetness = H.Wetness;
+				Out.WaterDepth = H.WaterDepth;
 				Out.NumSamples = 1;
 				return Out;
 			}
@@ -114,7 +116,7 @@ namespace DS
 		double Sw = 0, Sx = 0, Sy = 0, Sz = 0, Sxx = 0, Syy = 0, Sxy = 0, Sxz = 0, Syz = 0;
 		double SlopeX = 0, SlopeY = 0; // weighted sums of the surface slopes the rays report
 		double MaxPen = -std::numeric_limits<double>::infinity();
-		int MaxSurface = 0;
+		int MaxSample = -1;
 		int Count = 0;
 		const double Rs = std::min(Params.ShoulderRadius, HalfW);
 		for (int s = 0; s < NumStored; ++s)
@@ -134,7 +136,7 @@ namespace DS
 			const double NUp = std::max(Dot(N, U), 0.2);
 			SlopeX -= W * Dot(N, F) / NUp;
 			SlopeY -= W * Dot(N, Rt) / NUp;
-			if (Pen > MaxPen) { MaxPen = Pen; MaxSurface = Stored[s].SurfaceId; }
+			if (Pen > MaxPen) { MaxPen = Pen; MaxSample = s; }
 			++Count;
 		}
 		Out.NumSamples = Count;
@@ -165,7 +167,12 @@ namespace DS
 		Out.Deflection = std::max(PlaneDeflection, PeakDeflection);
 		Out.bContact = Out.Deflection > 0.0;
 		Out.Point = Hub - Out.Normal * (Radius - Out.Deflection);
-		Out.SurfaceId = MaxSurface;
+		if (MaxSample >= 0)
+		{
+			Out.SurfaceId = Stored[MaxSample].SurfaceId;
+			Out.Wetness = Stored[MaxSample].Wetness;
+			Out.WaterDepth = Stored[MaxSample].WaterDepth;
+		}
 		return Out;
 	}
 }

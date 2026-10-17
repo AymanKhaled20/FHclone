@@ -56,6 +56,10 @@
       { "surface": "asphalt_wet", "x": [600, 700] }
     ]
   },
+  "aquaplane": {
+    "x": [1000, 1550], "y": -560, "width": 8, "flooded_x": [1300, 1450],
+    "$comment": "Asphalt run-up, 150 m under 10 mm of standing water (Tools/Editor/ds_surfaces.py asphalt_flooded), run-out. Drive in at speed along y."
+  },
   "ramp": { "x": 1150, "y": -150, "angle_deg": 15, "height": 1.2, "width": 6, "landing": [1155, 1350] },
   "hill": { "x": 1500, "y": -150, "grade": 0.20, "length": 50, "plateau": 20, "width": 10 },
   "oval": { "centre": [1700, 1200], "radius": 400, "width": 15, "bank_deg": 10, "segments": 720 },

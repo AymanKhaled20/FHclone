@@ -16,7 +16,7 @@ namespace DS::Test
 	inline double FullExtensionHeight(const DS::FDSVehicleParams& P) { return ADSVehiclePawn::FullExtensionHeight(P); }
 
 	// Flat slab with its top face at z = 0, centred on (CentreX, CentreY) m. Defaults to a 4 km square.
-	inline void SpawnGround(UWorld* World, double CentreX = 0.0, double CentreY = 0.0, double SizeX = 4000.0, double SizeY = 4000.0)
+	inline UStaticMeshComponent* SpawnGround(UWorld* World, double CentreX = 0.0, double CentreY = 0.0, double SizeX = 4000.0, double SizeY = 4000.0)
 	{
 		AStaticMeshActor* Ground = World->SpawnActor<AStaticMeshActor>(FVector(CentreX * 100.0, CentreY * 100.0, -50.0), FRotator::ZeroRotator);
 		UStaticMeshComponent* Mesh = Ground->GetStaticMeshComponent();
@@ -24,6 +24,7 @@ namespace DS::Test
 		Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
 		Mesh->SetWorldScale3D(FVector(SizeX, SizeY, 1.0)); // the engine cube is 1 m across
 		Mesh->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+		return Mesh;
 	}
 
 	inline ADSVehiclePawn* SpawnCar(UWorld* World, double DropHeight)
