@@ -50,6 +50,8 @@ namespace DS
 		double SlipRatio = 0.0;
 		FRadians SlipAngle = 0.0;
 		FNewtonMetres Mz = 0.0;    // tyre aligning moment about the contact normal, + turns the wheel right
+		FMetres PatchDeflectionX = 0.0; // transient tyre state (DSTyreTransient.h): contact patch vs rim, forward
+		FMetres PatchDeflectionY = 0.0; // and to the right
 		FNewtonMetres DriveTorque = 0.0;
 		FNewtonMetres BrakeTorque = 0.0;
 	};

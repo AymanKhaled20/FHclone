@@ -5,7 +5,7 @@
 //
 // EvalMagicFormula works in ISO-W axes (x forward, y left, z up), as the .tir coefficients do.
 // EvalMagicFormulaTyre maps the sim's wheel frame (y right) onto it. Not modelled: turn slip (all zeta = 1),
-// the overturning moment Mx, and the transient (relaxation) response, which is Phase 3.3.
+// and the overturning moment Mx. The transient response is in DSTyreTransient.h.
 
 #include "Sim/DSMath.h"
 #include "Sim/Tyre/DSTyreForces.h"
@@ -41,8 +41,24 @@ namespace DS
 
 	DRIVESIMPHYSICS_API FDSMagicFormulaOutput EvalMagicFormula(const FDSMagicFormulaParams& P, const FDSMagicFormulaInput& In);
 
+	// Load-dependent stiffnesses at zero slip and camber, for the transient model.
+	struct FDSMagicFormulaStiffness
+	{
+		double Kxk = 0.0;       // longitudinal slip stiffness, N per unit slip
+		double Kya = 0.0;       // cornering stiffness magnitude, N/rad
+		double MuX = 0.0;       // peak friction coefficients
+		double MuY = 0.0;
+		double Cx = 0.0;        // carcass stiffness, N/m (0 when the .tir has no [STRUCTURAL] data)
+		double Cy = 0.0;
+		FMetres SigmaX = 0.0;   // relaxation lengths Kxk/Cx and Kya/Cy (MF 6.1); 0 without carcass data
+		FMetres SigmaY = 0.0;
+	};
+
+	DRIVESIMPHYSICS_API FDSMagicFormulaStiffness EvalMagicFormulaStiffness(const FDSMagicFormulaParams& P, FNewtons Fz, double Pressure = 0.0);
+
 	// Sim wheel frame, same contract as EvalPlaceholderTyre: Vx, Vy are the contact-patch velocity along the wheel
-	// heading and to its right. Slip denominators are held at LowSpeedBlend or above (Phase 3.3 replaces this).
+	// heading and to its right. Slip denominators are held at LowSpeedBlend or above. This is the steady-state
+	// tyre, used when the .tir has no carcass stiffness; otherwise EvalTransientTyre wraps the Magic Formula.
 	// Fy is to the right; Mz is about the contact normal, + turning the wheel to the right (clockwise from above).
 	DRIVESIMPHYSICS_API FDSTyreForces EvalMagicFormulaTyre(const FDSMagicFormulaParams& P, double Vx, double Vy,
 		FRadPerSec Omega, FMetres Radius, FNewtons Fz, double LowSpeedBlend);

@@ -34,6 +34,15 @@ class MagicFormulaTest(unittest.TestCase):
         # Fx at zero slip is SVx plus the curve at the SHx shift.
         self.assertAlmostEqual(r["Fx"], -64.28, delta=0.05)
 
+    def test_relaxation_lengths(self):
+        # At FNOMIN and NOMPRES dfz = dpi = 0, so C is the .tir value; sigma = K / C grows with load.
+        r = mf.relaxation(self.p, self.fz0)
+        self.assertAlmostEqual(r["Cx"], self.p["LONGITUDINAL_STIFFNESS"], places=6)
+        self.assertAlmostEqual(r["Cy"], self.p["LATERAL_STIFFNESS"], places=6)
+        self.assertAlmostEqual(r["sigma_y"], abs(mf.evaluate(self.p, self.fz0, 0.0, 0.0)["Kya"]) / r["Cy"], places=12)
+        self.assertTrue(0.3 <= r["sigma_y"] <= 0.8, r["sigma_y"])
+        self.assertLess(mf.relaxation(self.p, 3000.0)["sigma_y"], r["sigma_y"])
+
     def test_peak_is_d_plus_sv(self):
         r0 = mf.evaluate(self.p, self.fz0, 0.0, 0.0)
         svx = self.fz0 * self.p["PVX1"]
