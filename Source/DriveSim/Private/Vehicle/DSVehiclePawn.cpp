@@ -12,6 +12,7 @@
 #include "DrawDebugHelpers.h"
 #include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
+#include "Vehicle/DSPadMapping.h"
 #include "Sim/DSUnits.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -95,7 +96,7 @@ void ADSVehiclePawn::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	if (bKeyboardDriving)
 	{
-		UpdateKeyboardInputs(DeltaSeconds);
+		UpdateDriverInputs(DeltaSeconds);
 	}
 	UpdateWheelVisuals();
 	UpdateCameraMode();
@@ -138,35 +139,54 @@ void ADSVehiclePawn::UpdateCameraMode()
 	CameraArm->bEnableCameraRotationLag = false;
 }
 
-void ADSVehiclePawn::UpdateKeyboardInputs(float DeltaSeconds)
+void ADSVehiclePawn::UpdateDriverInputs(float DeltaSeconds)
 {
-	const APlayerController* PC = Cast<APlayerController>(GetController());
+	APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC) { return; }
 
-	const bool bUp = PC->IsInputKeyDown(EKeys::W) || PC->IsInputKeyDown(EKeys::Up);
-	const bool bDown = PC->IsInputKeyDown(EKeys::S) || PC->IsInputKeyDown(EKeys::Down);
-	const bool bLeft = PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::Left);
-	const bool bRight = PC->IsInputKeyDown(EKeys::D) || PC->IsInputKeyDown(EKeys::Right);
+	// Keyboard: WASD or arrows, Space for the handbrake.
+	const bool bKeyUp = PC->IsInputKeyDown(EKeys::W) || PC->IsInputKeyDown(EKeys::Up);
+	const bool bKeyDown = PC->IsInputKeyDown(EKeys::S) || PC->IsInputKeyDown(EKeys::Down);
+	const bool bKeyLeft = PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::Left);
+	const bool bKeyRight = PC->IsInputKeyDown(EKeys::D) || PC->IsInputKeyDown(EKeys::Right);
 
 	// Steering ramps in over ~0.4 s and recentres faster, like a keyboard filter in any driving game.
-	const float SteerTarget = (bRight ? 1.f : 0.f) - (bLeft ? 1.f : 0.f);
-	const float Rate = FMath::IsNearlyZero(SteerTarget) ? 4.f : 2.5f;
-	SteerSmoothed = FMath::FInterpConstantTo(SteerSmoothed, SteerTarget, DeltaSeconds, Rate);
+	const float KeySteerTarget = (bKeyRight ? 1.f : 0.f) - (bKeyLeft ? 1.f : 0.f);
+	const float Rate = FMath::IsNearlyZero(KeySteerTarget) ? 4.f : 2.5f;
+	SteerSmoothed = FMath::FInterpConstantTo(SteerSmoothed, KeySteerTarget, DeltaSeconds, Rate);
 
-	// Arcade-style reverse: hold brake at a standstill to back up, throttle at a standstill to go forward.
 	const double ForwardSpeed = Sim->HasState()
 		? DS::Dot(Sim->GetState().Chassis.LinearVelocity, Sim->GetState().Chassis.Rotation.Rotate({ 1.0, 0.0, 0.0 }))
 		: 0.0;
+
+	// Gamepad (XInput layout): left stick steers, right trigger accelerates, left trigger brakes, A is the
+	// handbrake, Y cycles the camera. Both devices work at once; the larger request wins.
+	const DS::Pad::FPadTuning Tuning;
+	const float PadSteer = DS::Pad::ShapeStick(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX), Tuning)
+		* DS::Pad::SteerSpeedScale(static_cast<float>(FMath::Abs(ForwardSpeed)), Tuning);
+	// A light filter takes the edge off stick flicks without adding noticeable lag (~50 ms).
+	PadSteerSmoothed = FMath::FInterpTo(PadSteerSmoothed, PadSteer, DeltaSeconds, 20.f);
+	const float PadUp = DS::Pad::ShapeTrigger(PC->GetInputAnalogKeyState(EKeys::Gamepad_RightTriggerAxis), Tuning);
+	const float PadDown = DS::Pad::ShapeTrigger(PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftTriggerAxis), Tuning);
+	if (PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Top))
+	{
+		CVarCamera->Set((CVarCamera.GetValueOnGameThread() + 1) % 4, ECVF_SetByConsole);
+	}
+
+	const float Up = FMath::Max(bKeyUp ? 1.f : 0.f, PadUp);
+	const float Down = FMath::Max(bKeyDown ? 1.f : 0.f, PadDown);
+
+	// Arcade-style reverse: hold brake at a standstill to back up, throttle at a standstill to go forward.
 	const bool bStopped = FMath::Abs(ForwardSpeed) < 0.5;
-	if (bStopped && bDown && !bUp) { Gear = -1; }
-	if (bStopped && bUp && !bDown) { Gear = 1; }
+	if (bStopped && Down > 0.1f && Up <= 0.1f) { Gear = -1; }
+	if (bStopped && Up > 0.1f && Down <= 0.1f) { Gear = 1; }
 
 	DS::FDSVehicleInputs In;
 	In.Gear = Gear;
-	In.Steer = SteerSmoothed;
-	In.Throttle = (Gear > 0 ? bUp : bDown) ? 1.0 : 0.0;
-	In.Brake = (Gear > 0 ? bDown : bUp) ? 1.0 : 0.0;
-	In.Handbrake = PC->IsInputKeyDown(EKeys::SpaceBar) ? 1.0 : 0.0;
+	In.Steer = FMath::Clamp(SteerSmoothed + PadSteerSmoothed, -1.f, 1.f);
+	In.Throttle = Gear > 0 ? Up : Down;
+	In.Brake = Gear > 0 ? Down : Up;
+	In.Handbrake = PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::Gamepad_FaceButton_Bottom) ? 1.0 : 0.0;
 	Sim->SetDriverInputs(In);
 }
 
@@ -210,5 +230,6 @@ void ADSVehiclePawn::PlaceOnGround(const FVector& GroundPoint, float YawDeg)
 	Chassis->SetPhysicsLinearVelocity(FVector::ZeroVector);
 	Chassis->SetPhysicsAngularVelocityInRadians(FVector::ZeroVector);
 	SteerSmoothed = 0.f;
+	PadSteerSmoothed = 0.f;
 	Gear = 1;
 }

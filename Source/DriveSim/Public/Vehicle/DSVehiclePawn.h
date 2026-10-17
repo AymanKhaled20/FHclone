@@ -13,7 +13,7 @@ class UDSTelemetryRecorder;
 class UDSVehicleSimComponent;
 
 // Phase 2 box-car: a physics-simulating box chassis driven by UDSVehicleSimComponent, with visual wheels
-// placed from the sim state. Keyboard driving here is temporary until Enhanced Input in Phase 9.
+// placed from the sim state. Keyboard and gamepad driving here is a stand-in until Enhanced Input in Phase 9.
 UCLASS()
 class DRIVESIM_API ADSVehiclePawn : public APawn
 {
@@ -60,11 +60,12 @@ protected:
 	TObjectPtr<UCameraComponent> Camera;
 
 private:
-	void UpdateKeyboardInputs(float DeltaSeconds);
+	void UpdateDriverInputs(float DeltaSeconds);
 	void UpdateWheelVisuals();
 	void UpdateCameraMode();
 
-	float SteerSmoothed = 0.f;
+	float SteerSmoothed = 0.f;     // keyboard steering after its ramp
+	float PadSteerSmoothed = 0.f;  // gamepad steering after shaping
 	int32 Gear = 1;
 	int32 CameraMode = 0;
 };

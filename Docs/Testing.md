@@ -54,6 +54,17 @@ The Python tests fail on stale derived files or reference points; `DriveSim.Sim.
 ## Proving ground
 After editing `Data/ProvingGround/layout.json`, regenerate the manoeuvres (`py -3 Tools\Tests\make_manoeuvres.py`) and rebuild the map (`proving_ground.py`). The full steps are in `Docs/Physics/03-proving-ground.md`. A failed `DriveSim.Sim.Robot.*` test logs a lateral-error trace (time, lateral error, steer, throttle, top speed) every 0.5 s.
 
+## Controls (stand-in until Phase 9)
+| Action | Keyboard | Gamepad (Xbox layout) |
+|---|---|---|
+| Steer | A / D or arrows | Left stick |
+| Throttle | W / Up | Right trigger |
+| Brake, and reverse from a stop | S / Down | Left trigger |
+| Handbrake | Space | A |
+| Next camera (`ds.cam`) | | Y |
+
+The stick has a 10 % deadzone, a 1.6 response curve and speed-sensitive steering: full stick gives half lock at 160 km/h, and never less than 25 %. The values live in `Source/DriveSim/Public/Vehicle/DSPadMapping.h`. Any XInput controller works; a PlayStation pad needs Steam Input or DS4Windows.
+
 ## Play-tests
 Launch the game windowed, and close it, with `Tools/play.ps1`:
 ```powershell
