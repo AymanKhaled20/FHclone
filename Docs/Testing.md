@@ -44,3 +44,12 @@ The first validates the file and regenerates the sheet's tables; the second rebu
 
 ## Proving ground
 After editing `Data/ProvingGround/layout.json`, regenerate the manoeuvres (`py -3 Tools\Tests\make_manoeuvres.py`) and rebuild the map (`proving_ground.py`). The full steps are in `Docs/Physics/03-proving-ground.md`. A failed `DriveSim.Sim.Robot.*` test logs a lateral-error trace (time, lateral error, steer, throttle, top speed) every 0.5 s.
+
+## Play-tests
+Launch the game windowed, and close it, with `Tools/play.ps1`:
+```powershell
+.\Tools\play.ps1 -Exec "ds.cam 1,ds.debug.forces 1,ds.robot bump_track kerb_run"
+.\Tools\play.ps1 -Stop
+```
+- **Closing:** `-Stop` closes the window the way clicking X does. A forced kill tears down the GPU device abruptly, which can make a second display blink.
+- **Frame cap:** the game and editor are capped at 60 fps (`t.MaxFPS=60` in `Config/DefaultEngine.ini`).
