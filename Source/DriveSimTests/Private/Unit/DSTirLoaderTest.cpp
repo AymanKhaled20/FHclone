@@ -23,11 +23,13 @@ bool FDSTirLoaderTest::RunTest(const FString& Parameters)
 	const FDSTirParseResult R = ParseTir(Utf8, P);
 	TestTrue(FString::Printf(TEXT("baseline parses (%hs)"), R.Error.c_str()), R.bOk);
 	// Every member except LMUV, which this MF 6.1 file does not carry.
-	TestEqual(TEXT("baseline value count"), R.NumValues, 140);
+	TestEqual(TEXT("baseline value count"), R.NumValues, 150);
 	TestEqual(TEXT("UNLOADED_RADIUS"), P.UNLOADED_RADIUS, 0.393581);
 	TestEqual(TEXT("FNOMIN"), P.FNOMIN, 6752.0);
 	TestEqual(TEXT("NOMPRES"), P.NOMPRES, 260000.0);
 	TestEqual(TEXT("VXLOW"), P.VXLOW, 1.0);
+	TestEqual(TEXT("FZMAX"), P.FZMAX, 18000.0);
+	TestEqual(TEXT("ALPMAX"), P.ALPMAX, 0.96);
 	TestEqual(TEXT("PCX1"), P.PCX1, 1.457908);
 	TestEqual(TEXT("PDY1"), P.PDY1, 1.0184);
 	TestEqual(TEXT("PKY4"), P.PKY4, -3.267949);

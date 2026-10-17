@@ -23,6 +23,14 @@ namespace DS
 		double LONGVL = 16.7;
 		double VXLOW = 1.0;      // m/s: offsets (SH, SV) fade out below this speed
 
+		// Valid ranges of the fit ([*_RANGE] sections). Inputs are clamped to them; above FZMAX the forces
+		// scale in proportion to the load, because the load terms extrapolate badly (Kxk turns negative).
+		double FZMIN = 0.0, FZMAX = 1.0e9;
+		double KPUMIN = -1.0, KPUMAX = 1.0;
+		double ALPMIN = -1.5, ALPMAX = 1.5;
+		double CAMMIN = -1.0, CAMMAX = 1.0;
+		double PRESMIN = 0.0, PRESMAX = 1.0e9;
+
 		// [SCALING_COEFFICIENTS]
 		double LFZO = 1.0, LCX = 1.0, LMUX = 1.0, LEX = 1.0, LKX = 1.0, LHX = 1.0, LVX = 1.0;
 		double LCY = 1.0, LMUY = 1.0, LEY = 1.0, LKY = 1.0, LKYC = 1.0, LHY = 1.0, LVY = 1.0;

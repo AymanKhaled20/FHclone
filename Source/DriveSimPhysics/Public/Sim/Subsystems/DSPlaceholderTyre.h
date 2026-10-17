@@ -5,23 +5,16 @@
 
 #include "Sim/DSMath.h"
 #include "Sim/DSVehicleParams.h"
+#include "Sim/Tyre/DSTyreForces.h"
 
 namespace DS
 {
-	struct FDSTyreForces
-	{
-		FNewtons Fx = 0.0;
-		FNewtons Fy = 0.0;
-		double DFxDOmega = 0.0; // N per rad/s; 0 when saturated
-		double SlipRatio = 0.0;
-		FRadians SlipAngle = 0.0;
-	};
-
 	// Vx, Vy: contact-patch velocity along the wheel heading and to its right (m/s).
 	inline FDSTyreForces EvalPlaceholderTyre(const FDSTyreParams& P, double Vx, double Vy, FRadPerSec Omega,
 		FMetres Radius, FNewtons Fz)
 	{
 		FDSTyreForces Out;
+		Out.RollingTorque = -1.0; // caller applies Crr
 		if (Fz <= 0.0) { return Out; }
 
 		// Below LowSpeedBlend the denominators are held constant, so the tyre behaves as a stiff damper
