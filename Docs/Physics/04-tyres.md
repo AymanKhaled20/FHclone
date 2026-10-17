@@ -3,9 +3,10 @@
 Phase 3 replaces the placeholder tyre one piece at a time. This doc covers what is built so far:
 - **3.1:** how each wheel finds the road (`FDSContactModel`);
 - **3.1:** how the tyre carries load (`DSTyreVertical.h`);
-- **3.2:** the Magic Formula 6.1 forces and moments (`DSMagicFormula.h`).
+- **3.2:** the Magic Formula 6.1 forces and moments (`DSMagicFormula.h`);
+- **3.3:** the transient response: relaxation length and the low-speed bristle model (`DSTyreTransient.h`).
 
-The later branches add sections for transients, thermal and wear, and surfaces.
+The later branches add sections for thermal and wear, and surfaces.
 
 ## Contact patch (`Sim/Tyre/DSContactModel.h`)
 Each wheel builds an `FDSContactPatch` once per 500 Hz step. The patch carries:
@@ -112,7 +113,7 @@ Steady-state tyre forces and moments use the MF 6.1 equations. Source: Pacejka, 
 **Not modelled yet:**
 - Turn slip: every ζ = 1.
 - The overturning moment Mx.
-- The transient (relaxation-length) response, which is 3.3.
+- The transient response is a separate layer: see [Transient response](#transient-response-simtyredstyretransienth).
 
 ### Coefficients (`DSTyreParams.h`, `DSTirLoader.cpp`)
 - **Format:** `ParseTir` reads the ini-style `.tir` standard.
@@ -217,7 +218,7 @@ The sim's wheel frame has y to the right. ISO-W has y to the left. So the wrappe
 - passes α_ISO = −atan(Vy/max(|Vx|, LowSpeedBlend));
 - returns Fy = −Fy_ISO and Mz = −Mz_ISO (+ turns the wheel right).
 
-κ = (ωR − Vx)/max(|Vx|, LowSpeedBlend), as before. The 3.3 low-speed model replaces these denominators.
+κ = (ωR − Vx)/max(|Vx|, LowSpeedBlend). This steady-state wrapper only drives a tyre whose `.tir` has no carcass stiffness. Otherwise the transient model wraps the Magic Formula, below.
 
 The implicit wheel-spin integrator (`01-wheel-integration.md`) gets dFx/dω = max(dFx/dκ, 0)·R/max(|Vx|, LowSpeedBlend). Here dFx/dκ is a central difference of the combined Fx (h = 10⁻⁴), so it is about 0 past the peak and the integrator's friction clamp takes over.
 
@@ -248,7 +249,7 @@ The measured curves are not mirror images. pEx4 and pEy3 make the braking and tr
 
 ### Tests
 **`DriveSim.Unit.Tyre.TirLoader`:**
-- All 150 keys of the baseline are read; LMUV is absent, so it keeps its default.
+- All 158 keys of the baseline are read; LMUV is absent, so it keeps its default.
 - Comment, tab and exponent handling.
 - Rejects MF 5.2, a malformed number, and a missing FNOMIN.
 
@@ -286,3 +287,64 @@ The measured curves are not mirror images. pEx4 and pEy3 make the braking and tr
 - The reference CSVs and the derived `.tir` files are up to date.
 
 **Whole car:** the hero car now drives on these tyres, and every `DriveSim.Sim.Robot.*` manoeuvre stays within its limits.
+
+## Transient response (`Sim/Tyre/DSTyreTransient.h`)
+The Magic Formula is a steady-state model: a sudden slip angle would give the full force at once, and its slip definitions divide by |Vx|, which breaks down at standstill. Phase 3.3 puts one state layer between the slip and the forces.
+
+### State and relaxation
+Each tyre carries the contact-patch deflection relative to the rim, **z = (zx, zy)** in metres, in the sim wheel frame (x forward, y right). It is the "single contact point" transient model (Pacejka 2012, sec. 7.2), written in deflection form:
+
+  dz/dt = −Vs − (|Vx| / σ)·z,  Vs = (Vx − ωR, Vy), the patch slip velocity
+
+- **At speed** z relaxes to σ times the slip. The lateral slip the Magic Formula sees is tan α′ = zy/σy (ISO-W α′ = atan(zy/σy)), which lags the geometric slip with time constant σy/|Vx|. That is the delay between turning the wheel and the car responding.
+- **Integration:** implicit Euler in every 2 kHz substep, z′ = (z − dt·Vs)/(1 + dt·|Vx|/σ). It is stable at any speed.
+- **Range:** z is kept within σ times the `.tir` slip ranges (KPU, tan ALP), so it never winds up beyond the fitted slips.
+
+**Relaxation lengths** come from the `.tir`'s `[STRUCTURAL]` carcass stiffness, as MF 6.1 (and MFeval) defines them:
+- Cx = LONGITUDINAL_STIFFNESS·(1 + PCFX1·dfz + PCFX2·dfz²)·(1 + PCFX3·dpi), and Cy likewise with LATERAL_STIFFNESS and PCFY1–3.
+- σx = Kxκ/Cx and σy = Kyα/Cy (`EvalMagicFormulaStiffness`), floored at 0.05 m.
+
+| Tyre at FNOMIN | σx | σy | At 3000 N: σy |
+|---|---|---|---|
+| Baseline (6752 N) | 0.834 m | 0.602 m | 0.247 m |
+| Front 235/40 R19 (6222 N) | 0.769 m | 0.555 m | 0.249 m |
+| Rear 295/35 R20 (7811 N) | 0.965 m | 0.697 m | 0.243 m |
+
+σy grows with load, in the 0.3–0.6 m range the plan expects at typical loads. At 80 km/h the front tyre's lateral time constant is about 25 ms.
+
+**Longitudinal:** the Magic Formula takes the steady-state slip ratio κ = (ωR − Vx)/max(|Vx|, LowSpeedBlend) at speed. The wheel's spin is already a dynamic state with its own lag. Relaxing κ as well couples the wheel inertia to the carcass spring, a mode about 30 Hz with damping ratio about 0.01 at 3 m/s. zx is still integrated, because the low-speed model uses it.
+
+### Low-speed bristle model
+Below **BlendSpeedLow = 1 m/s** the force comes from the deflection as a damped bristle (Dahl/LuGre style):
+
+  F_b = C·z + c·dz/dt,  c = 2ζ·√(C·Fz/g), ζ = 1 (the patch's share of the car mass on the carcass spring)
+
+- **Static friction:** at standstill the relaxation term vanishes, so z holds whatever deflection balances the load. A parked car stays put on a slope, with no creep and no ringing.
+- **Sliding:** the spring part is held inside the friction ellipse (C·zx/μxFz, C·zy/μyFz) ≤ 1, scaled with the bristle's share. Beyond it the patch slides, the force is μ·Fz, and the deflection stops growing, so the tyre grips again as soon as the slip reverses. The damped force is held inside the same ellipse.
+- **Consistency:** at a steady slip the bristle deflection is z = σ·tan α, so F_b = Cy·σy·tan α = Kyα·tan α. That is the Magic Formula's linear region, so the two models agree where they meet.
+
+**Handover:** w = SmoothStep(1 m/s, 3 m/s, |Vx|). The force is w·MF(κ, α′) + (1 − w)·F_b. The aligning moment is w·Mz. The rolling-resistance moment My always comes from the Magic Formula.
+
+**Wheel spin:** the implicit wheel integrator gets dFx/dω = w·max(dFx/dκ, 0)·R/max(|Vx|, LowSpeedBlend) + (1 − w)·(Cx·dt + c)·R/(1 + dt·|Vx|/σx). A sliding bristle adds no slope.
+
+**Fallback:** a `.tir` without `LONGITUDINAL_STIFFNESS` and `LATERAL_STIFFNESS` keeps the steady-state wrapper (`EvalMagicFormulaTyre`). The placeholder debug tyre is unchanged.
+
+### State and telemetry
+- `FDSWheelState::PatchDeflectionX/Y`, recorded as `PatchDeflX_*` and `PatchDeflY_*` (m).
+- `SlipAngle_*` is now the relaxed slip angle, −atan(zy/σy) in the sim frame, which is the slip the forces actually use.
+
+### Tests
+**`DriveSim.Unit.Tyre.Transient.*`** (one tyre, `DSTyreTransientTest.cpp`):
+- **Stiffness:** σx, σy, Cx and Cy at 3000, 6752 and 8000 N match `magic_formula.py relaxation()` to 10⁻⁹.
+- **Relaxation (step steer at 80 km/h):** after a 1° slip-angle step, Fy reaches 63 % in 27.00 ms, against σy/V = 27.09 ms (limit ±10 %). It then settles within 0.5 % of the steady-state Magic Formula Fy.
+- **Static friction:** a point mass Fz/g on a locked wheel, pushed at half of μFz, longitudinally and laterally. Drift is under 1 cm in a minute, the speed stays under 10⁻⁴ m/s, and the tyre force balances the push to 0.1 %. At 1.5 μFz it slides with a = 0.5 μg ± 5 %.
+- **Handover:** the steady Fy at a 2° slip angle from 0.2 to 5 m/s changes by at most 1.1 % between 0.1 m/s samples (limit 3 %).
+
+**`DriveSim.Sim.TyreTransient.*`** (the hero car in the world):
+- **20 % grade, handbrake on:** after a 5 s settle, the car drifts 0.02 mm in the following minute (limit 10 mm) and never moves faster than 8·10⁻⁶ m/s.
+- **Pull away at 5 % throttle:** peak longitudinal acceleration 0.05 g (limit 0.5 g).
+- **0.5 m/s creep** on a gentle speed controller: speed steady at 0.513 m/s, |a| under 0.5 m/s², and no wheel locks.
+
+**Whole car:** every `DriveSim.Sim.Robot.*` manoeuvre stays within its limits on the transient tyre.
+
+**Python:** `test_relaxation_lengths` checks Cx = LONGITUDINAL_STIFFNESS at FNOMIN, σy = Kyα/Cy, and that σy grows with load.

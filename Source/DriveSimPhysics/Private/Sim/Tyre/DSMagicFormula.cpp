@@ -222,6 +222,43 @@ namespace DS
 		return Out;
 	}
 
+	FDSMagicFormulaStiffness EvalMagicFormulaStiffness(const FDSMagicFormulaParams& P, FNewtons Fz, double Pressure)
+	{
+		FDSMagicFormulaStiffness Out;
+		if (!(Fz > 0.0)) { return Out; }
+		const double FzEval = std::clamp(Fz, std::max(P.FZMIN, 1e-3), P.FZMAX);
+		const double LoadScale = Fz / FzEval;
+
+		FLoad L;
+		L.Fz = FzEval;
+		L.Fz0 = P.FNOMIN * P.LFZO;
+		L.Dfz = (L.Fz - L.Fz0) / L.Fz0;
+		const double Pres = std::clamp(Pressure > 0.0 ? Pressure : P.INFLPRES, P.PRESMIN, P.PRESMAX);
+		L.Dpi = (Pres - P.NOMPRES) / P.NOMPRES;
+		L.GammaS = 0.0;
+		L.R0 = P.UNLOADED_RADIUS;
+		L.LmuxS = P.LMUX;
+		L.LmuyS = P.LMUY;
+		L.LmuxP = Amu * L.LmuxS / (1.0 + (Amu - 1.0) * L.LmuxS);
+		L.LmuyP = Amu * L.LmuyS / (1.0 + (Amu - 1.0) * L.LmuyS);
+		L.Offset = 0.0;
+
+		const FLongitudinal X = LongCoefficients(P, L);
+		const FLateral Y = PureLateral(P, L, 0.0, 0.0);
+		Out.Kxk = std::abs(X.Kxk) * LoadScale;
+		Out.Kya = std::abs(Y.Kya) * LoadScale;
+		Out.MuX = X.MuX;
+		Out.MuY = Y.MuY;
+
+		// Carcass stiffness (MF 6.1 [STRUCTURAL], as in MFeval): load and pressure dependent; the relaxation
+		// lengths follow from it, sigma = K / C.
+		Out.Cx = P.LONGITUDINAL_STIFFNESS * (1.0 + P.PCFX1 * L.Dfz + P.PCFX2 * L.Dfz * L.Dfz) * (1.0 + P.PCFX3 * L.Dpi);
+		Out.Cy = P.LATERAL_STIFFNESS * (1.0 + P.PCFY1 * L.Dfz + P.PCFY2 * L.Dfz * L.Dfz) * (1.0 + P.PCFY3 * L.Dpi);
+		if (Out.Cx > 0.0) { Out.SigmaX = Out.Kxk / Out.Cx; }
+		if (Out.Cy > 0.0) { Out.SigmaY = Out.Kya / Out.Cy; }
+		return Out;
+	}
+
 	FDSTyreForces EvalMagicFormulaTyre(const FDSMagicFormulaParams& P, double Vx, double Vy,
 		FRadPerSec Omega, FMetres Radius, FNewtons Fz, double LowSpeedBlend)
 	{

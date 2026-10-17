@@ -111,6 +111,8 @@ namespace DS
 			Out[TelWheel(E::Fx_FL, w)] = F(W.Fx);
 			Out[TelWheel(E::Fy_FL, w)] = F(W.Fy);
 			Out[TelWheel(E::Mz_FL, w)] = F(W.Mz);
+			Out[TelWheel(E::PatchDeflX_FL, w)] = F(W.PatchDeflectionX);
+			Out[TelWheel(E::PatchDeflY_FL, w)] = F(W.PatchDeflectionY);
 			Out[TelWheel(E::SteerAngle_FL, w)] = Deg(W.SteerAngle);
 			Out[TelWheel(E::Travel_FL, w)] = F(W.Compression);
 			Out[TelWheel(E::DamperVel_FL, w)] = F(W.CompressionVelocity);

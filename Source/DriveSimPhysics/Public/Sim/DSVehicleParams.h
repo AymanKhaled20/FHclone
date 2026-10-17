@@ -8,6 +8,7 @@
 #include "Sim/DSMath.h"
 #include "Sim/Tyre/DSContactModel.h"
 #include "Sim/Tyre/DSTyreParams.h"
+#include "Sim/Tyre/DSTyreTransient.h"
 #include "Sim/Tyre/DSTyreVertical.h"
 
 #include <string>
@@ -98,6 +99,7 @@ namespace DS
 		FDSTyreParams Tyre;
 		EDSTyreModel TyreModel = EDSTyreModel::Placeholder;
 		FDSMagicFormulaParams TyreMF[2];  // front, rear axle
+		FDSTyreTransientParams TyreTransient; // relaxation and low-speed model, when the .tir has carcass stiffness
 		std::string TyreError;            // why the .tir text did not load; CheckVehicleParams reports it
 		FDSTyreVerticalParams TyreVertical;
 		FDSContactParams Contact;

@@ -183,6 +183,22 @@ def evaluate(p: dict[str, float], fz: float, kappa: float, alpha: float, gamma: 
             "mux": mux, "muy": lat["muy"], "trail": trail}
 
 
+
+def relaxation(p: dict[str, float], fz: float, pressure: float | None = None) -> dict[str, float]:
+    """Carcass stiffness Cx, Cy (N/m, MF 6.1 [STRUCTURAL], as in MFeval) and relaxation lengths sigma = K / C (m)."""
+    r = evaluate(p, fz, 0.0, 0.0, pressure=pressure)
+    fz_e = min(max(fz, p["FZMIN"], 1e-3), p["FZMAX"])
+    fz0 = p["FNOMIN"] * p.get("LFZO", 1.0)
+    dfz = (fz_e - fz0) / fz0
+    pi_ = min(max(pressure if pressure else p.get("INFLPRES", p["NOMPRES"]), p["PRESMIN"]), p["PRESMAX"])
+    dpi = (pi_ - p["NOMPRES"]) / p["NOMPRES"]
+    g = p.get
+    cx = g("LONGITUDINAL_STIFFNESS", 0.0) * (1 + g("PCFX1", 0.0) * dfz + g("PCFX2", 0.0) * dfz ** 2) * (1 + g("PCFX3", 0.0) * dpi)
+    cy = g("LATERAL_STIFFNESS", 0.0) * (1 + g("PCFY1", 0.0) * dfz + g("PCFY2", 0.0) * dfz ** 2) * (1 + g("PCFY3", 0.0) * dpi)
+    kxk, kya = abs(r["Kxk"]), abs(r["Kya"])
+    return {"Kxk": kxk, "Kya": kya, "Cx": cx, "Cy": cy,
+            "sigma_x": kxk / cx if cx > 0 else 0.0, "sigma_y": kya / cy if cy > 0 else 0.0}
+
 # Reference grid: loads, slips and speeds that cover pure, combined, both signs, and the low-speed fade.
 def reference_cases() -> list[dict[str, float]]:
     cases = []

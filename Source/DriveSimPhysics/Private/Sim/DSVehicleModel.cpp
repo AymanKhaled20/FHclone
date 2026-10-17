@@ -5,6 +5,7 @@
 #include "Sim/Subsystems/DSPlaceholderTyre.h"
 #include "Sim/Subsystems/DSWheelIntegrator.h"
 #include "Sim/Tyre/DSMagicFormula.h"
+#include "Sim/Tyre/DSTyreTransient.h"
 
 namespace DS
 {
@@ -21,13 +22,30 @@ namespace DS
 			double Vy = 0.0;
 		};
 
-		FDSTyreForces EvalTyre(const FDSVehicleParams& P, int Wheel, const FWheelFrame& F, FRadPerSec Omega, FMetres Radius, FNewtons Fz)
+		const FDSMagicFormulaParams& AxleTyre(const FDSVehicleParams& P, int Wheel) { return P.TyreMF[Wheel < 2 ? 0 : 1]; }
+
+		bool UsesTransientTyre(const FDSVehicleParams& P, int Wheel)
 		{
+			return P.TyreModel == EDSTyreModel::MagicFormula && HasTransientData(AxleTyre(P, Wheel));
+		}
+
+		// Tyre forces at spin rate Omega. Next receives the transient state after Dt (unchanged without one).
+		FDSTyreForces EvalTyre(const FDSVehicleParams& P, int Wheel, const FWheelFrame& F, const FDSTyreTransientLoad& Load,
+			const FDSWheelState& W, FRadPerSec Omega, FSeconds Dt, FDSTyreTransientState& Next)
+		{
+			Next = { W.PatchDeflectionX, W.PatchDeflectionY };
+			if (UsesTransientTyre(P, Wheel))
+			{
+				const FDSTyreTransientResult R = EvalTransientTyre(AxleTyre(P, Wheel), P.TyreTransient, Load, Next, F.Vx, F.Vy, Omega,
+					W.RollingRadius, Dt, P.Tyre.LowSpeedBlend);
+				Next = R.Next;
+				return R.Forces;
+			}
 			if (P.TyreModel == EDSTyreModel::MagicFormula)
 			{
-				return EvalMagicFormulaTyre(P.TyreMF[Wheel < 2 ? 0 : 1], F.Vx, F.Vy, Omega, Radius, Fz, P.Tyre.LowSpeedBlend);
+				return EvalMagicFormulaTyre(AxleTyre(P, Wheel), F.Vx, F.Vy, Omega, W.RollingRadius, W.Fz, P.Tyre.LowSpeedBlend);
 			}
-			return EvalPlaceholderTyre(P.Tyre, F.Vx, F.Vy, Omega, Radius, Fz);
+			return EvalPlaceholderTyre(P.Tyre, F.Vx, F.Vy, Omega, W.RollingRadius, W.Fz);
 		}
 	}
 
@@ -135,6 +153,11 @@ namespace DS
 
 		// 8. Substeps: tyre slip -> tyre forces -> implicit wheel spin. Forces are averaged over the step.
 		const double SubDt = Dt / NumSubsteps;
+		FDSTyreTransientLoad TyreLoads[NumWheels];
+		for (int i = 0; i < NumWheels; ++i)
+		{
+			if (UsesTransientTyre(Params, i)) { TyreLoads[i] = MakeTransientLoad(AxleTyre(Params, i), Params.TyreTransient, State.Wheels[i].Fz); }
+		}
 		double SumFx[NumWheels] = {};
 		double SumFy[NumWheels] = {};
 		double SumMz[NumWheels] = {};
@@ -147,14 +170,17 @@ namespace DS
 				const FWheelFrame& F = Frames[i];
 
 				const double Arm = LoadedRadius(WP.Radius, W.TyreDeflection);
-				const FDSTyreForces T0 = EvalTyre(Params, i, F, W.Omega, W.RollingRadius, W.Fz);
+				FDSTyreTransientState Next;
+				const FDSTyreForces T0 = EvalTyre(Params, i, F, TyreLoads[i], W, W.Omega, SubDt, Next);
 				const double RollingTorque = T0.RollingTorque >= 0.0 ? T0.RollingTorque : Params.Tyre.RollingResistance * W.Fz * Arm;
 				const FDSWheelSpinResult Spin = IntegrateWheelSpin(W.Omega, WP.Inertia, SubDt, W.DriveTorque,
 					Arm * T0.Fx, Arm * T0.DFxDOmega, W.BrakeTorque + RollingTorque);
 				W.Omega = Spin.Omega;
 				W.bLocked = Spin.bLocked;
 
-				const FDSTyreForces T1 = EvalTyre(Params, i, F, W.Omega, W.RollingRadius, W.Fz);
+				const FDSTyreForces T1 = EvalTyre(Params, i, F, TyreLoads[i], W, W.Omega, SubDt, Next);
+				W.PatchDeflectionX = Next.Zx;
+				W.PatchDeflectionY = Next.Zy;
 				SumFx[i] += T1.Fx;
 				SumFy[i] += T1.Fy;
 				SumMz[i] += T1.Mz;

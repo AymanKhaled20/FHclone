@@ -76,6 +76,11 @@ namespace DS
 		double QHZ1 = 0.0, QHZ2 = 0.0, QHZ3 = 0.0, QHZ4 = 0.0;
 		double PPZ1 = 0.0, PPZ2 = 0.0;
 		double SSZ1 = 0.0, SSZ2 = 0.0, SSZ3 = 0.0, SSZ4 = 0.0;
+
+		// [STRUCTURAL] carcass stiffness, N/m, for the relaxation lengths (Phase 3.3). 0 turns the transient model off.
+		double LONGITUDINAL_STIFFNESS = 0.0, LATERAL_STIFFNESS = 0.0;
+		double PCFX1 = 0.0, PCFX2 = 0.0, PCFX3 = 0.0;
+		double PCFY1 = 0.0, PCFY2 = 0.0, PCFY3 = 0.0;
 	};
 
 	struct FDSTirParseResult

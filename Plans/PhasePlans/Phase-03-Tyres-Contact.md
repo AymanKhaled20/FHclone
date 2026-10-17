@@ -118,6 +118,12 @@ All of it is pure C++ in `DriveSimPhysics/Sim/Tyre/`, with equations documented 
 - Pull away from rest at 5 % throttle: no jerk spike over 0.5 g.
 - 0.5 m/s creep (parking): smooth, with no stick-slip chatter.
 
+**As built (3.3):** see `Docs/Physics/04-tyres.md`, "Transient response".
+- **One state, two regimes.** A patch deflection per direction relaxes at speed (σ = K/C from the `.tir` `[STRUCTURAL]` carcass stiffness) and is the bristle deflection at standstill. The handover is a SmoothStep over 1–3 m/s.
+- **Lateral relaxation only at speed.** The longitudinal force uses the steady-state slip ratio. The wheel spin already lags, and relaxing κ too made a lightly damped wheel-carcass mode. zx still feeds the low-speed bristle.
+- **Bristle damping:** critical (ζ = 1) on the patch's share of the car mass, Fz/g.
+- **Step-steer test:** it runs on one tyre (`DriveSim.Unit.Tyre.Transient.Relaxation`), where the rise time is measurable exactly: 27.0 ms against σ/V = 27.1 ms. The grade, pull-away and creep tests use the hero car in the world (`DriveSim.Sim.TyreTransient`).
+
 ---
 
 ## 3.4 `feat/phys-tyre-thermal-wear`
