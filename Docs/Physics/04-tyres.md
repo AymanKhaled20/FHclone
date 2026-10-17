@@ -1,10 +1,11 @@
-# Tyres: road contact and vertical model
+# Tyres: road contact, vertical model and Magic Formula forces
 
 Phase 3 replaces the placeholder tyre one piece at a time. This doc covers what is built so far:
 - **3.1:** how each wheel finds the road (`FDSContactModel`);
-- **3.1:** how the tyre carries load (`DSTyreVertical.h`).
+- **3.1:** how the tyre carries load (`DSTyreVertical.h`);
+- **3.2:** the Magic Formula 6.1 forces and moments (`DSMagicFormula.h`).
 
-The later branches add sections for Pacejka forces, transients, thermal and wear, and surfaces.
+The later branches add sections for transients, thermal and wear, and surfaces.
 
 ## Contact patch (`Sim/Tyre/DSContactModel.h`)
 Each wheel builds an `FDSContactPatch` once per 500 Hz step. The patch carries:
@@ -104,3 +105,184 @@ New channels:
 - **Per wheel per step:** 15 line traces and a fit over at most 256 samples (typically about 100 at 30 km/h).
 - **Per second:** 30,000 traces for one car at 500 Hz.
 - **Profiling:** the frame-budget pass is Phase 17.
+
+## Magic Formula 6.1 forces (`Sim/Tyre/DSMagicFormula.h`)
+Steady-state tyre forces and moments use the MF 6.1 equations. Source: Pacejka, *Tyre and Vehicle Dynamics*, 3rd ed. (2012), sec. 4.3.2 and appendix 3. Equation numbers below are from that appendix. The structure is the same as MFeval 6.1.
+
+**Not modelled yet:**
+- Turn slip: every ζ = 1.
+- The overturning moment Mx.
+- The transient (relaxation-length) response, which is 3.3.
+
+### Coefficients (`DSTyreParams.h`, `DSTirLoader.cpp`)
+- **Format:** `ParseTir` reads the ini-style `.tir` standard.
+  - `[SECTION]` headers, `KEY = value $comment` lines, and `$` / `!` comment lines.
+  - Quoted strings are skipped.
+  - Only FITTYP 61 or 62 is accepted.
+  - UNLOADED_RADIUS, WIDTH, NOMPRES and FNOMIN are required.
+- **Struct:** members are named after their `.tir` keys. Keys the file leaves out keep the struct's defaults: λ = 1, and LMUV = 0.
+- **Files:**
+
+| File | What it is |
+|---|---|
+| `Data/Tyres/MagicFormula61_Paramerters.tir` | Baseline: MFeval's MF 6.1 example, 255/55 R20 (`Data/Tyres/SOURCES.md`) |
+| `perf_front_235_40R19.tir`, `perf_rear_295_35R20.tir` | Hero car, from `Tools/Analysis/derive_tyres.py` |
+
+- **Derived files:** the sizes are the JSON's (Porsche technical data), not the plan's 245/35 R20 and 305/30 R21.
+  - UNLOADED_RADIUS, WIDTH, ASPECT_RATIO, RIM_RADIUS and RIM_WIDTH come from the size.
+  - FNOMIN = 6752 N × width / 255 mm: 6222 N front, 7811 N rear.
+  - The coefficients are unchanged. The λ factors in `derive_tyres.LAMBDAS` are the only tuning, and are still 1 (see Calibration).
+- **The vehicle asset** stores the `.tir` text (`TyreTirFront/Rear`), so it cooks into a packaged build. `import_vehicle_json.py` reads the derived files into it.
+  - `DriveSim.Sim.VehicleDefinition` fails if the stored text differs from the file.
+  - `MakeVehicleParams` selects `EDSTyreModel::MagicFormula` when both axles parse. The box car keeps the linear placeholder tyre.
+
+### Inputs and ranges
+- **Fit ranges:** Fz, κ, α, γ and p are clamped to the fit's `[*_RANGE]` sections.
+  - Above FZMAX, the forces and moments are evaluated at FZMAX and scaled by Fz/FZMAX. Extrapolated, the load terms break: at 2.9 Fz0, pKx1 + pKx2·dfz < 0 turns the slip stiffness negative.
+  - Beyond KPUMAX, dFx/dκ is 0, because the tyre is saturated.
+- **Low-speed fade:** the offsets SHx, SVx, SHy, SVy and SVyκ fade in with ½(1 − cos(π|Vx|/VXLOW)) below VXLOW (1 m/s).
+  - These offsets are conicity, ply steer and the zero-slip SVx (−64 N). Left in, they would push a parked car.
+  - With the fade, a tyre at rest pushes nothing.
+
+### Equations
+**Base quantities** (4.E1–4.E8):
+- Fz0′ = λFz0·FNOMIN
+- dfz = (Fz − Fz0′)/Fz0′
+- dpi = (p − NOMPRES)/NOMPRES
+- γ* = sin γ
+- α* = tan α. The sim passes α measured from |Vx|, so the sgn(Vx) factor is already in.
+- λ*μ = λμ/(1 + λμV·Vs/LONGVL)
+- λ′μ = 10λ*μ/(1 + 9λ*μ)
+
+**Pure longitudinal** (4.E9–4.E18):
+- κx = κ + SHx, SHx = (pHx1 + pHx2·dfz)·λHx
+- Cx = pCx1·λCx
+- μx = (pDx1 + pDx2·dfz)(1 + ppx3·dpi + ppx4·dpi²)(1 − pDx3·γ²)·λ*μx
+- Dx = μx·Fz
+- Ex = (pEx1 + pEx2·dfz + pEx3·dfz²)(1 − pEx4·sgn κx)·λEx, at most 1
+- Kxκ = Fz(pKx1 + pKx2·dfz)·exp(pKx3·dfz)(1 + ppx1·dpi + ppx2·dpi²)·λKx
+- Bx = Kxκ/(Cx·Dx)
+- SVx = Fz(pVx1 + pVx2·dfz)·λVx·λ′μx
+- Fx0 = Dx·sin(Cx·atan(Bx·κx − Ex(Bx·κx − atan Bx·κx))) + SVx
+
+**Pure lateral** (4.E19–4.E30):
+- Kyα = pKy1·Fz0′(1 + ppy1·dpi)(1 − pKy3|γ*|)·sin(pKy4·atan((Fz/Fz0′)/((pKy2 + pKy5·γ*²)(1 + ppy2·dpi))))·λKy. This is negative in ISO-W.
+- SVyγ = Fz(pVy3 + pVy4·dfz)γ*·λKyγ·λ′μy
+- Kyγ0 = Fz(pKy6 + pKy7·dfz)(1 + ppy5·dpi)·λKyγ
+- SHy = (pHy1 + pHy2·dfz)·λHy + (Kyγ0·γ* − SVyγ)/Kyα
+- SVy = Fz(pVy1 + pVy2·dfz)·λVy·λ′μy + SVyγ
+- αy = α* + SHy
+- Cy = pCy1·λCy
+- μy = (pDy1 + pDy2·dfz)(1 + ppy3·dpi + ppy4·dpi²)(1 − pDy3·γ*²)·λ*μy
+- Dy = μy·Fz
+- Ey = (pEy1 + pEy2·dfz)(1 + pEy5·γ*² − (pEy3 + pEy4·γ*)·sgn αy)·λEy, at most 1
+- By = Kyα/(Cy·Dy)
+- Fy0 = Dy·sin(Cy·atan(By·αy − Ey(By·αy − atan By·αy))) + SVy
+
+**Combined slip** (4.E50–4.E67):
+- Fx = Gxα·Fx0, with:
+  - Gxα = cos(Cxα·atan(Bxα·αs − Exα(Bxα·αs − atan Bxα·αs))) / (the same expression at αs = SHxα)
+  - αs = α* + SHxα
+  - Bxα = (rBx1 + rBx3·γ*²)·cos(atan(rBx2·κ))·λxα
+  - Cxα = rCx1, Exα = rEx1 + rEx2·dfz, SHxα = rHx1
+- Fy = Gyκ·Fy0 + SVyκ, with:
+  - Gyκ of the same cos form in κs = κ + SHyκ
+  - Byκ = (rBy1 + rBy4·γ*²)·cos(atan(rBy2(α* − rBy3)))·λyκ
+  - Cyκ = rCy1, Eyκ = rEy1 + rEy2·dfz, SHyκ = rHy1 + rHy2·dfz
+  - SVyκ = DVyκ·sin(rVy5·atan(rVy6·κ))·λVyκ, where DVyκ = μy·Fz(rVy1 + rVy2·dfz + rVy3·γ*)·cos(atan(rVy4·α*))
+
+**Rolling resistance** (4.E70), applied to the wheel as a torque opposing its spin. This replaces the placeholder's Crr·Fz·R:
+- My = R0·Fz0′·λMy·(qsy1 + qsy2·Fx/Fz0′ + qsy3|Vx/LONGVL| + qsy4(Vx/LONGVL)⁴ + (qsy5 + qsy6·Fz/Fz0′)γ²)·(Fz/Fz0′)^qsy7·(p/NOMPRES)^qsy8
+- Equivalent Crr: 0.0106 at Fz0 and 20 m/s. The EPA coastdown fit gives 0.011.
+
+**Aligning moment** (4.E31–4.E49, 4.E71–4.E78). Mz = −t·Fy′ + Mzr + s·Fx, with:
+- **Trail:** t = Dt·cos(Ct·atan(Bt·αt,eq − Et(Bt·αt,eq − atan Bt·αt,eq)))·cos α
+- **Residual moment:** Mzr = Dr·cos(atan(Br·αr,eq))
+- **Equivalent slip angles:** αt,eq = sgn(αt)·√(αt² + (Kxκ/Kyα)²κ²), and the same for αr,eq.
+  - αt = α* + SHt, with SHt = qHz1 + qHz2·dfz + (qHz3 + qHz4·dfz)γ*
+  - αr = α* + SHy + SVy/Kyα
+- **Trail curve:**
+  - Bt = (qBz1 + qBz2·dfz + qBz3·dfz²)(1 + qBz4·γ* + qBz5|γ*|)·λKy/λ*μy
+  - Ct = qCz1
+  - Dt = Fz(R0/Fz0′)(qDz1 + qDz2·dfz)(1 − ppz1·dpi)·λt·sgn Vx·(1 + qDz3|γ*| + qDz4·γ*²)
+  - Et = (qEz1 + qEz2·dfz + qEz3·dfz²)(1 + (qEz4 + qEz5·γ*)(2/π)·atan(Bt·Ct·αt)), at most 1
+- **Residual moment curve:**
+  - Br = qBz9·λKy/λ*μy + qBz10·By·Cy
+  - Dr = Fz·R0·((qDz6 + qDz7·dfz)·λr + ((qDz8 + qDz9·dfz)(1 + ppz2·dpi) + (qDz10 + qDz11·dfz)|γ*|)γ*·λKzγ)·λ*μy·sgn Vx·cos α
+- **Fy′:** Gyκ·Fy0, both evaluated at γ = 0. It has no SVyκ.
+- **s:** s = R0(ssz1 + ssz2·Fy/Fz0′ + (ssz3 + ssz4·dfz)γ*)·λs
+
+### Sim frame (`EvalMagicFormulaTyre`)
+The sim's wheel frame has y to the right. ISO-W has y to the left. So the wrapper:
+- passes α_ISO = −atan(Vy/max(|Vx|, LowSpeedBlend));
+- returns Fy = −Fy_ISO and Mz = −Mz_ISO (+ turns the wheel right).
+
+κ = (ωR − Vx)/max(|Vx|, LowSpeedBlend), as before. The 3.3 low-speed model replaces these denominators.
+
+The implicit wheel-spin integrator (`01-wheel-integration.md`) gets dFx/dω = max(dFx/dκ, 0)·R/max(|Vx|, LowSpeedBlend). Here dFx/dκ is a central difference of the combined Fx (h = 10⁻⁴), so it is about 0 past the peak and the integrator's friction clamp takes over.
+
+Camber is 0 for now. Phase 5 adds the geometry, and mirrors the left-side tyres' conicity and ply steer.
+
+Mz is recorded (`Mz_*` telemetry, `FDSWheelState::Mz`) for steering torque (Phase 5) and force feedback (Phase 9). It is not applied to the chassis: about 100 N·m, against yaw moments in the thousands.
+
+### Baseline curves (`Tools/Analysis/magic_formula.py --plot`)
+At Fz0 = 6752 N:
+
+| Quantity | Value |
+|---|---|
+| Kxκ | 339,976 N per unit slip |
+| Kyα | −141,694 N/rad (−2,473 N/deg) |
+| Dx | 7,925 N (μx 1.174) |
+| Dy | 6,876 N (μy 1.018) |
+| Traction peak | κ = 0.073 |
+| Braking peak | κ ≈ −0.10 |
+| Cornering peak | α = 6.9° |
+| Trail at 2° | about 2 cm |
+
+The measured curves are not mirror images. pEx4 and pEy3 make the braking and traction peaks, and the left and right peaks, differ by up to about 10 %.
+
+### Calibration
+**Status:** not tuned in 3.2. With λ = 1, a quasi-static steady-state estimate gives a skidpad limit of **1.04 g**, against the cited 1.10 g (Carrera T proxy), so 5.7 % low. The estimate splits lateral load transfer by axle weight and uses each axle's peak Fy. At static load the front is at μy 1.11 and the rear at μy 1.08.
+
+**Where it happens:** λμy (and λμx, for braking) are tuned against a real limit skidpad run in the sim, which is the Phase 3 report-card row. Tuning against this estimate would only fit the placeholder suspension's load transfer. Braking also waits for the Phase 5 brakes and Phase 7 ABS: today's placeholder brakes lock the wheels, and their torque caps the stop at about 1.2 g.
+
+### Tests
+**`DriveSim.Unit.Tyre.TirLoader`:**
+- All 150 keys of the baseline are read; LMUV is absent, so it keeps its default.
+- Comment, tab and exponent handling.
+- Rejects MF 5.2, a malformed number, and a missing FNOMIN.
+
+**`DriveSim.Unit.Tyre.MagicFormula.Reference`:** every `.tir` matches `Data/Tyres/reference/<name>.csv` within 1 %.
+- The CSV holds 328 points: 5 loads × 9 κ × 7 α, plus camber, over-range and speed cases.
+- It is written by the independent Python implementation `magic_formula.py --reference`.
+- Worst difference: 3·10⁻⁷ %.
+- These are not MFeval outputs, since MATLAB is not available here. The analytic checks back them up.
+
+**`...MagicFormula.Shape`:**
+- Kxκ = pKx1·Fz0, μx = pDx1 and μy = pDy1 at Fz0.
+- The slope at zero force is within 1 % of Kxκ and of Kyα.
+- Traction peak at κ 0.06–0.15. The plan said 0.08; this tyre peaks at 0.073.
+- Braking peak at κ −0.15 to −0.06, and cornering peak at α 4–8°.
+- μ at 2 Fz0 is below μ at Fz0, in x and in y.
+- Combined slip: Fy at κ = 0.1, α = 5° is below the pure Fy, and Fx below the pure Fx.
+- Over κ ±1, α ±80°, Fz 0–3 Fz0 and Vx from −20 to 80 m/s:
+  - no NaN;
+  - the force sign follows the slip.
+  - "Odd" means odd in sign, not in magnitude; see above.
+- Fx is continuous: the largest step over dκ = 10⁻⁴ is under 1 % of Fz0.
+- Crr at 90 km/h is between 0.008 and 0.015.
+- Trail and Mz are self-aligning at +2°.
+
+**`...MagicFormula.SimFrame`:**
+- Wheel-frame signs for a slide left and right, braking, driving, and reversing.
+- dFx/dω is about 0 when locked.
+- No force at rest, and no force when airborne.
+
+**Python (`test_magic_formula.py`):**
+- The analytic values at Fz0.
+- The peak equals Dx + SVx.
+- The load clamp and its scaling.
+- The rest fade.
+- The reference CSVs and the derived `.tir` files are up to date.
+
+**Whole car:** the hero car now drives on these tyres, and every `DriveSim.Sim.Robot.*` manoeuvre stays within its limits.

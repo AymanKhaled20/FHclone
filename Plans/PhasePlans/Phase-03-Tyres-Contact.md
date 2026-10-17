@@ -1,6 +1,6 @@
 # Phase 3: Tyres & road contact
 
-**Status:** 🚧 3.1 in progress · **Depends on:** Phase 2 · **Unlocks:** Phases 4, 5
+**Status:** ✅ 3.1 merged · 🚧 3.2 in progress · **Depends on:** Phase 2 · **Unlocks:** Phases 4, 5
 
 ## Goal
 Replace the placeholder tyre and single-ray contact with a full tyre model:
@@ -88,6 +88,16 @@ All of it is pure C++ in `DriveSimPhysics/Sim/Tyre/`, with equations documented 
 - Combined: at κ = 0.1, Fy(α = 5°) is lower than pure Fy(5°).
 - The functions are continuous and odd-symmetric (no NaN for κ, α in the full ±range).
 - Plots generated: Fx–κ, Fy–α (for several Fz), and the friction ellipse (sent to you).
+
+**As built (3.2):** see `Docs/Physics/04-tyres.md`.
+- **Tyre sizes.** The derived files use the JSON's cited sizes: `perf_front_235_40R19.tir` and `perf_rear_295_35R20.tir`. The plan's 245/35 R20 and 305/30 R21 were not used.
+  - FNOMIN is scaled with section width; the coefficients are the MFeval MF 6.1 baseline, unchanged.
+- **Reference values.** They come from an independent Python MF 6.1 (`Tools/Analysis/magic_formula.py`), not MFeval, because MATLAB is not available. Analytic K and D identities back them up.
+- **Fit ranges.** Inputs are clamped to the `.tir` ranges, and forces scale with load above FZMAX: extrapolated, the slip stiffness goes negative.
+- **Low-speed offsets.** The SH and SV offsets fade out below VXLOW, so a parked tyre pushes nothing.
+- **Peak position.** The traction peak is at κ = 0.073, so the test range is 0.06–0.15. Symmetry is tested as "odd in sign": the measured curves differ by direction.
+- **Not tuned yet.** λ = 1 gives a 1.04 g quasi-static skidpad estimate against the cited 1.10 g. λμy is tuned against a sim limit skidpad for the phase report-card row.
+- **Mz.** It is recorded (state and telemetry), not applied to the chassis. Rolling resistance now comes from MF My, not Crr.
 
 ---
 

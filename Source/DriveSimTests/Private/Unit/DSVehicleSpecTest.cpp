@@ -2,6 +2,8 @@
 #include "DSTestHelpers.h"
 #include "Components/DSVehicleSimComponent.h"
 #include "Data/DSVehicleDefinition.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "Sim/DSVehicleSpec.h"
 #include "Vehicle/DSVehiclePawn.h"
 
@@ -126,6 +128,23 @@ bool FDSVehicleDefinitionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("235/40 ZR 19 front radius"), NearlyEqual(P.Wheels[DS::FL].Radius, 0.3353, 1e-9));
 	TestTrue(TEXT("295/35 ZR 20 rear radius"), NearlyEqual(P.Wheels[DS::RL].Radius, 0.35725, 1e-9));
 	TestTrue(TEXT("rear-wheel drive"), P.Wheels[DS::RL].bDriven && P.Wheels[DS::RR].bDriven && !P.Wheels[DS::FL].bDriven);
+
+	// Magic Formula tyres from Data/Tyres; the asset's copy of the text must match the file (else re-import).
+	TestTrue(*FString::Printf(TEXT("Magic Formula tyres (%hs)"), P.TyreError.c_str()), P.TyreModel == DS::EDSTyreModel::MagicFormula);
+	TestTrue(TEXT("front tyre FNOMIN scaled to 235 mm"), NearlyEqual(P.TyreMF[0].FNOMIN, 6752.0 * 235.0 / 255.0, 1.0));
+	TestTrue(TEXT("rear tyre radius matches the wheel"), NearlyEqual(P.TyreMF[1].UNLOADED_RADIUS, 0.35725, 1e-6));
+	const FString* Texts[2] = { &Def->TyreTirFront, &Def->TyreTirRear };
+	const FString* Files[2] = { &Def->TyreFileFront, &Def->TyreFileRear };
+	for (int a = 0; a < 2; ++a)
+	{
+		FString OnDisk;
+		const bool bRead = FFileHelper::LoadFileToString(OnDisk, *(FPaths::ProjectDir() / *Files[a]));
+		TestTrue(*FString::Printf(TEXT("%s exists"), **Files[a]), bRead);
+		OnDisk.ReplaceInline(TEXT("\r\n"), TEXT("\n"));
+		FString Stored = *Texts[a];
+		Stored.ReplaceInline(TEXT("\r\n"), TEXT("\n"));
+		TestTrue(*FString::Printf(TEXT("asset tyre text matches %s (run import_vehicle_json.py)"), **Files[a]), bRead && Stored == OnDisk);
+	}
 
 	// The pawn picks the asset up by default.
 	const ADSVehiclePawn* Pawn = GetDefault<ADSVehiclePawn>();

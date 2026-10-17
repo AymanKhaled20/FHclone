@@ -7,7 +7,10 @@
 
 #include "Sim/DSMath.h"
 #include "Sim/Tyre/DSContactModel.h"
+#include "Sim/Tyre/DSTyreParams.h"
 #include "Sim/Tyre/DSTyreVertical.h"
+
+#include <string>
 
 namespace DS
 {
@@ -34,13 +37,13 @@ namespace DS
 		double BrakeShare = 0.5;       // fraction of the axle's brake torque this wheel gets
 	};
 
-	// Placeholder linear tyre (replaced by Pacejka in Phase 3).
+	// Linear tyre: the debug model, and the box car's. LowSpeedBlend also holds the Magic Formula's slip denominators.
 	struct FDSTyreParams
 	{
 		double LongStiffness = 1.0e5;  // N per unit slip ratio
 		double LatStiffness = 1.0e5;   // N per rad of slip angle
 		double Mu = 1.0;
-		double RollingResistance = 0.012; // Crr
+		double RollingResistance = 0.012; // Crr (placeholder model only: the Magic Formula has its own My)
 		double LowSpeedBlend = 2.0;    // m/s: slip denominators never drop below this
 	};
 
@@ -86,11 +89,16 @@ namespace DS
 		double DensityKgPerLitre = 0.74;
 	};
 
+	enum class EDSTyreModel : int { Placeholder, MagicFormula };
+
 	struct FDSVehicleParams
 	{
 		FDSChassisParams Chassis;
 		FDSWheelParams Wheels[NumWheels];
 		FDSTyreParams Tyre;
+		EDSTyreModel TyreModel = EDSTyreModel::Placeholder;
+		FDSMagicFormulaParams TyreMF[2];  // front, rear axle
+		std::string TyreError;            // why the .tir text did not load; CheckVehicleParams reports it
 		FDSTyreVerticalParams TyreVertical;
 		FDSContactParams Contact;
 		FDSSuspensionParams Suspension;

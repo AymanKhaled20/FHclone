@@ -29,6 +29,7 @@ namespace DS
 		double DragArea = 0.0;                    // Cd*A, m^2
 		double RollingResistance = 0.0;           // Crr
 		double FuelTankLitres = 0.0;
+		std::string TyreTirFront, TyreTirRear;  // .tir file text; both set selects the Magic Formula tyre
 	};
 
 	// Fraction of the static weight on the front axle implied by the CoG position.
@@ -38,7 +39,8 @@ namespace DS
 	DRIVESIMPHYSICS_API double StaticGroundZ(const FDSVehicleParams& P);
 
 	// Real geometry, mass and resistances from the spec; everything the spec does not cover keeps the
-	// box-car placeholder values (tyre stiffness, suspension, brakes) until its own phase replaces it.
+	// box-car placeholder values (suspension, brakes) until its own phase replaces it. With .tir text for both
+	// axles the tyres are Magic Formula; otherwise the placeholder linear tyre.
 	DRIVESIMPHYSICS_API FDSVehicleParams MakeVehicleParams(const FDSVehicleSpec& Spec);
 
 	// Empty when the parameters are physically consistent; otherwise one message per problem.

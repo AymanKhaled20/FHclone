@@ -16,7 +16,7 @@ The runner prints a pass/fail table and exits non-zero on any failure, or if no 
 | `DriveSim.Unit.*` | Pure-math tests (no world), fast; includes the vehicle parameter sanity check |
 | `DriveSim.Smoke.*` | Map loading (Sandbox, ProvingGround) and world ticking |
 | `DriveSim.Sim.*` | Vehicle simulation in a headless world: rest, free roll, determinism, frame-rate independence, telemetry recording, the hero car's data asset matching its cited values, and every robot manoeuvre (`DriveSim.Sim.Robot.*`, see `Docs/Physics/03-proving-ground.md`) |
-| Python (`Tools/Analysis/tests`) | Telemetry file I/O, CSV round trip, reference compare, plotting; vehicle JSON validation, unit conversions, and the reference sheet being up to date; proving-ground geometry and the manoeuvre files being up to date |
+| Python (`Tools/Analysis/tests`) | The Magic Formula reference model and tyre files being up to date; telemetry file I/O, CSV round trip, reference compare, plotting; vehicle JSON validation, unit conversions, and the reference sheet being up to date; proving-ground geometry and the manoeuvre files being up to date |
 
 ## Writing tests
 - Tests live in `Source/DriveSimTests/Private/`: `Unit/` for math, `Smoke/` for worlds and maps.
@@ -41,6 +41,15 @@ py -3 Tools\Analysis\validate_vehicle.py --sim --markdown Docs\Reference\911-car
 .\Tools\Editor\run_editor_script.ps1 -Script Tools\Editor\scripts\import_vehicle_json.py
 ```
 The first validates the file and regenerates the sheet's tables; the second rebuilds the data asset. `DriveSim.Sim.VehicleDefinition` fails if the asset is stale or missing.
+
+## Tyre data
+After editing a `.tir` in `Data/Tyres/`, or the car's tyre sizes:
+```powershell
+py -3 Tools\Analysis\derive_tyres.py                 # rewrite the hero car's per-axle .tir files
+py -3 Tools\Analysis\magic_formula.py --reference    # rewrite Data/Tyres/reference/*.csv
+.\Tools\Editor\run_editor_script.ps1 -Script Tools\Editor\scripts\import_vehicle_json.py
+```
+The Python tests fail on stale derived files or reference points; `DriveSim.Sim.VehicleDefinition` fails if the asset's copy of the tyre text is stale. `magic_formula.py --plot out.png --tir <file>` draws the Fx, Fy and friction-ellipse curves.
 
 ## Proving ground
 After editing `Data/ProvingGround/layout.json`, regenerate the manoeuvres (`py -3 Tools\Tests\make_manoeuvres.py`) and rebuild the map (`proving_ground.py`). The full steps are in `Docs/Physics/03-proving-ground.md`. A failed `DriveSim.Sim.Robot.*` test logs a lateral-error trace (time, lateral error, steer, throttle, top speed) every 0.5 s.

@@ -80,4 +80,17 @@ public:
 
 	UPROPERTY(EditAnywhere, Category = "Fuel")
 	double FuelTankLitres = 0.0;
+
+	// Magic Formula tyres: the .tir text is stored in the asset so it cooks into a packaged build.
+	UPROPERTY(EditAnywhere, Category = "Tyres", meta = (ToolTip = "Repo-relative .tir path the text came from"))
+	FString TyreFileFront;
+
+	UPROPERTY(EditAnywhere, Category = "Tyres", meta = (ToolTip = "Repo-relative .tir path the text came from"))
+	FString TyreFileRear;
+
+	UPROPERTY(EditAnywhere, Category = "Tyres", meta = (MultiLine = true))
+	FString TyreTirFront;
+
+	UPROPERTY(EditAnywhere, Category = "Tyres", meta = (MultiLine = true))
+	FString TyreTirRear;
 };

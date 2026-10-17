@@ -4,6 +4,7 @@
 #include "Sim/Subsystems/DSPlaceholderSuspension.h"
 #include "Sim/Subsystems/DSPlaceholderTyre.h"
 #include "Sim/Subsystems/DSWheelIntegrator.h"
+#include "Sim/Tyre/DSMagicFormula.h"
 
 namespace DS
 {
@@ -19,6 +20,15 @@ namespace DS
 			double Vx = 0.0;
 			double Vy = 0.0;
 		};
+
+		FDSTyreForces EvalTyre(const FDSVehicleParams& P, int Wheel, const FWheelFrame& F, FRadPerSec Omega, FMetres Radius, FNewtons Fz)
+		{
+			if (P.TyreModel == EDSTyreModel::MagicFormula)
+			{
+				return EvalMagicFormulaTyre(P.TyreMF[Wheel < 2 ? 0 : 1], F.Vx, F.Vy, Omega, Radius, Fz, P.Tyre.LowSpeedBlend);
+			}
+			return EvalPlaceholderTyre(P.Tyre, F.Vx, F.Vy, Omega, Radius, Fz);
+		}
 	}
 
 	FDSVehicleModel::FDSVehicleModel(const FDSVehicleParams& InParams)
@@ -127,6 +137,7 @@ namespace DS
 		const double SubDt = Dt / NumSubsteps;
 		double SumFx[NumWheels] = {};
 		double SumFy[NumWheels] = {};
+		double SumMz[NumWheels] = {};
 		for (int Sub = 0; Sub < NumSubsteps; ++Sub)
 		{
 			for (int i = 0; i < NumWheels; ++i)
@@ -136,16 +147,17 @@ namespace DS
 				const FWheelFrame& F = Frames[i];
 
 				const double Arm = LoadedRadius(WP.Radius, W.TyreDeflection);
-				const FDSTyreForces T0 = EvalPlaceholderTyre(Params.Tyre, F.Vx, F.Vy, W.Omega, W.RollingRadius, W.Fz);
-				const double RollingTorque = Params.Tyre.RollingResistance * W.Fz * Arm;
+				const FDSTyreForces T0 = EvalTyre(Params, i, F, W.Omega, W.RollingRadius, W.Fz);
+				const double RollingTorque = T0.RollingTorque >= 0.0 ? T0.RollingTorque : Params.Tyre.RollingResistance * W.Fz * Arm;
 				const FDSWheelSpinResult Spin = IntegrateWheelSpin(W.Omega, WP.Inertia, SubDt, W.DriveTorque,
 					Arm * T0.Fx, Arm * T0.DFxDOmega, W.BrakeTorque + RollingTorque);
 				W.Omega = Spin.Omega;
 				W.bLocked = Spin.bLocked;
 
-				const FDSTyreForces T1 = EvalPlaceholderTyre(Params.Tyre, F.Vx, F.Vy, W.Omega, W.RollingRadius, W.Fz);
+				const FDSTyreForces T1 = EvalTyre(Params, i, F, W.Omega, W.RollingRadius, W.Fz);
 				SumFx[i] += T1.Fx;
 				SumFy[i] += T1.Fy;
+				SumMz[i] += T1.Mz;
 				W.SlipRatio = T1.SlipRatio;
 				W.SlipAngle = T1.SlipAngle;
 
@@ -160,6 +172,8 @@ namespace DS
 			FDSWheelState& W = State.Wheels[i];
 			W.Fx = SumFx[i] / NumSubsteps;
 			W.Fy = SumFy[i] / NumSubsteps;
+			// Mz is recorded for steering feel (Phase 5) and force feedback (Phase 9); it is not applied to the chassis.
+			W.Mz = SumMz[i] / NumSubsteps;
 			if (!W.bContact) { continue; }
 			const FWheelFrame& F = Frames[i];
 			Out.AddForceAtPoint(W.ContactNormal * W.Fz + F.Forward * W.Fx + F.Right * W.Fy, W.ContactPoint);
