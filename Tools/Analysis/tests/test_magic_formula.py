@@ -55,3 +55,18 @@ class MagicFormulaTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DerivedTyresTest(unittest.TestCase):
+    def test_derived_files_are_up_to_date(self):
+        import derive_tyres as dt
+        for path, text in dt.build().items():
+            self.assertTrue(path.exists(), f"{path.name} missing: run py -3 Tools/Analysis/derive_tyres.py")
+            self.assertEqual(path.read_text(encoding="utf-8").replace("\r\n", "\n"), text.replace("\r\n", "\n"),
+                             f"{path.name} is stale: run py -3 Tools/Analysis/derive_tyres.py")
+
+    def test_derived_dimensions_follow_the_tyre_size(self):
+        import derive_tyres as dt
+        front = mf.parse_tir(next(t for p, t in dt.build().items() if "front" in p.name))
+        self.assertAlmostEqual(front["UNLOADED_RADIUS"], 0.235 * 0.40 + 19 * 0.0254 / 2, places=4)
+        self.assertAlmostEqual(front["FNOMIN"], 6752 * 235 / 255, delta=1.0)
