@@ -52,6 +52,13 @@ namespace DS
 		FNewtonMetres Mz = 0.0;    // tyre aligning moment about the contact normal, + turns the wheel right
 		FMetres PatchDeflectionX = 0.0; // transient tyre state (DSTyreTransient.h): contact patch vs rim, forward
 		FMetres PatchDeflectionY = 0.0; // and to the right
+		FDSTyreThermalState TyreThermal; // temperatures and gas (DSTyreThermal.h); Magic Formula tyres only
+		double TyrePressure = 0.0;      // gauge, Pa
+		FMetres TreadDepth = 0.0;
+		double TyreGrip = 1.0;          // friction multiplier this step: temperature x wear x rim
+		double SlipPower = 0.0;         // W, frictional power in the patch
+		bool bOnRim = false;            // flat tyre bottomed out: the rim is on the road
+		FDSTyreDamage TyreDamage;
 		FNewtonMetres DriveTorque = 0.0;
 		FNewtonMetres BrakeTorque = 0.0;
 	};

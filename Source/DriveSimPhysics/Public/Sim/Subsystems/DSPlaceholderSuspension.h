@@ -32,8 +32,9 @@ namespace DS
 	// suspension force equals the tyre load's component along the suspension axis,
 	//   Ks*c + Ds*c' = Nz * (Kz*d + Cz*d'),  d = RoadInput - Nz*c,
 	// solved for the new compression c with one implicit Euler step, which is stable at any Dt.
+	// D0 is the tyre deflection of the previous step: it picks the linear region of a tyre that may be on its rim.
 	inline FDSCornerVertical SolveCornerVertical(const FDSSuspensionParams& S, const FDSTyreVerticalParams& T, FMetres C0,
-		bool bHasGround, double RoadInput, double RoadRate, double Nz, FSeconds Dt)
+		bool bHasGround, double RoadInput, double RoadRate, double Nz, FSeconds Dt, FMetres D0 = 0.0)
 	{
 		// Linear spring about the current region, so the bump stop engages without a kink in time.
 		const bool bOnBumpStop = C0 > S.MaxCompression;
@@ -45,8 +46,11 @@ namespace DS
 		if (bHasGround)
 		{
 			const double Cz = T.Damping * Nz * Nz / Dt;
-			const double C = (Nz * (T.Stiffness * RoadInput + T.Damping * RoadRate) + (Ds + Cz) * C0 - F0)
-				/ (Ks + Ds + T.Stiffness * Nz * Nz + Cz);
+			const bool bOnRim = T.RimDeflection > 0.0 && D0 > T.RimDeflection;
+			const double Kt = T.Stiffness + (bOnRim ? T.RimStiffness : 0.0);
+			const double Ft0 = bOnRim ? -T.RimStiffness * T.RimDeflection : 0.0;
+			const double C = (Nz * (Kt * RoadInput + Ft0 + T.Damping * RoadRate) + (Ds + Cz) * C0 - F0)
+				/ (Ks + Ds + Kt * Nz * Nz + Cz);
 			const double Cn = std::max(C, 0.0);
 			const double D = RoadInput - Nz * Cn;
 			const double Load = EvalTyreVerticalForce(T, D, RoadRate - Nz * (Cn - C0) / Dt);

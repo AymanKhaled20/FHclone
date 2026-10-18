@@ -5,7 +5,12 @@
 #include "Sim/Subsystems/DSPlaceholderTyre.h"
 #include "Sim/Subsystems/DSWheelIntegrator.h"
 #include "Sim/Tyre/DSMagicFormula.h"
+#include "Sim/Tyre/DSTyreThermal.h"
 #include "Sim/Tyre/DSTyreTransient.h"
+#include "Sim/Tyre/DSTyreWear.h"
+
+#include <algorithm>
+#include <cmath>
 
 namespace DS
 {
@@ -29,29 +34,77 @@ namespace DS
 			return P.TyreModel == EDSTyreModel::MagicFormula && HasTransientData(AxleTyre(P, Wheel));
 		}
 
+		bool UsesTyreThermal(const FDSVehicleParams& P) { return P.TyreModel == EDSTyreModel::MagicFormula; }
+
+		// Deflection at which a flat tyre puts its rim on the road.
+		FMetres RimDeflection(const FDSVehicleParams& P, int Wheel)
+		{
+			const FDSMagicFormulaParams& A = AxleTyre(P, Wheel);
+			return std::max(A.UNLOADED_RADIUS - A.RIM_RADIUS - P.RunFlat.RimCushion, 0.01);
+		}
+
+		// The axle's tyre as this wheel has it now: inflated to its gas pressure, its friction scaled by temperature,
+		// wear and rim contact, its vertical stiffness by the pressure (MF 6.1 PFZ1).
+		struct FWheelTyre
+		{
+			FDSMagicFormulaParams MF;
+			FDSTyreVerticalParams Vertical;
+			double RollingScale = 1.0; // rolling resistance below the fit's PRESMIN
+		};
+
+		void MakeWheelTyre(const FDSVehicleParams& P, int Wheel, const FDSWheelState& W, FWheelTyre& T)
+		{
+			T.Vertical = P.TyreVertical;
+			if (!UsesTyreThermal(P)) { return; }
+			const FDSMagicFormulaParams& A = AxleTyre(P, Wheel);
+			T.MF = A;
+			const double Pressure = W.TyrePressure;
+			T.MF.INFLPRES = std::max(Pressure, 1.0); // the MF holds it inside [PRESMIN, PRESMAX]
+			T.MF.LMUX *= W.TyreGrip;
+			T.MF.LMUY *= W.TyreGrip;
+			// The data's vertical stiffness is at the set pressure.
+			const double Dpi = (Pressure - A.NOMPRES) / A.NOMPRES;
+			const double DpiSet = (A.INFLPRES - A.NOMPRES) / A.NOMPRES;
+			T.Vertical.Stiffness *= std::max(1.0 + A.PFZ1 * Dpi, 0.05) / std::max(1.0 + A.PFZ1 * DpiSet, 0.05);
+			T.Vertical.RimDeflection = RimDeflection(P, Wheel);
+			T.Vertical.RimStiffness = P.RunFlat.RimStiffness;
+			// My ~ (p / p0)^QSY8, carried on below the fit's range, where a deflating tyre's losses keep rising.
+			if (Pressure < A.PRESMIN && A.PRESMIN > 0.0)
+			{
+				T.RollingScale = std::pow(std::max(Pressure, 0.1 * A.PRESMIN) / A.PRESMIN, A.QSY8);
+			}
+		}
+
 		// Tyre forces at spin rate Omega. Next receives the transient state after Dt (unchanged without one).
-		FDSTyreForces EvalTyre(const FDSVehicleParams& P, int Wheel, const FWheelFrame& F, const FDSTyreTransientLoad& Load,
-			const FDSWheelState& W, FRadPerSec Omega, FSeconds Dt, FDSTyreTransientState& Next)
+		FDSTyreForces EvalTyre(const FDSVehicleParams& P, int Wheel, const FWheelTyre& Tyre, const FWheelFrame& F,
+			const FDSTyreTransientLoad& Load, const FDSWheelState& W, FRadPerSec Omega, FSeconds Dt, FDSTyreTransientState& Next)
 		{
 			Next = { W.PatchDeflectionX, W.PatchDeflectionY };
+			FDSTyreForces Out;
 			if (UsesTransientTyre(P, Wheel))
 			{
-				const FDSTyreTransientResult R = EvalTransientTyre(AxleTyre(P, Wheel), P.TyreTransient, Load, Next, F.Vx, F.Vy, Omega,
+				const FDSTyreTransientResult R = EvalTransientTyre(Tyre.MF, P.TyreTransient, Load, Next, F.Vx, F.Vy, Omega,
 					W.RollingRadius, Dt, P.Tyre.LowSpeedBlend);
 				Next = R.Next;
-				return R.Forces;
+				Out = R.Forces;
 			}
-			if (P.TyreModel == EDSTyreModel::MagicFormula)
+			else if (P.TyreModel == EDSTyreModel::MagicFormula)
 			{
-				return EvalMagicFormulaTyre(AxleTyre(P, Wheel), F.Vx, F.Vy, Omega, W.RollingRadius, W.Fz, P.Tyre.LowSpeedBlend);
+				Out = EvalMagicFormulaTyre(Tyre.MF, F.Vx, F.Vy, Omega, W.RollingRadius, W.Fz, P.Tyre.LowSpeedBlend);
 			}
-			return EvalPlaceholderTyre(P.Tyre, F.Vx, F.Vy, Omega, W.RollingRadius, W.Fz);
+			else
+			{
+				return EvalPlaceholderTyre(P.Tyre, F.Vx, F.Vy, Omega, W.RollingRadius, W.Fz);
+			}
+			Out.RollingTorque *= Tyre.RollingScale;
+			return Out;
 		}
 	}
 
 	FDSVehicleModel::FDSVehicleModel(const FDSVehicleParams& InParams)
 		: Params(InParams)
 	{
+		for (int a = 0; a < 2; ++a) { TyreGeometry[a] = MakeTyreGeometry(Params.TyreMF[a]); }
 		Reset();
 	}
 
@@ -66,6 +119,38 @@ namespace DS
 			bHasRoadInput[i] = false;
 		}
 		State.FuelMassKg = Params.Fuel.TankLitres * Params.Fuel.DensityKgPerLitre;
+		if (UsesTyreThermal(Params))
+		{
+			for (int i = 0; i < NumWheels; ++i)
+			{
+				FDSWheelState& W = State.Wheels[i];
+				W.TyreThermal = MakeColdTyre(Params.TyreThermal, GetTyreGeometry(i), AxleTyre(Params, i).INFLPRES);
+				W.TreadDepth = Params.TyreWear.NewTreadDepth;
+				UpdateTyreDerived(i);
+			}
+		}
+	}
+
+	void FDSVehicleModel::ApplyTyreEdit(const FDSTyreEdit& Edit)
+	{
+		if (Edit.Wheel < 0 || Edit.Wheel >= NumWheels || !UsesTyreThermal(Params)) { return; }
+		FDSWheelState& W = State.Wheels[Edit.Wheel];
+		if (Edit.bSetDamage) { W.TyreDamage = Edit.Damage; }
+		if (Edit.bSetThermal) { W.TyreThermal = Edit.Thermal; }
+		if (Edit.TreadDepth >= 0.0) { W.TreadDepth = std::min(Edit.TreadDepth, Params.TyreWear.NewTreadDepth); }
+		UpdateTyreDerived(Edit.Wheel);
+	}
+
+	void FDSVehicleModel::UpdateTyreDerived(int Wheel)
+	{
+		FDSWheelState& W = State.Wheels[Wheel];
+		W.TyrePressure = TyreGaugePressure(GetTyreGeometry(Wheel), W.TyreThermal);
+		const FMetres Rim = RimDeflection(Params, Wheel);
+		const FMetres Deflection = W.bContact ? W.TyreDeflection : 0.0;
+		W.bOnRim = Deflection > Rim;
+		const double OnRim = SmoothStep(Rim - Params.RunFlat.RimBlend, Rim + Params.RunFlat.RimBlend, Deflection);
+		W.TyreGrip = TyreTemperatureGrip(Params.TyreThermal, W.TyreThermal) * TreadDryGrip(Params.TyreWear, W.TreadDepth)
+			* Lerp(1.0, Params.RunFlat.RimGrip, OnRim);
 	}
 
 	void FDSVehicleModel::Step(FSeconds Dt, const FDSVehicleInputs& Inputs, const IDSContactProvider& Contact, FDSForceAccumulator& Out)
@@ -81,6 +166,10 @@ namespace DS
 		const FVec3d Up = Chassis.Rotation.Rotate({ 0.0, 0.0, 1.0 });
 		const FVec3d BodyForward = Chassis.Rotation.Rotate({ 1.0, 0.0, 0.0 });
 		const FDSSuspensionParams& Susp = Params.Suspension;
+
+		// The tyres as their temperature, pressure and wear left them after the last step.
+		FWheelTyre Tyres[NumWheels];
+		for (int i = 0; i < NumWheels; ++i) { MakeWheelTyre(Params, i, State.Wheels[i], Tyres[i]); }
 
 		// 2. Steering -> wheel steer angles.
 		const double Steer = Clamp(Inputs.Steer, -1.0, 1.0) * Params.Steering.MaxWheelAngle;
@@ -105,7 +194,8 @@ namespace DS
 			PrevRoadInput[i] = RoadInput;
 			bHasRoadInput[i] = Patch.bHasGround;
 
-			const FDSCornerVertical V = SolveCornerVertical(Susp, Params.TyreVertical, W.Compression, Patch.bHasGround, RoadInput, RoadRate, Nz, Dt);
+			const FDSCornerVertical V = SolveCornerVertical(Susp, Tyres[i].Vertical, W.Compression, Patch.bHasGround, RoadInput, RoadRate, Nz, Dt,
+				W.TyreDeflection);
 			const FVec3d NewHub = Hub + Up * (V.Compression - W.Compression);
 			W.CompressionVelocity = (V.Compression - W.Compression) / Dt;
 			W.Compression = V.Compression;
@@ -156,11 +246,13 @@ namespace DS
 		FDSTyreTransientLoad TyreLoads[NumWheels];
 		for (int i = 0; i < NumWheels; ++i)
 		{
-			if (UsesTransientTyre(Params, i)) { TyreLoads[i] = MakeTransientLoad(AxleTyre(Params, i), Params.TyreTransient, State.Wheels[i].Fz); }
+			if (UsesTransientTyre(Params, i)) { TyreLoads[i] = MakeTransientLoad(Tyres[i].MF, Params.TyreTransient, State.Wheels[i].Fz); }
 		}
 		double SumFx[NumWheels] = {};
 		double SumFy[NumWheels] = {};
 		double SumMz[NumWheels] = {};
+		double SumSlipPower[NumWheels] = {};
+		double SumRollingPower[NumWheels] = {};
 		for (int Sub = 0; Sub < NumSubsteps; ++Sub)
 		{
 			for (int i = 0; i < NumWheels; ++i)
@@ -171,19 +263,21 @@ namespace DS
 
 				const double Arm = LoadedRadius(WP.Radius, W.TyreDeflection);
 				FDSTyreTransientState Next;
-				const FDSTyreForces T0 = EvalTyre(Params, i, F, TyreLoads[i], W, W.Omega, SubDt, Next);
+				const FDSTyreForces T0 = EvalTyre(Params, i, Tyres[i], F, TyreLoads[i], W, W.Omega, SubDt, Next);
 				const double RollingTorque = T0.RollingTorque >= 0.0 ? T0.RollingTorque : Params.Tyre.RollingResistance * W.Fz * Arm;
 				const FDSWheelSpinResult Spin = IntegrateWheelSpin(W.Omega, WP.Inertia, SubDt, W.DriveTorque,
 					Arm * T0.Fx, Arm * T0.DFxDOmega, W.BrakeTorque + RollingTorque);
 				W.Omega = Spin.Omega;
 				W.bLocked = Spin.bLocked;
 
-				const FDSTyreForces T1 = EvalTyre(Params, i, F, TyreLoads[i], W, W.Omega, SubDt, Next);
+				const FDSTyreForces T1 = EvalTyre(Params, i, Tyres[i], F, TyreLoads[i], W, W.Omega, SubDt, Next);
 				W.PatchDeflectionX = Next.Zx;
 				W.PatchDeflectionY = Next.Zy;
 				SumFx[i] += T1.Fx;
 				SumFy[i] += T1.Fy;
 				SumMz[i] += T1.Mz;
+				SumSlipPower[i] += std::abs(T1.Fx * (F.Vx - W.Omega * W.RollingRadius)) + std::abs(T1.Fy * F.Vy);
+				SumRollingPower[i] += std::max(T1.RollingTorque, 0.0) * std::abs(W.Omega);
 				W.SlipRatio = T1.SlipRatio;
 				W.SlipAngle = T1.SlipAngle;
 
@@ -205,6 +299,28 @@ namespace DS
 			Out.AddForceAtPoint(W.ContactNormal * W.Fz + F.Forward * W.Fx + F.Right * W.Fy, W.ContactPoint);
 		}
 		Out.AddForceAtPoint(State.AeroForce, Chassis.CoGPosition);
+
+		// 11. Tyre temperatures, pressure and wear from this step's work, for the next step's grip.
+		if (UsesTyreThermal(Params))
+		{
+			for (int i = 0; i < NumWheels; ++i)
+			{
+				FDSWheelState& W = State.Wheels[i];
+				W.SlipPower = SumSlipPower[i] / NumSubsteps;
+				FDSTyreThermalInput In;
+				In.SlipPower = W.SlipPower;
+				In.RollingPower = SumRollingPower[i] / NumSubsteps;
+				In.Speed = std::hypot(Frames[i].Vx, Frames[i].Vy);
+				In.Fz = W.bContact ? W.Fz : 0.0;
+				In.LeakArea = W.TyreDamage.LeakArea;
+				if (Params.TyreThermal.bSimulateHeat)
+				{
+					W.TyreThermal = StepTyreThermal(Params.TyreThermal, GetTyreGeometry(i), AxleTyre(Params, i), W.TyreThermal, In, Dt);
+				}
+				W.TreadDepth = StepTreadWear(Params.TyreWear, W.TreadDepth, W.SlipPower, Dt);
+				UpdateTyreDerived(i);
+			}
+		}
 
 		++State.StepIndex;
 		State.SimTime += Dt;
