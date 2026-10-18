@@ -7,6 +7,7 @@
 
 #include "Sim/DSMath.h"
 #include "Sim/Tyre/DSContactModel.h"
+#include "Sim/Tyre/DSSurface.h"
 #include "Sim/Tyre/DSTyreParams.h"
 #include "Sim/Tyre/DSTyreThermal.h"
 #include "Sim/Tyre/DSTyreTransient.h"
@@ -105,6 +106,7 @@ namespace DS
 		FDSTyreThermalParams TyreThermal; // temperature and pressure (Magic Formula tyres only)
 		FDSTyreWearParams TyreWear;
 		FDSRunFlatParams RunFlat;
+		FDSAquaplaneParams Aquaplane;
 		std::string TyreError;            // why the .tir text did not load; CheckVehicleParams reports it
 		FDSTyreVerticalParams TyreVertical;
 		FDSContactParams Contact;

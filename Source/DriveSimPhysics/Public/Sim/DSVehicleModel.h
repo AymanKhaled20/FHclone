@@ -46,9 +46,19 @@ namespace DS
 		void ApplyTyreEdit(const FDSTyreEdit& Edit);
 		const FDSTyreGeometry& GetTyreGeometry(int Wheel) const { return TyreGeometry[Wheel < 2 ? 0 : 1]; }
 
+		// The road surfaces the contact patch's SurfaceId indexes. Not owned: it must outlive every Step that uses it.
+		// Without one, every surface is dry reference asphalt.
+		void SetSurfaceTable(const FDSSurfaceTable* Table) { Surfaces = Table; }
+
 	private:
 		// Pressure and grip from the thermal state, the wear and the deflection.
 		void UpdateTyreDerived(int Wheel);
+
+		const FDSSurface& SurfaceAt(int SurfaceId) const
+		{
+			static const FDSSurfaceTable None;
+			return (Surfaces ? *Surfaces : None).Get(SurfaceId);
+		}
 
 		FDSVehicleParams Params;
 		FDSTyreGeometry TyreGeometry[2]; // front, rear axle
@@ -58,5 +68,6 @@ namespace DS
 		FDSContactModel ContactModels[NumWheels];
 		double PrevRoadInput[NumWheels] = {};
 		bool bHasRoadInput[NumWheels] = {};
+		const FDSSurfaceTable* Surfaces = nullptr;
 	};
 }

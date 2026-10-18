@@ -441,3 +441,46 @@ Console commands for play-tests:
 - **Known offset:** the healthy run itself drifts 1.9 m right. All four corners use right-side `.tir` files, so their ply-steer and conicity offsets (PHY1, PVY1) add up instead of cancelling. Mirroring the left-side tyres is a separate fix.
 
 **Whole car:** every `DriveSim.Sim.Robot.*` manoeuvre and the 3.3 grade, pull-away and creep tests still pass on cold tyres.
+
+## Surfaces (`Sim/Tyre/DSSurface.h`, `Data/Surfaces/surfaces.json`)
+Every physical material in the world is a `UDSPhysicalMaterial` carrying a surface id, a wetness (0 to 1) and a
+standing water depth. The contact patch takes those from its deepest sample. The table and the aquaplaning law are
+described in the header; this section covers how the car uses them.
+
+### What the surface does to the tyre (`ApplySurface` in `DSVehicleModel.cpp`)
+Every step, before the substeps, each wheel's tyre is scaled by `EvaluateSurfaceGrip()`:
+- **Friction:** LMUX and LMUY are multiplied by the surface's dry μ. That blends towards the wet μ by wetness, scaled by
+  the tread's wet factor (a worn tread clears less water).
+- **Aquaplaning:** water deeper than the texture and grooves can hold lifts the tyre above the onset speed
+  (Horne, 6.34·√p km/h at a 2.5 mm film, higher for thinner films). Friction falls with the share of the load the
+  road still carries.
+- **Loose surfaces:** LKX and LKY are divided by 1 + 2·sinkage, which widens the slip curve. Gravel, sand and grass
+  slide progressively instead of letting go at a sharp peak.
+- **Rolling resistance:** the surface's added coefficient × Fz × rolling radius goes on the wheel as rolling torque.
+- **Texture:** `SurfaceRoughness()` (bounded, zero-mean value noise) is added to the road input of the corner
+  solve. Gravel, cobbles, dirt and grass shake the suspension, and the same spot gives the same bump every time.
+- **Cooling:** wetness multiplies tread convection and road conduction by 1 + 2·wetness (`WetCooling`, est.),
+  so tyres run cooler in the rain.
+
+The left wheels evaluate the right-side `.tir` data mirrored: lateral slip, patch deflection, Fy, Mz and slip
+angle change sign. That makes the car's sides cancel.
+
+### Telemetry
+New per-wheel channels: `Surface_*` (table index), `Wetness_*`, `WaterDepth_*` (mm), `SurfaceGrip_*` (the lateral μ
+multiplier this step) and `RoadShare_*` (1 on the road, towards 0 aquaplaning).
+
+### Tests (`DriveSim.Sim.SurfaceGrip.*`)
+The hero car runs up on dry asphalt, then drives onto a 2 km test surface. Brakes have no ABS yet, so the
+wheels lock.
+
+| Test | Dry | Wet | Gravel | Grass | Ice | Table |
+|---|---|---|---|---|---|---|
+| Braking 80→20 km/h, locked (g) | 0.85 | 0.52 (0.61×) | 0.49 (0.58×) | 0.30 (0.35×) | 0.05 (0.06×) | 0.65 / 0.60 / 0.40 / 0.10 peak |
+| Ramp steer at 60 km/h, peak (g) | 0.94 | 0.64 (0.68×) | | 0.40 (0.43×) | | |
+| Coasting from 60 km/h (g) | 0.018 | | 0.038 (+0.020) | 0.048 (+0.030) | | Crr +0.02 / +0.03 |
+
+A locked tyre slides below its peak, so the braking ratios sit a little under the table's peak μ.
+- **Aquaplaning** on 8 mm of standing water: the front tyres keep 1.00 of their load on the road at 60 km/h and
+  0.03 at 140 km/h. The onset for this tyre (260 kPa, 8 mm tread) is about 87 km/h.
+- **`DriveSim.Sim.Symmetry`:** with the wheel centred, 40 s at 60 km/h drifts 0.00 m. Before the mirror fix it
+  drifted 4.6 m.

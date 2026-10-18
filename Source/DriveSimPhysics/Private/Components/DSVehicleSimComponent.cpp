@@ -199,6 +199,7 @@ public:
 		// 2-10. Step the model.
 		LastInputs.StepIndex = Model.GetState().StepIndex;
 		const FDSWorldContactProvider Contact(World, QueryParams, Surfaces.get());
+		Model.SetSurfaceTable(Surfaces ? &Surfaces->Table : nullptr);
 		Model.Step(GetDeltaTime_Internal(), LastInputs, Contact, Forces);
 
 		// Apply the accumulated forces at the CoG plus the equivalent torque.
