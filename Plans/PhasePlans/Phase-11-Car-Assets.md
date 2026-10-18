@@ -15,6 +15,14 @@ Plus a repeatable **import pipeline** for every future car.
 1. Review my **shortlist** (2–3 models, with price, licence, polycount, interior quality and part separation).
 2. **Buy** the chosen model yourself, then download it (or tell me the file location).
 
+## Picked so far (2026-10-18)
+- **Hero car model (free, picked by you): [2019 Porsche 911 Carrera 4S (992), Ddiaz Design](https://sketchfab.com/3d-models/2019-porsche-911-carrera-4s-992-4e324fdfada24355aba3f34cf09a9552)** on Sketchfab.
+  - Licence CC BY-NC-SA 4.0: private, non-commercial use, with credit to Ddiaz Design kept in `Docs/Assets/sources.md`. Changed versions carry the same licence.
+  - 55.3k triangles. The interior and part separation aren't stated, so 11.1 checks them against the hard requirements (full interior, separate doors, hood, wheels, steering wheel) once it's downloaded.
+  - ⚠ The page says it's "based on a Gear Club 2 3d model", so it's probably taken from that game, and the uploader may not have had the rights to share it. It stays fine for this private project; if the project ever goes commercial, it has to be replaced.
+  - It's the all-wheel-drive 4S: the body is close enough to the Carrera, and the physics doesn't use the model's dimensions until 11.6 checks them.
+- **Fallbacks if it fails the checks:** paid [NLM Porsche 992 Carrera 4S (2022)](https://sketchfab.com/3d-models/porsche-992-carrera-4s-2022-4c4e359d86af47159ae23b605ab8c83d) (detailed interior, opening doors and hood, 700k triangles); free [remictrr 2020 Carrera 4S](https://sketchfab.com/3d-models/realistic-new-2020-porsche-911-carrera-4s-992-5c3d430571c04573bdb4fc35f3dd56de) (original Blender model, about 1 million triangles, licence and download still to confirm).
+
 ## Branch order
 | # | Branch | Summary | Size |
 |---|---|---|---|

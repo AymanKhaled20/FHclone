@@ -9,6 +9,13 @@ The 911 sounds like **the real 911**: licensed, car-specific recordings driven b
 1. Review my **audio shortlist**: libraries with car-specific recordings, prices, contents and **licence terms for private, non-commercial use**.
 2. **Buy** the chosen ones, then download them (tell me the folder).
 
+## Picked so far (2026-10-18)
+- **Engine start (free, picked by you): [Porsche 911 GT3 (992) engine start, audio.com](https://audio.com/g-singh-rana/audio/sound-effect-porsche-911-gt3-992-engine-start).** 13.1 confirms its licence before use.
+  - It's used as the **start-up sound** (starter, catch, flare to idle), which Phase 4.1's starter and idle drive.
+  - It can't be the base for the whole rev range. One clip pitch-shifted across 800–7500 rpm sounds synthetic, because the engine's tone changes with load and speed, and a start-up has no steady-RPM section to loop. The GT3 is also the 4.0 litre non-turbo engine; ours is the 3.0 twin-turbo.
+  - The rev range needs steady-RPM loops recorded on and off load, as in 13.2. Until a library is bought, 13.2 can build placeholder loops from free clips ([Pixabay Porsche 911 clips](https://pixabay.com/sound-effects/search/porsche/), the free Sonniss GDC bundles).
+- **Rev-range library when we reach 13.2:** [Porsche 911 992 (2019), Krampfstadt Studio](https://sonniss.com/sound-effects/porsche-911-992-2019-sports-car/), $65, royalty-free: 165 files, engine, exhaust, idle, revs, driving, pass-bys, plus Phase 12 foley. Check its track list for steady-RPM takes. Alternatives: [Steamboat Sound 2020 992 Carrera S](https://www.asoundeffect.com/sound-library/a-modest-porsche-2020-911-992-carrera-s/), [Pole Position 997 Carrera 2](https://sonniss.com/sound-effects/porsche-997-carrera-2/) ($119).
+
 ## Branch order
 | # | Branch | Summary | Size |
 |---|---|---|---|
