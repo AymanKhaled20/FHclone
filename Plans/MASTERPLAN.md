@@ -10,7 +10,8 @@ A realistic open-world driving game in the spirit of Forza Horizon, built in **U
 - **Photoreal graphics** within what a GTX 1660 Ti can render.
 - **Authentic sound** from licensed recordings of the real cars.
 - A **fully working modern cockpit**: mirrors, indicators, hazards, lights, wipers, cluster, infotainment and assists.
-- An open world with a **City Sample** city and a procedural countryside, explorable **by car and on foot**.
+- An open world with the **full City Sample city** and a procedural countryside around it, explorable **by car and on foot**.
+- A **clean game**: optimised so it runs smoothly on this PC, with no hitches or streaming pop-in.
 
 ## 2. Locked decisions
 | Topic | Decision |
@@ -21,21 +22,22 @@ A realistic open-world driving game in the spirit of Forza Horizon, built in **U
 | Crash model | **Hybrid**: zone-based, energy-calibrated deformation (lattice WPO); detachable parts on Chaos constraints; mechanical damage that can seize or blow the engine. Calibrated to NHTSA NCAP data. |
 | Hero car | **Porsche 911 Carrera (992)**, a real licensed model with a full interior. |
 | Assets | Real brands are fine (private, closed-source project). **Paid or licensed first** when the licence allows private non-commercial use; free as a fallback. Every asset is logged in `Docs/Assets/sources.md`. |
-| City | **City Sample** (in your Fab library), using the kit to build our own district (the Big City map is too heavy for 16 GB RAM). |
+| City | The **full City Sample Big City** (in your Fab library), migrated into DriveSim and optimised for this PC (cooked, compressed, streamed). |
 | On foot | Third-person character with Motion Matching (Game Animation Sample) and a MetaHuman or crowd character. Enter and exit cars, ragdoll. |
 | Who does what | **Claude does all the work, including the editor work** (headless editor Python scripts). **You** sign in, buy and accept licences, click launcher buttons, play-test and approve. |
 
 ## 3. Constraints
-- **Hardware**: GTX 1660 Ti (6 GB, no hardware RT), **16 GB RAM**, 404 GB free on C:.
-  - Rendering uses software Lumen, Nanite and TSR, targeting **1080p at 60 fps on High**.
-  - **Recommended upgrade: 32 GB RAM** before Phase 14 (City Sample).
+- **Hardware**: GTX 1660 Ti (6 GB, no hardware RT), 16 GB RAM, 404 GB free on C:.
+  - **The GPU is the limit, not the CPU or RAM.** Cooked open-world games (Spider-Man 2 at 100+ fps on High) run well on this PC, so the game build has the memory and CPU it needs.
+  - Rendering uses software Lumen (the 1660 Ti has no hardware ray tracing), Nanite and TSR, targeting **1080p at 60 fps on High**.
+  - Epic's 64 GB recommendation for City Sample is for **editing** the uncooked city in the editor, not for playing it. Our editor scripts work on the city region by region and build HLODs with commandlets, so the editor never holds the whole city at once (Phase 14).
 - **Safety rules**: Claude never enters passwords, buys anything, or accepts EULAs or licences. Those steps are always yours and are marked 🧑 in the phase plans.
 
 ## 4. Git discipline
 1. `main` is always buildable and tested.
 2. **Every branch is cut from an up-to-date `main`.** Never branch from a branch.
 3. **One feature per branch.** Use `feat/<area>-<feature>`, or `fix/<thing>` for fixes.
-4. Lifecycle: `git switch main` → `git switch -c feat/x` → implement → build → `Tools/run_tests.ps1` → send you the evidence and checklist → **your approval** → `git merge --no-ff feat/x` → `git branch -d feat/x`.
+4. Lifecycle: `git switch main` → `git switch -c feat/x` → implement → build → `Tools/run_tests.ps1` → send you the evidence and checklist → **your approval** → `git merge --no-ff feat/x` → push. **Merged branches are kept**, locally and on origin.
 5. Git LFS covers binary assets. Commits are small and end with the co-author line.
 6. Each phase plan lists its branches **in merge order**. A branch may depend only on branches already merged into `main`.
 
@@ -45,21 +47,21 @@ A realistic open-world driving game in the spirit of Forza Horizon, built in **U
 - [ ] Evidence sent: screenshots, plots or a capture.
 - [ ] Your play-test checklist is approved.
 - [ ] Docs updated: this file, the phase plan's status, and `Docs/` where relevant.
-- [ ] Merged with `--no-ff` and the branch deleted.
+- [ ] Merged with `--no-ff` and pushed; the branch is kept.
 
 ## 6. Phase index
 | # | Phase | Plan | Depends on | Status |
 |---|---|---|---|---|
 | 0 | Toolchain | [Phase-00](PhasePlans/Phase-00-Toolchain.md) | none | ✅ Done (2026-10-15) |
 | 1 | Repo, project & editor automation | [Phase-01](PhasePlans/Phase-01-Repo-Project-Automation.md) | 0 | ✅ Done (2026-10-16) |
-| 2 | Physics foundation & validation lab | [Phase-02](PhasePlans/Phase-02-Physics-Foundation.md) | 1 | ⏳ |
-| 3 | Tyres & road contact | [Phase-03](PhasePlans/Phase-03-Tyres-Contact.md) | 2 | ⏳ |
+| 2 | Physics foundation & validation lab | [Phase-02](PhasePlans/Phase-02-Physics-Foundation.md) | 1 | ✅ Done (2026-10-16) |
+| 3 | Tyres & road contact | [Phase-03](PhasePlans/Phase-03-Tyres-Contact.md) | 2 | 🔨 3.1–3.4 merged · 3.5 started |
 | 4 | Powertrain & fuel | [Phase-04](PhasePlans/Phase-04-Powertrain.md) | 2, 3 | ⏳ |
 | 5 | Suspension, steering & brakes | [Phase-05](PhasePlans/Phase-05-Suspension-Steering-Brakes.md) | 3 | ⏳ |
 | 6 | Aerodynamics & speed physics | [Phase-06](PhasePlans/Phase-06-Aero-Speed.md) | 4, 5 | ⏳ |
 | 7 | Driver aids & handling validation | [Phase-07](PhasePlans/Phase-07-Driver-Aids-Validation.md) | 4, 5, 6 | ⏳ |
 | 8 | Crash physics & damage | [Phase-08](PhasePlans/Phase-08-Crash-Damage.md) | 7 | ⏳ |
-| 9 | Input & force feedback | [Phase-09](PhasePlans/Phase-09-Input-FFB.md) | 5 | ⏳ |
+| 9 | Input & force feedback | [Phase-09](PhasePlans/Phase-09-Input-FFB.md) | 5 | 🔨 gamepad driving merged early (2026-10-17) for play-tests |
 | 10 | Cameras & replay | [Phase-10](PhasePlans/Phase-10-Cameras.md) | 2 | ⏳ |
 | 11 | Car assets & materials | [Phase-11](PhasePlans/Phase-11-Car-Assets.md) | 1 | ⏳ |
 | 12 | Cockpit & vehicle systems | [Phase-12](PhasePlans/Phase-12-Cockpit-Systems.md) | 11, 7 | ⏳ |
@@ -148,15 +150,15 @@ DriveSim/
 | Phase 2 | Approve the reference sources I cite (optional review). |
 | Phase 11 | Choose and **buy** the 911 (992) model from my shortlist, then download it. |
 | Phase 13 | Choose and **buy** the engine/Foley sound libraries from my shortlist. |
-| Phase 14 | Click **Create Project** for City Sample in the launcher. Upgrade RAM if you can. |
+| Phase 14 | Click **Create Project** for City Sample in the launcher. |
 | Phase 19 | Add **Game Animation Sample** (and MetaHuman assets, if used) from Fab to your library. |
 | Every branch | Play-test the checklist and reply **approve** or with notes. |
 
 ## 10. Risks
 | Risk | Impact | Mitigation |
 |---|---|---|
-| 16 GB RAM with City Sample | Editor crashes | Kit-based district, never opening Big City, staged migration. RAM upgrade recommended. |
-| 6 GB VRAM | Low fps, streaming hitches | Scalability presets, mirror capture budget, a performance pass in Phase 17. |
+| Editing the full city on 16 GB | Editor out of memory | Region-by-region editor scripts, World Partition loading regions, HLOD and cook through commandlets, a measured memory spike first (14.1). Fallback if a step still does not fit: a larger page file (your setting) or 32 GB RAM. |
+| GTX 1660 Ti vs. City Sample's PS5 target | Low fps in the city | Software Lumen tuned for the city, texture and mesh budgets for 6 GB VRAM, city density scalability, a city-specific performance pass in Phase 17. |
 | Custom physics complexity | Instability, slow progress | Pure C++ core with unit tests, telemetry, a staged report card, and deterministic replays to find bugs. |
 | Reference data gaps | Cannot validate | Every number cited. Where data is missing, use a documented estimate flagged ⚠ in the reference sheet. |
 | Real-car model quality | Missing interior or parts | Strict requirements checklist before you buy (Phase 11). |
@@ -165,6 +167,7 @@ DriveSim/
 ## 11. Change log
 | Date | Change |
 |---|---|
+| 2026-10-17 | **Full City Sample city** instead of a kit-built district: the RAM limit applies only to editing, so the editor work goes region by region and the city is optimised for this PC (Phases 14 and 17). The GPU is named as the real constraint; no RAM upgrade needed. Merged branches are kept, not deleted. |
 | 2026-10-15 | Master plan created from the approved plan. Twenty-two phase plans written. |
 | 2026-10-15 | Engine changed from UE 5.6 to **UE 5.8** (the version you installed). 7-Zip dropped (WinRAR is already installed). Python 3.13 used instead of 3.12 (already installed). |
 | 2026-10-15 | Phase 0 done: VS 2022 17.14 (MSVC 14.44.35229), UE 5.8.3, Python 3.13. **The project must live on a short path** (for example `C:DevDriveSim`) because UE build paths exceed the 260-character Windows limit otherwise. |

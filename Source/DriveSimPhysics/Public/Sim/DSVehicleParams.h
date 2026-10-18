@@ -8,7 +8,9 @@
 #include "Sim/DSMath.h"
 #include "Sim/Tyre/DSContactModel.h"
 #include "Sim/Tyre/DSTyreParams.h"
+#include "Sim/Tyre/DSTyreThermal.h"
 #include "Sim/Tyre/DSTyreTransient.h"
+#include "Sim/Tyre/DSTyreWear.h"
 #include "Sim/Tyre/DSTyreVertical.h"
 
 #include <string>
@@ -70,7 +72,7 @@ namespace DS
 	{
 		FNewtonMetres MaxTorqueFront = 4200.0; // per axle
 		FNewtonMetres MaxTorqueRear = 2300.0;
-		FNewtonMetres HandbrakeTorque = 2500.0;
+		FNewtonMetres HandbrakeTorque = 8000.0; // both rear wheels: ~2x what a rear tyre can react, so a pull locks them
 	};
 
 	struct FDSSteeringParams
@@ -100,6 +102,9 @@ namespace DS
 		EDSTyreModel TyreModel = EDSTyreModel::Placeholder;
 		FDSMagicFormulaParams TyreMF[2];  // front, rear axle
 		FDSTyreTransientParams TyreTransient; // relaxation and low-speed model, when the .tir has carcass stiffness
+		FDSTyreThermalParams TyreThermal; // temperature and pressure (Magic Formula tyres only)
+		FDSTyreWearParams TyreWear;
+		FDSRunFlatParams RunFlat;
 		std::string TyreError;            // why the .tir text did not load; CheckVehicleParams reports it
 		FDSTyreVerticalParams TyreVertical;
 		FDSContactParams Contact;

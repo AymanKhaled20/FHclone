@@ -13,6 +13,17 @@
 
 namespace DS
 {
+	// A change to one tyre's state from outside the step: damage (Phase 8), or a warm or worn tyre (tests, save games).
+	struct FDSTyreEdit
+	{
+		int Wheel = 0;
+		bool bSetDamage = false;
+		FDSTyreDamage Damage;
+		bool bSetThermal = false;
+		FDSTyreThermalState Thermal;
+		FMetres TreadDepth = -1.0; // < 0 keeps it
+	};
+
 	class DRIVESIMPHYSICS_API FDSVehicleModel
 	{
 	public:
@@ -31,8 +42,16 @@ namespace DS
 		const FDSVehicleParams& GetParams() const { return Params; }
 		const FDSVehicleState& GetState() const { return State; }
 
+		// Magic Formula tyres only; takes effect from the next Step.
+		void ApplyTyreEdit(const FDSTyreEdit& Edit);
+		const FDSTyreGeometry& GetTyreGeometry(int Wheel) const { return TyreGeometry[Wheel < 2 ? 0 : 1]; }
+
 	private:
+		// Pressure and grip from the thermal state, the wear and the deflection.
+		void UpdateTyreDerived(int Wheel);
+
 		FDSVehicleParams Params;
+		FDSTyreGeometry TyreGeometry[2]; // front, rear axle
 		FDSVehicleState State;
 		FVec3d PrevVelocity;
 		bool bHasPrevVelocity = false;

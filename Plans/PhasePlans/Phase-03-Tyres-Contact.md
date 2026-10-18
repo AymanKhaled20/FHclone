@@ -1,6 +1,6 @@
 # Phase 3: Tyres & road contact
 
-**Status:** ✅ 3.1 merged · 🚧 3.2 in progress · **Depends on:** Phase 2 · **Unlocks:** Phases 4, 5
+**Status:** ✅ 3.1–3.4 merged (3.4 play-tested 2026-10-18) · 🚧 3.5 started · **Depends on:** Phase 2 · **Unlocks:** Phases 4, 5
 
 ## Goal
 Replace the placeholder tyre and single-ray contact with a full tyre model:
@@ -137,6 +137,14 @@ All of it is pure C++ in `DriveSimPhysics/Sim/Tyre/`, with equations documented 
 - **Puncture hooks (used in Phase 8):** a leak-rate state so pressure falls over time, flat-tyre radius and stiffness, and a *run-flat on rim* mode with very low μ and rim-to-road contact.
 
 **Files:** `Sim/Tyre/DSTyreThermal.h/.cpp`, `Sim/Tyre/DSTyreWear.h`.
+
+**As built (3.4):** see `Docs/Physics/04-tyres.md`, "Temperature, pressure and wear".
+- **Pressure through the data:** each step the wheel gets its own copy of the axle's `.tir`, with `INFLPRES` set to the live gas pressure and LMUX, LMUY scaled by grip. All the MF pressure terms then act without new code. Vertical stiffness follows PFZ1.
+- **No separate flex heat:** the rolling loss My·Ω already is the hysteresis heat. My rises at low pressure through QSY8, which carries on below PRESMIN.
+- **The car starts cold:** 91 % grip at 20 °C. All earlier tests still pass on cold tyres.
+- **Wet wear curve built, applied in 3.5:** `TreadWetGrip` is ready for the water-film model.
+- **Cold skidpad test holds the temperatures:** `bSimulateHeat = false`, because the tread warms within seconds at the limit. The oval run checks the heating itself.
+- **Found:** every corner uses a right-side `.tir`, so ply steer and conicity don't cancel and the car drifts about 2 m in 25 s. Needs a separate fix branch.
 
 **Tests**
 - 10 laps of the oval: temperatures rise and settle (steady state reached, no runaway).

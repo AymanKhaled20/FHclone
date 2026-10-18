@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Sim/DSVehicleInputs.h"
+#include "Sim/DSVehicleModel.h"
 #include "Sim/DSVehicleParams.h"
 #include "Sim/DSVehicleState.h"
 #include "Sim/Tyre/DSSurface.h"
@@ -16,7 +17,7 @@ class UDSSurfaceLibrary;
 class FDSVehicleSimCallback;
 struct FDSSurfaceLookup;
 namespace DS { class FDSTelemetryRing; }
-namespace DS::Debug { class FSlipGraph; }
+namespace DS::Debug { class FSlipGraph; class FTyrePanel; }
 
 // Runs FDSVehicleModel on the Chaos physics thread (async tick, fixed step) and drives the owner's
 // root primitive as the chassis rigid body. Inputs go game -> physics thread; state snapshots come back.
@@ -46,6 +47,9 @@ public:
 
 	// Every published state, in step order, while bRecordHistory is set (tests, telemetry precursor).
 	const TArray<DS::FDSVehicleState>& GetHistory() const { return History; }
+
+	// Changes one tyre's state (damage, temperature, wear); sent with the next inputs.
+	void EditTyre(const DS::FDSTyreEdit& Edit) { PendingTyreEdits.Add(Edit); }
 
 	// Physics-thread telemetry sink (UDSTelemetryRecorder). Takes effect on the next pushed input.
 	void SetTelemetryRing(std::shared_ptr<DS::FDSTelemetryRing> InRing) { TelemetryRing = MoveTemp(InRing); }
@@ -89,4 +93,7 @@ private:
 	std::shared_ptr<DS::FDSTelemetryRing> TelemetryRing;
 	std::shared_ptr<const FDSSurfaceLookup> SurfaceLookup; // immutable once built: shared with the physics thread
 	TSharedPtr<DS::Debug::FSlipGraph> SlipGraph; // shared: deleter bound where the type is complete
+	TSharedPtr<DS::Debug::FTyrePanel> TyrePanel;
+	TArray<DS::FDSTyreEdit> PendingTyreEdits;
+	uint32 TyreEditBatch = 0;
 };

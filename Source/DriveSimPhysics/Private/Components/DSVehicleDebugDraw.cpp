@@ -21,6 +21,8 @@ namespace DS::Debug
 			TEXT("1: draw per-wheel Fz (blue) and tyre force (orange) arrows, CoG and velocity (yellow), on top of the car. 2: also friction circles (green)."));
 		TAutoConsoleVariable<bool> CVarGraph(TEXT("ds.debug.graph"), false,
 			TEXT("Draw live slip-angle and slip-ratio traces for the viewed vehicle."));
+		TAutoConsoleVariable<bool> CVarTyres(TEXT("ds.debug.tyres"), false,
+			TEXT("Show tyre temperatures, pressure, grip and tread depth for the viewed vehicle."));
 
 		constexpr double ForceScaleCm = 0.02; // 1 m of arrow per 5 kN
 		constexpr double GraphSeconds = 5.0;
@@ -39,6 +41,7 @@ namespace DS::Debug
 
 	bool ForcesEnabled() { return CVarForces.GetValueOnGameThread() > 0; }
 	bool GraphEnabled() { return CVarGraph.GetValueOnGameThread(); }
+	bool TyresEnabled() { return CVarTyres.GetValueOnGameThread(); }
 
 	void DrawForces(const UWorld* World, const FDSVehicleParams& P, const FDSVehicleState& S)
 	{
@@ -171,6 +174,58 @@ namespace DS::Debug
 			Canvas->DrawText(Font, FString::Printf(TEXT("%s %+.1f deg %+.2f"), WheelNames[w],
 				Samples.Last().SlipAngleDeg[w], Samples.Last().SlipRatio[w]), LX + 18.f, Y0 - 22.f);
 			LX += 125.f;
+		}
+	}
+
+	FTyrePanel::FTyrePanel(const UDSVehicleSimComponent* InOwner)
+		: Owner(InOwner)
+	{
+		DrawHandle = UDebugDrawService::Register(TEXT("Game"), FDebugDrawDelegate::CreateRaw(this, &FTyrePanel::Draw));
+	}
+
+	FTyrePanel::~FTyrePanel()
+	{
+		UDebugDrawService::Unregister(DrawHandle);
+	}
+
+	void FTyrePanel::Draw(UCanvas* Canvas, APlayerController* PC)
+	{
+		const UDSVehicleSimComponent* Sim = Owner.Get();
+		if (!Canvas || !Sim || !Sim->HasState()) { return; }
+		if (!PC || PC->GetPawn() != Sim->GetOwner()) { return; }
+
+		const UFont* Font = GEngine->GetSmallFont();
+		const FLinearColor Panel(0.04f, 0.04f, 0.04f, 0.65f);
+		const FLinearColor Ink(0.99f, 0.99f, 0.98f);
+		const FLinearColor Ink2(0.75f, 0.75f, 0.73f);
+		const FDSVehicleState& S = Sim->GetState();
+		const float CellW = 190.f, CellH = 96.f, Pad = 8.f;
+		const float X0 = Canvas->ClipX - 2.f * CellW - 3.f * Pad - 16.f, Y0 = 120.f;
+
+		FCanvasTileItem Bg(FVector2D(X0, Y0 - 22.f), FVector2D(2.f * CellW + 3.f * Pad, 2.f * CellH + 3.f * Pad + 22.f), Panel);
+		Bg.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(Bg);
+		Canvas->SetDrawColor(Ink.ToFColor(true));
+		Canvas->DrawText(Font, TEXT("Tyres: surface / carcass / gas (C)"), X0 + Pad, Y0 - 19.f);
+
+		// Laid out like the car seen from above: fronts on top.
+		for (int w = 0; w < NumWheels; ++w)
+		{
+			const FDSWheelState& W = S.Wheels[w];
+			const float X = X0 + Pad + (w % 2) * (CellW + Pad);
+			const float Y = Y0 + Pad + (w / 2) * (CellH + Pad);
+			const FDSTyreThermalState& T = W.TyreThermal;
+			Canvas->SetDrawColor(Ink.ToFColor(true));
+			Canvas->DrawText(Font, FString::Printf(TEXT("%s  %.0f / %.0f / %.0f"), WheelNames[w],
+				T.Surface - CelsiusZero, T.Carcass - CelsiusZero, T.Gas - CelsiusZero), X, Y);
+			Canvas->SetDrawColor(Ink2.ToFColor(true));
+			Canvas->DrawText(Font, FString::Printf(TEXT("%.0f kPa   grip %.0f %%"), W.TyrePressure * 1e-3, W.TyreGrip * 100.0), X, Y + 20.f);
+			Canvas->DrawText(Font, FString::Printf(TEXT("tread %.2f mm   slip %.1f kW"), W.TreadDepth * 1e3, W.SlipPower * 1e-3), X, Y + 40.f);
+			if (W.TyreDamage.LeakArea > 0.0 || W.bOnRim)
+			{
+				Canvas->SetDrawColor(FColor(0xed, 0xa1, 0x00));
+				Canvas->DrawText(Font, W.bOnRim ? TEXT("FLAT: on the rim") : TEXT("PUNCTURED: losing air"), X, Y + 60.f);
+			}
 		}
 	}
 }
