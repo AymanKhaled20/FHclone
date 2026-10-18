@@ -46,7 +46,7 @@ Every control and system a driver uses in a modern 992 works, both visibly and f
 - **Fold:** electric fold on lock or button (animation). Mirrors also show the **blind-spot monitor light** (12.7).
 - **Damage:** mirror glass crack mask, and a detached mirror means no capture (Phase 8.4).
 
-**Tests:** GPU profile shows ≤ 1.5 ms at High in the city district; a car approaching from behind appears correctly in all three mirrors (orientation test with known positions); no capture when in chase cam.
+**Tests:** GPU profile shows ≤ 1.5 ms at High in the city; a car approaching from behind appears correctly in all three mirrors (orientation test with known positions); no capture when in chase cam.
 
 ## 12.3 `feat/car-lighting-signals`
 - **Indicators:**

@@ -1,6 +1,6 @@
 # Phase 9: Input & force feedback
 
-**Status:** ⏳ · **Depends on:** Phase 5 (steering torque), Phase 7 (aid events) · **Unlocks:** Phases 12, 19
+**Status:** 🔨 gamepad driving (deadzones, response curve, speed-sensitive steering) merged early on 2026-10-17 for play-tests; the rest waits for Phases 5 and 7 · **Depends on:** Phase 5 (steering torque), Phase 7 (aid events) · **Unlocks:** Phases 12, 19
 
 ## Goal
 First-class control on keyboard, gamepad and steering wheel, with **force feedback computed from the physics** (rack torque, road texture, kerbs, ABS pulse), and with full rebinding.

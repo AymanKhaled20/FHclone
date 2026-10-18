@@ -3,7 +3,7 @@
 **Status:** ⏳ · **Depends on:** Phase 16 (and re-run after Phases 19 and 20 add crowds and traffic) · **Unlocks:** Phase 21
 
 ## Goal
-Make it look as close to photoreal as a **GTX 1660 Ti (6 GB) / 16 GB RAM** allows, and hold **≥ 60 fps at 1080p on High** with no hitches over 50 ms on a scripted benchmark drive.
+Make it look as close to photoreal as a **GTX 1660 Ti (6 GB)** allows, and hold **≥ 60 fps at 1080p on High** with no hitches over 50 ms on a scripted benchmark drive, **including the full City Sample city**. The GPU is the limit; RAM (16 GB) and the CPU are not, so the work is GPU time and VRAM.
 
 ## Branch order
 | # | Branch | Summary | Size |
@@ -19,7 +19,7 @@ Make it look as close to photoreal as a **GTX 1660 Ti (6 GB) / 16 GB RAM** allow
 ---
 
 ## 17.1 `feat/render-benchmark-tool`
-- `Tools/Bench/benchmark.ps1` launches a **packaged-like standalone** game (`-game`) and runs a scripted 5-minute route (a robot driver using a recorded replay from Phase 10): downtown at night in the rain → tunnel → motorway at 250 km/h → forest road → coast.
+- `Tools/Bench/benchmark.ps1` launches a **cooked** build and runs a scripted 5-minute route (a robot driver using a recorded replay from Phase 10): the densest City Sample blocks at rush hour, then downtown at night in the rain → tunnel → motorway at 250 km/h → forest road → coast.
 - Captures:
   - `stat unit` / `stat gpu` CSV via `-csvprofile`, frame time percentiles (avg, 1 % low, max hitch) and VRAM and RAM peaks.
   - An Unreal Insights trace (optional flag).
@@ -71,13 +71,14 @@ Graphics settings (exposed to Phase 18 UI): preset, every individual row above, 
 | Physics thread: player car | ≤ 1 ms per frame (2 kHz substeps) |
 | Physics thread: AI and traffic cars (simplified LOD, Phase 20) | ≤ 2 ms total |
 | VRAM | ≤ 5.2 GB (leave headroom) |
-| RAM (game) | ≤ 10 GB |
+| RAM (game, cooked) | ≤ 12 GB (16 GB machine with Windows and a browser open) |
 
 **Work items:**
 1. Profile the benchmark (Insights plus GPU visualiser `ProfileGPU`).
 2. Nanite for all static opaque meshes; check foliage Nanite cost on the 1660 Ti and compare with HISM LODs.
 3. Shadow tuning: VSM page budget, distance culling of small shadow casters, and contact shadows.
 4. Texture streaming pool sized for 6 GB; mip bias on far assets; virtual texture budget.
+4a. **City pass:** profile the densest City Sample blocks on their own (draw calls, Nanite overdraw, Lumen in narrow streets, emissive windows, Mass crowd and traffic cost) and tune them until the city section of the benchmark meets the budgets above.
 5. Foliage culling distances and density scaling; impostors for distant trees.
 6. Lights: max shadowed lights; city lights use IES without shadows beyond 30 m.
 7. Physics: AI car physics LOD (fewer substeps and contact rays when far; Phase 20 uses this), and async raycast batching.
@@ -85,7 +86,7 @@ Graphics settings (exposed to Phase 18 UI): preset, every individual row above, 
 9. **PSO precaching and shader warm-up** to remove first-time hitches (bundled PSO cache in the packaged build).
 10. Garbage collection tuning (incremental GC, clustering) to avoid hitches.
 
-**Done when:** the benchmark report shows **avg ≥ 60 fps, 1 % low ≥ 50 fps, no hitch > 50 ms** at High on this machine, with VRAM and RAM within budget.
+**Done when:** the benchmark report shows **avg ≥ 60 fps, 1 % low ≥ 50 fps, no hitch > 50 ms** at High on this machine, **in the city section as well as overall**, with VRAM and RAM within budget.
 
 ## Your play-test checklist
 1. Approve the before/after look comparison.
