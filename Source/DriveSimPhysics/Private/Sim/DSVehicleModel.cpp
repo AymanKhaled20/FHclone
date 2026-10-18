@@ -75,27 +75,38 @@ namespace DS
 			}
 		}
 
+		// The .tir data is a right-side tyre (TYRESIDE = RIGHT): its small offsets (PHY, PVY, QHZ...) pull it one way.
+		// A left wheel runs the mirror image, so the car's two sides cancel as a real car's do.
+		bool IsLeftWheel(int Wheel) { return Wheel == FL || Wheel == RL; }
+
 		// Tyre forces at spin rate Omega. Next receives the transient state after Dt (unchanged without one).
 		FDSTyreForces EvalTyre(const FDSVehicleParams& P, int Wheel, const FWheelTyre& Tyre, const FWheelFrame& F,
 			const FDSTyreTransientLoad& Load, const FDSWheelState& W, FRadPerSec Omega, FSeconds Dt, FDSTyreTransientState& Next)
 		{
 			Next = { W.PatchDeflectionX, W.PatchDeflectionY };
-			FDSTyreForces Out;
-			if (UsesTransientTyre(P, Wheel))
-			{
-				const FDSTyreTransientResult R = EvalTransientTyre(Tyre.MF, P.TyreTransient, Load, Next, F.Vx, F.Vy, Omega,
-					W.RollingRadius, Dt, P.Tyre.LowSpeedBlend);
-				Next = R.Next;
-				Out = R.Forces;
-			}
-			else if (P.TyreModel == EDSTyreModel::MagicFormula)
-			{
-				Out = EvalMagicFormulaTyre(Tyre.MF, F.Vx, F.Vy, Omega, W.RollingRadius, W.Fz, P.Tyre.LowSpeedBlend);
-			}
-			else
+			if (P.TyreModel != EDSTyreModel::MagicFormula)
 			{
 				return EvalPlaceholderTyre(P.Tyre, F.Vx, F.Vy, Omega, W.RollingRadius, W.Fz);
 			}
+			// Evaluate a left wheel in its mirrored frame: lateral inputs and outputs change sign.
+			const double Side = IsLeftWheel(Wheel) ? -1.0 : 1.0;
+			const double Vy = Side * F.Vy;
+			FDSTyreForces Out;
+			if (UsesTransientTyre(P, Wheel))
+			{
+				const FDSTyreTransientState Mirrored = { Next.Zx, Side * Next.Zy };
+				const FDSTyreTransientResult R = EvalTransientTyre(Tyre.MF, P.TyreTransient, Load, Mirrored, F.Vx, Vy, Omega,
+					W.RollingRadius, Dt, P.Tyre.LowSpeedBlend);
+				Next = { R.Next.Zx, Side * R.Next.Zy };
+				Out = R.Forces;
+			}
+			else
+			{
+				Out = EvalMagicFormulaTyre(Tyre.MF, F.Vx, Vy, Omega, W.RollingRadius, W.Fz, P.Tyre.LowSpeedBlend);
+			}
+			Out.Fy *= Side;
+			Out.Mz *= Side;
+			Out.SlipAngle *= Side;
 			Out.RollingTorque *= Tyre.RollingScale;
 			return Out;
 		}
