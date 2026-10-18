@@ -70,7 +70,7 @@ namespace DS
 	{
 		FNewtonMetres MaxTorqueFront = 4200.0; // per axle
 		FNewtonMetres MaxTorqueRear = 2300.0;
-		FNewtonMetres HandbrakeTorque = 2500.0;
+		FNewtonMetres HandbrakeTorque = 8000.0; // both rear wheels: ~2x what a rear tyre can react, so a pull locks them
 	};
 
 	struct FDSSteeringParams
