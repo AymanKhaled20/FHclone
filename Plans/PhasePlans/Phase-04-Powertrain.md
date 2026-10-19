@@ -1,6 +1,6 @@
 # Phase 4: Powertrain & fuel
 
-**Status:** ⏳ · **Depends on:** Phases 2, 3 · **Unlocks:** Phases 6, 7, 13
+**Status:** 🚧 4.1 engine model on `feat/phys-engine` (not wired to the car until 4.4/4.6) · **Depends on:** Phases 2, 3 · **Unlocks:** Phases 6, 7, 13
 
 ## Goal
 A physically correct powertrain from crank to contact patch for the 992 Carrera:
@@ -34,12 +34,12 @@ It's solved stably at 2 kHz. Equations go in `Docs/Physics/04-powertrain.md`.
 - **Starter:** cranking torque for about 0.6–1.0 s, then fire above 400 rpm.
 - **Idle:** a PI controller targeting ~800 rpm via an idle air bypass.
 - **Stall** below ~500 rpm when loaded with the clutch locked (manual mode only; PDK opens the clutch).
-- **Rev limiter:** soft cut (ignition retard) from the redline −100 rpm, then hard fuel cut at the redline with ~150 rpm hysteresis. It publishes a `FuelCut` event (audio uses it for the bounce stutter).
+- **Rev limiter:** soft cut (ignition retard) from the redline −100 rpm, then hard fuel cut at the redline. ~~150 rpm hysteresis~~: built as a 30 ms minimum cut with 15 rpm hysteresis, because 150 rpm bounces at ~3 Hz with the car behind the engine (Docs/Physics/05-engine.md). It publishes a `FuelCut` event (audio uses it for the bounce stutter).
 - Over-rev from a mechanical over-speed (a money shift) is recorded as `OverRevSeverity` for Phase 8 damage.
 - **ECU outputs:** ignition-cut requests (used by TCS and upshifts), throttle overrides (TCS, ESC, launch, limp mode).
 
 **Tests**
-- The engine on a virtual dyno (wheels on rollers, robot sweep in 3rd gear) gives a brake-torque curve within ±3 % of the dyno points.
+- The engine on a virtual dyno gives a brake-torque curve within ±3 % of the dyno points. 4.1 runs it on an engine dyno (crank held at speed); the wheel dyno in 3rd gear follows once the gearbox exists (4.4).
 - Free-rev 1,000 → 7,000 rpm takes a time consistent with I_eng (unit test of the analytical value).
 - Idle holds 800 ±30 rpm with the A/C load toggled.
 - A rev-limiter bounce occurs at ~10–20 Hz.

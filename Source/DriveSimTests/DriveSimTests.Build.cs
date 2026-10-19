@@ -6,6 +6,6 @@ public class DriveSimTests : ModuleRules
 	public DriveSimTests(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "DriveSimPhysics", "DriveSim" });
+		PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "DriveSimPhysics", "DriveSim", "Json" });
 	}
 }
