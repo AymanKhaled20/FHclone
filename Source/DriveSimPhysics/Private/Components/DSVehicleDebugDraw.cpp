@@ -202,7 +202,7 @@ namespace DS::Debug
 		const float CellW = 210.f, CellH = 116.f, Pad = 8.f;
 		const float X0 = Canvas->ClipX - 2.f * CellW - 3.f * Pad - 16.f, Y0 = 120.f;
 
-		FCanvasTileItem Bg(FVector2D(X0, Y0 - 22.f), FVector2D(2.f * CellW + 3.f * Pad, 2.f * CellH + 3.f * Pad + 22.f + 44.f), Panel);
+		FCanvasTileItem Bg(FVector2D(X0, Y0 - 22.f), FVector2D(2.f * CellW + 3.f * Pad, 2.f * CellH + 3.f * Pad + 22.f + 64.f), Panel);
 		Bg.BlendMode = SE_BLEND_Translucent;
 		Canvas->DrawItem(Bg);
 		Canvas->SetDrawColor(Ink.ToFColor(true));
@@ -242,6 +242,14 @@ namespace DS::Debug
 		Canvas->SetDrawColor(Ink2.ToFColor(true));
 		Canvas->DrawText(Font, FString::Printf(TEXT("Axle load: front %.0f N   rear %.0f N"),
 			S.Wheels[FL].Fz + S.Wheels[FR].Fz, S.Wheels[RL].Fz + S.Wheels[RR].Fz), X0 + Pad, YF + 20.f);
+		if (P.HasEngine())
+		{
+			const double Kmh = S.Chassis.LinearVelocity.Length() * 3.6;
+			const double Flow = S.FuelFlow / P.Fuel.DensityKgPerLitre; // l/s
+			Canvas->DrawText(Font, !S.Engine.bRunning ? FString(TEXT("Engine stopped: out of fuel"))
+				: FString::Printf(TEXT("Engine %.0f rpm  gear %d   burning %.1f l/h%s"), S.Engine.Omega * 60.0 / (2.0 * UE_DOUBLE_PI), S.Engine.Gear,
+					Flow * 3600.0, Kmh > 5.0 ? *FString::Printf(TEXT(" = %.1f l/100 km"), Flow / (Kmh / 3.6) * 1e5) : TEXT("")), X0 + Pad, YF + 40.f);
+		}
 	}
 }
 

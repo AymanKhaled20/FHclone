@@ -73,6 +73,18 @@ namespace DS
 		P.Aero.DragArea = S.DragArea;
 		P.Tyre.RollingResistance = S.RollingResistance;
 		P.Fuel.TankLitres = S.FuelTankLitres;
+		if (!S.EngineCurveRpm.empty())
+		{
+			FDSEngineSpec E;
+			E.CurveRpm = S.EngineCurveRpm;
+			E.CurveNm = S.EngineCurveNm;
+			E.DisplacementM3 = S.EngineDisplacement;
+			E.MaxRpm = S.EngineMaxRpm;
+			P.Engine = MakeEngineParams(E);
+			P.Transmission.GearRatios = S.GearRatios;
+			P.Transmission.FinalDrive = S.FinalDrive;
+			P.Transmission.Efficiency = S.DrivelineEfficiency;
+		}
 		// Estimate: the 992's tank sits under the front luggage floor; no published position, so centred on the front axle
 		// line, 0.30 m above the ground.
 		P.Fuel.TankPosition = { FrontAxleX(P), 0.0, StaticGroundZ(P) + 0.30 };
@@ -155,6 +167,17 @@ namespace DS
 			}
 		}
 		if (const char* Fuel = CheckFuelParams(P.Fuel); *Fuel) { Fail(E, "fuel: %s", Fuel); }
+		if (!P.Engine.CurveSpeed.empty())
+		{
+			if (const char* Engine = CheckEngineParams(P.Engine); *Engine) { Fail(E, "engine: %s", Engine); }
+			const FDSTransmissionParams& T = P.Transmission;
+			if (T.GearRatios.empty() || !(T.FinalDrive > 0.0)) { Fail(E, "an engine needs gear ratios and a final drive"); }
+			for (size_t i = 1; i < T.GearRatios.size(); ++i)
+			{
+				if (!(T.GearRatios[i] < T.GearRatios[i - 1])) { Fail(E, "gear ratios must fall from 1st upwards"); }
+			}
+			if (!(T.Efficiency > 0.5 && T.Efficiency <= 1.0)) { Fail(E, "driveline efficiency must be 0.5-1"); }
+		}
 		return E;
 	}
 }

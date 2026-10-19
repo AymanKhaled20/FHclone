@@ -266,7 +266,16 @@ namespace DS
 		{
 			if (Params.Wheels[i].bDriven) { ++NumDriven; DrivenOmega += State.Wheels[i].Omega; }
 		}
-		const double AxleTorque = NumDriven > 0 ? EvalPlaceholderDriveTorque(Params.Drive, Inputs, DrivenOmega / NumDriven) : 0.0;
+		double AxleTorque = NumDriven > 0 ? EvalPlaceholderDriveTorque(Params.Drive, Inputs, DrivenOmega / NumDriven) : 0.0;
+		// The engine behind the placeholder drive: its fuel, and the tank's supply gating the drive.
+		State.FuelFlow = 0.0;
+		if (Params.HasEngine() && NumDriven > 0)
+		{
+			const FDSEngineBridgeOutput Bridge = StepEngineBridge(Params.Engine, Params.Transmission, State.Engine, Inputs.Throttle,
+				Inputs.Gear, DrivenOmega / NumDriven, AxleTorque, State.FuelSupply, Dt);
+			State.FuelFlow = Bridge.FuelFlow;
+			AxleTorque *= Bridge.TorqueScale;
+		}
 
 		// 7. Brake torque requests (Phase 7 aids will modulate these per wheel).
 		FWheelFrame Frames[NumWheels];

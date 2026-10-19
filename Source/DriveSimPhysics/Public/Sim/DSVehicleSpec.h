@@ -29,6 +29,12 @@ namespace DS
 		double DragArea = 0.0;                    // Cd*A, m^2
 		double RollingResistance = 0.0;           // Crr
 		double FuelTankLitres = 0.0;
+		std::vector<double> EngineCurveRpm, EngineCurveNm; // full-load brake torque
+		double EngineDisplacement = 0.0;          // m^3
+		double EngineMaxRpm = 0.0;
+		std::vector<double> GearRatios;
+		double FinalDrive = 0.0;
+		double DrivelineEfficiency = 0.0;
 		std::string TyreTirFront, TyreTirRear;  // .tir file text; both set selects the Magic Formula tyre
 	};
 

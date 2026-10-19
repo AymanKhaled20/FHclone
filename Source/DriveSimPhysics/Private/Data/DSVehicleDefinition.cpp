@@ -20,6 +20,13 @@ DS::FDSVehicleSpec UDSVehicleDefinition::ToSpec() const
 	S.DragArea = DragArea;
 	S.RollingResistance = RollingResistance;
 	S.FuelTankLitres = FuelTankLitres;
+	S.EngineCurveRpm.assign(EngineCurveRpm.GetData(), EngineCurveRpm.GetData() + EngineCurveRpm.Num());
+	S.EngineCurveNm.assign(EngineCurveNm.GetData(), EngineCurveNm.GetData() + EngineCurveNm.Num());
+	S.EngineDisplacement = EngineDisplacement;
+	S.EngineMaxRpm = EngineMaxRpm;
+	S.GearRatios.assign(GearRatios.GetData(), GearRatios.GetData() + GearRatios.Num());
+	S.FinalDrive = FinalDrive;
+	S.DrivelineEfficiency = DrivelineEfficiency;
 	S.TyreTirFront = TCHAR_TO_UTF8(*TyreTirFront);
 	S.TyreTirRear = TCHAR_TO_UTF8(*TyreTirRear);
 	return S;

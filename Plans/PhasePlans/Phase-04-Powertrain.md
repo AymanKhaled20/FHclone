@@ -55,7 +55,7 @@ It's solved stably at 2 kHz. Equations go in `Docs/Physics/04-powertrain.md`.
 - Consumption comes from the engine's gross indicated work (η_i 0.39 ⚠, LHV 42.5 MJ/kg, full-load enrichment) rather than a separate BSFC table; the BSFC map falls out of it (best 237 g/kWh).
 - The tank is 63 l (cited for the 992.2), not 64. Its mass is carried as a point mass relative to the 90 % fill already in the kerb mass, through a force on the chassis rather than Chaos mass updates.
 - Porsche doesn't publish per-phase WLTP values, so the per-phase test can't be built. Steady cruise is held below the EPA highway label instead, and a drive-cycle check follows in 4.6. A range at steady 100 km/h isn't comparable with WLTP (a cycle always uses more), so the range test checks the estimate against the driven average.
-- The car burns no fuel until the engine drives it (4.6).
+- Until 4.6 couples the engine, an engine bridge runs it behind the placeholder drive. It picks gears on the real ratios and burns the fuel the drive's torque costs. Starvation and an empty tank cut the drive. The engine and gearbox data now reach the car through the vehicle definition.
 
 **Tests**
 - ~~WLTP cruise consumption is within ±10 % for each phase.~~ Steady 77.7 and 100 km/h use less than the EPA highway label; best BSFC is 225–255 g/kWh; idle uses 0.6–1.5 l/h.

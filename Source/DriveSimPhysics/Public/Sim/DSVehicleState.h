@@ -79,6 +79,7 @@ namespace DS
 		double FuelMassKg = 0.0;
 		FDSFuelState Fuel;
 		FDSFuelSupply FuelSupply;   // what the tank gives the engine next step
-		double FuelFlow = 0.0;      // kg/s drawn this step (0 until the engine drives the car, 4.6)
+		double FuelFlow = 0.0;      // kg/s drawn this step
+		FDSEngineBridgeState Engine; // speed, gear and pedal of the engine behind the placeholder drive
 	};
 }

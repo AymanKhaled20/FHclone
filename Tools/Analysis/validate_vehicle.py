@@ -290,6 +290,14 @@ def sim_params(v: dict) -> dict:
         "drag_area": 2.0 * si(rl["c"]) / RHO_EPA,
         "rolling_resistance": si(rl["a"]) / (si(rl["test_weight"]) * G0),
         "fuel_tank_litres": si(m["fuel_tank"]) * 1000.0,
+        # The engine and gearbox: the torque curve's points stay in rpm and N*m, as the engine model takes them.
+        "engine_curve_rpm": [float(x) for x in e["torque_curve"]["x"]],
+        "engine_curve_nm": [float(y) for y in e["torque_curve"]["y"]],
+        "engine_displacement": si(e["displacement"]),
+        "engine_max_rpm": si(e["max_rpm"]) * 60.0 / (2.0 * math.pi),
+        "gear_ratios": [float(x) for x in si(t["gear_ratios"])],
+        "final_drive": final_drive,
+        "driveline_efficiency": eff,
     }
 
 
@@ -346,7 +354,7 @@ def markdown_tables(v: dict) -> str:
     p = sim_params(v)
     out += ["### Derived sim parameters", "", "What `UDSVehicleDefinition` receives (SI).", "",
             "| Parameter | Value |", "|---|---|"]
-    out += [f"| {k} | {_fmt(x) if isinstance(x, float) else x} |" for k, x in p.items()]
+    out += [f"| {k} | {_cell(x)} |" for k, x in p.items()]
     out += ["", f"Cross-check: wheel power against coastdown drag predicts {predicted_top_speed(p) * 3.6:.0f} km/h; "
                 f"published top speed {_fmt(si(v['performance']['top_speed']) * 3.6)} km/h.", ""]
     out += ["### Sources", "", "| Key | Source | Kind | Accessed |", "|---|---|---|---|"]
@@ -356,6 +364,12 @@ def markdown_tables(v: dict) -> str:
         out.append(f"| {key} | {s['publisher']}: {title}{date}{'. ' + s['note'] if s.get('note') else ''} | {s['kind']} | {s['accessed']} |")
     out += ["", "### Gaps", ""] + [f"- `{g['field']}`: {g['note']}" for g in v.get("gaps", [])] + ["", END]
     return "\n".join(out)
+
+
+def _cell(x) -> str:
+    if isinstance(x, list):
+        return ", ".join(_fmt(float(v)) for v in x)
+    return _fmt(x) if isinstance(x, float) else str(x)
 
 
 def update_markdown(md_path, v: dict) -> bool:
@@ -389,7 +403,7 @@ def main(argv=None) -> int:
         print(f"OK   {f.name}")
         if a.sim:
             for k, x in sim_params(v).items():
-                print(f"  {k:20s} {_fmt(x) if isinstance(x, float) else x}")
+                print(f"  {k:20s} {_cell(x)}")
         if a.markdown:
             print(f"  {'updated' if update_markdown(a.markdown, v) else 'unchanged'} {a.markdown}")
     return 1 if failed else 0

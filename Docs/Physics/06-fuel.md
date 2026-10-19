@@ -2,7 +2,20 @@
 
 Phase 4.2. Code: `Source/DriveSimPhysics/Public/Sim/Powertrain/DSFuel.h`, plus the fuel flow in `DSEngine.h`. Tests: `DriveSim.Unit.Fuel.*`, `DriveSim.Sim.Fuel`.
 
-The engine reports how much fuel it burns. The tank drains by that amount, tells the engine whether it gets fuel next step, and its mass rides on the chassis at the tank. The engine drives the car only from 4.6, so until then the car carries its fuel but burns none of it (`FuelFlow` stays 0).
+The engine reports how much fuel it burns. The tank drains by that amount, tells the engine whether it gets fuel next step, and its mass rides on the chassis at the tank.
+
+## Engine bridge (until 4.6)
+
+The placeholder drive still pushes the car until the gearbox (4.4) and coupled driveline (4.6) land. The real engine runs behind it each step (`DSEngineBridge.h`) and works out the fuel:
+
+- **Gear:** picked on the real PDK ratios and the overall final drive of 3.39 × 0.92. Light throttle short-shifts at 2000 rpm, flat out at 6500 rpm. Downshifts happen below 1100–3600 rpm, depending on throttle.
+- **Engine speed:** comes from the driven wheels, and never drops below idle. Below that the clutch is taken to slip.
+- **Fuel:** the bridge finds the pedal that gives the drive's torque at the crank and takes the engine's fuel flow at it. A closed throttle above 1400 rpm cuts the fuel (overrun), and idling burns about 1 l/h.
+- **Supply:** a starvation stutter drops the drive's torque for that slot. An empty tank stops the engine and the car loses drive. It starts again once refuelled; the key and start button come in Phase 12.
+- **Measured** (`DriveSim.Sim.Fuel`):
+  - flat out for 8 s (0–159 km/h) burns 0.22 l and pulls the range from 606 to 552 km;
+  - a steady 100 km/h in 8th at 1445 rpm costs 6.4 l/100 km.
+- **Why the cruise is lower than the bench figure (7.3 l/100 km):** the car's own drag and rolling loss at 100 km/h come to about 490 N, against the EPA road load's 602 N. That gap belongs to Phase 6 (aero), not to the fuel model.
 
 ## Consumption
 
@@ -49,5 +62,8 @@ The fuel flow follows the charge, not the torque. That way spark retard (soft li
 - `UDSVehicleSimComponent::Refuel(litres)`: a pump adds fuel, up to the brim.
 - `SetFuelLitres`, `GetFuelLitres`, `IsFuelLow` (warning below 9 l), `GetRangeEstimateKm`.
 - **Range estimate:** fuel and distance are both averaged with an exponential decay over about 20 km of driving. It starts from the WLTP combined midpoint (10.4 l/100 km).
+  - Range = litres ÷ that average, as on a trip computer. Hard driving pulls it down quickly.
+  - Cruising more frugally than the average so far can raise it for a while, even as the tank drains.
 - **Console:** `ds.fuel [litres]` sets the level (default full) and logs the mass and the range.
 - **Telemetry:** the `FuelMass` and `FuelRate` (g/s) channels.
+- **Debug panel:** `ds.debug.tyres 1` shows the fuel line (litres, mass, range, LOW, STARVING), the axle loads, and the engine's rpm, gear and burn rate.
