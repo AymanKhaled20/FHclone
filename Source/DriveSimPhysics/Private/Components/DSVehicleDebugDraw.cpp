@@ -199,7 +199,7 @@ namespace DS::Debug
 		const FLinearColor Ink(0.99f, 0.99f, 0.98f);
 		const FLinearColor Ink2(0.75f, 0.75f, 0.73f);
 		const FDSVehicleState& S = Sim->GetState();
-		const float CellW = 190.f, CellH = 96.f, Pad = 8.f;
+		const float CellW = 210.f, CellH = 116.f, Pad = 8.f;
 		const float X0 = Canvas->ClipX - 2.f * CellW - 3.f * Pad - 16.f, Y0 = 120.f;
 
 		FCanvasTileItem Bg(FVector2D(X0, Y0 - 22.f), FVector2D(2.f * CellW + 3.f * Pad, 2.f * CellH + 3.f * Pad + 22.f), Panel);
@@ -221,10 +221,14 @@ namespace DS::Debug
 			Canvas->SetDrawColor(Ink2.ToFColor(true));
 			Canvas->DrawText(Font, FString::Printf(TEXT("%.0f kPa   grip %.0f %%"), W.TyrePressure * 1e-3, W.TyreGrip * 100.0), X, Y + 20.f);
 			Canvas->DrawText(Font, FString::Printf(TEXT("tread %.2f mm   slip %.1f kW"), W.TreadDepth * 1e3, W.SlipPower * 1e-3), X, Y + 40.f);
+			const FDSSurface& Surf = Sim->GetSurfaceTable().Get(W.SurfaceId);
+			Canvas->DrawText(Font, W.RoadShare < 0.95
+				? FString::Printf(TEXT("%hs   AQUAPLANING %.0f %%"), Surf.Name.c_str(), (1.0 - W.RoadShare) * 100.0)
+				: FString::Printf(TEXT("%hs%s   road %.0f %%"), Surf.Name.c_str(), W.Wetness > 0.05 ? TEXT(" (wet)") : TEXT(""), W.SurfaceGrip * 100.0), X, Y + 60.f);
 			if (W.TyreDamage.LeakArea > 0.0 || W.bOnRim)
 			{
 				Canvas->SetDrawColor(FColor(0xed, 0xa1, 0x00));
-				Canvas->DrawText(Font, W.bOnRim ? TEXT("FLAT: on the rim") : TEXT("PUNCTURED: losing air"), X, Y + 60.f);
+				Canvas->DrawText(Font, W.bOnRim ? TEXT("FLAT: on the rim") : TEXT("PUNCTURED: losing air"), X, Y + 80.f);
 			}
 		}
 	}
