@@ -1,5 +1,7 @@
 #include "Components/DSVehicleSimComponent.h"
 
+#include "Engine/Engine.h"
+
 #include "DSVehicleDebugDraw.h"
 #include "Data/DSPhysicalMaterial.h"
 #include "Data/DSSurfaceLibrary.h"
@@ -435,9 +437,13 @@ namespace
 			{
 				const double Litres = Args.Num() > 0 ? FCString::Atod(*Args[0]) : Sim.GetParams().Fuel.TankLitres;
 				Sim.SetFuelLitres(Litres);
-				UE_LOG(LogTemp, Display, TEXT("ds.fuel: %.1f l -> %.1f l (%.1f kg of fuel); range at %.1f l/100 km: %.0f km"),
-					Sim.GetFuelLitres(), Litres, Litres * Sim.GetParams().Fuel.DensityKgPerLitre,
-					AverageLitresPer100Km(Sim.GetParams().Fuel, Sim.GetState().Fuel), Sim.GetRangeEstimateKm());
+				const FDSFuelParams& F = Sim.GetParams().Fuel;
+				const double Set = FMath::Clamp(Litres, 0.0, F.TankLitres);
+				const FString Line = FString::Printf(TEXT("ds.fuel: %.1f l -> %.1f l (%.1f kg of fuel); range at %.1f l/100 km: %.0f km"),
+					Sim.GetFuelLitres(), Set, Set * F.DensityKgPerLitre, AverageLitresPer100Km(F, Sim.GetState().Fuel),
+					Set / (AverageLitresPer100Km(F, Sim.GetState().Fuel) * 1e-2));
+				UE_LOG(LogTemp, Display, TEXT("%s"), *Line);
+				if (GEngine) { GEngine->AddOnScreenDebugMessage(-1, 8.f, FColor::White, Line); }
 			});
 		}));
 

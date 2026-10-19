@@ -202,7 +202,7 @@ namespace DS::Debug
 		const float CellW = 210.f, CellH = 116.f, Pad = 8.f;
 		const float X0 = Canvas->ClipX - 2.f * CellW - 3.f * Pad - 16.f, Y0 = 120.f;
 
-		FCanvasTileItem Bg(FVector2D(X0, Y0 - 22.f), FVector2D(2.f * CellW + 3.f * Pad, 2.f * CellH + 3.f * Pad + 22.f), Panel);
+		FCanvasTileItem Bg(FVector2D(X0, Y0 - 22.f), FVector2D(2.f * CellW + 3.f * Pad, 2.f * CellH + 3.f * Pad + 22.f + 44.f), Panel);
 		Bg.BlendMode = SE_BLEND_Translucent;
 		Canvas->DrawItem(Bg);
 		Canvas->SetDrawColor(Ink.ToFColor(true));
@@ -231,6 +231,17 @@ namespace DS::Debug
 				Canvas->DrawText(Font, W.bOnRim ? TEXT("FLAT: on the rim") : TEXT("PUNCTURED: losing air"), X, Y + 80.f);
 			}
 		}
+
+		// Fuel and where the weight sits: the tank is over the front axle.
+		const FDSVehicleParams& P = Sim->GetParams();
+		const float YF = Y0 + 2.f * CellH + 3.f * Pad;
+		const bool bLow = S.Fuel.Litres < P.Fuel.LowFuelLitres;
+		Canvas->SetDrawColor(bLow || S.FuelSupply.bStarving ? FColor(0xed, 0xa1, 0x00) : Ink.ToFColor(true));
+		Canvas->DrawText(Font, FString::Printf(TEXT("Fuel %.1f l (%.1f kg)   range %.0f km%s%s"), S.Fuel.Litres, S.FuelMassKg,
+			RangeEstimate(P.Fuel, S.Fuel) * 1e-3, bLow ? TEXT("   LOW") : TEXT(""), S.FuelSupply.bStarving ? TEXT("   STARVING") : TEXT("")), X0 + Pad, YF);
+		Canvas->SetDrawColor(Ink2.ToFColor(true));
+		Canvas->DrawText(Font, FString::Printf(TEXT("Axle load: front %.0f N   rear %.0f N"),
+			S.Wheels[FL].Fz + S.Wheels[FR].Fz, S.Wheels[RL].Fz + S.Wheels[RR].Fz), X0 + Pad, YF + 20.f);
 	}
 }
 
