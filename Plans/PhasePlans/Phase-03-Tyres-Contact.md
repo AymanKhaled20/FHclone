@@ -1,6 +1,6 @@
 # Phase 3: Tyres & road contact
 
-**Status:** ✅ 3.1–3.4 merged (3.4 play-tested 2026-10-18) · 🚧 3.5 started · **Depends on:** Phase 2 · **Unlocks:** Phases 4, 5
+**Status:** ✅ Done: 3.1–3.5 merged (3.5 and the left-tyre mirror play-tested 2026-10-19) · **Depends on:** Phase 2 · **Unlocks:** Phases 4, 5
 
 ## Goal
 Replace the placeholder tyre and single-ray contact with a full tyre model:

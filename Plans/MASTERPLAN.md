@@ -55,7 +55,7 @@ A realistic open-world driving game in the spirit of Forza Horizon, built in **U
 | 0 | Toolchain | [Phase-00](PhasePlans/Phase-00-Toolchain.md) | none | ✅ Done (2026-10-15) |
 | 1 | Repo, project & editor automation | [Phase-01](PhasePlans/Phase-01-Repo-Project-Automation.md) | 0 | ✅ Done (2026-10-16) |
 | 2 | Physics foundation & validation lab | [Phase-02](PhasePlans/Phase-02-Physics-Foundation.md) | 1 | ✅ Done (2026-10-16) |
-| 3 | Tyres & road contact | [Phase-03](PhasePlans/Phase-03-Tyres-Contact.md) | 2 | 🔨 3.1–3.4 merged · 3.5 started |
+| 3 | Tyres & road contact | [Phase-03](PhasePlans/Phase-03-Tyres-Contact.md) | 2 | ✅ 3.1–3.5 merged |
 | 4 | Powertrain & fuel | [Phase-04](PhasePlans/Phase-04-Powertrain.md) | 2, 3 | ⏳ |
 | 5 | Suspension, steering & brakes | [Phase-05](PhasePlans/Phase-05-Suspension-Steering-Brakes.md) | 3 | ⏳ |
 | 6 | Aerodynamics & speed physics | [Phase-06](PhasePlans/Phase-06-Aero-Speed.md) | 4, 5 | ⏳ |
