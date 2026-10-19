@@ -144,7 +144,7 @@ bool FDSSurfaceGripTest::RunTest(const FString& Parameters)
 	Gravel.RollingResistance = 0.02;
 	const FDSSurfaceGrip G = EvaluateSurfaceGrip(Gravel, {}, New);
 	TestEqual(TEXT("gravel: mu"), G.MuX, 0.6);
-	TestEqual(TEXT("gravel: slip curve widened by the sinkage"), G.SlipStiffness, 1.0 / (1.0 + SinkageSlipWidening * 0.35), 1e-12);
+	TestEqual(TEXT("gravel: slip curve widened by the sinkage"), G.SlipStiffness, 0.6 / (1.0 + SinkageSlipWidening * 0.35), 1e-12);
 	TestEqual(TEXT("gravel: rolling resistance passes through"), G.RollingResistance, 0.02);
 	TestEqual(TEXT("hard surface: slip stiffness unchanged"), Dry.SlipStiffness, 1.0);
 	return true;

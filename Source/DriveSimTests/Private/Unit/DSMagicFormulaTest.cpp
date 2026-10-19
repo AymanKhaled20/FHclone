@@ -3,6 +3,7 @@
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
 #include "Sim/Tyre/DSMagicFormula.h"
+#include "Sim/Tyre/DSSurface.h"
 
 #include <cmath>
 
@@ -264,5 +265,32 @@ bool FDSMagicFormulaSimFrameTest::RunTest(const FString& Parameters)
 	// No load, no force.
 	const FDSTyreForces Air = EvalMagicFormulaTyre(P, 20.0, 1.0, 0.0, R, 0.0, Blend);
 	TestTrue(TEXT("airborne: no force"), Air.Fx == 0.0 && Air.Fy == 0.0 && Air.Mz == 0.0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDSMagicFormulaLooseSurfaceTest, "DriveSim.Unit.Tyre.MagicFormula.LooseSurface",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// Phase 3.5 plan: on gravel the braking peak is lower and comes at a larger slip than on asphalt.
+bool FDSMagicFormulaLooseSurfaceTest::RunTest(const FString& Parameters)
+{
+	FDSMagicFormulaParams Asphalt;
+	if (!LoadTir(*this, FPaths::ProjectDir() / TEXT("Data/Tyres/perf_rear_295_35R20.tir"), Asphalt)) { return false; }
+	FDSSurface Gravel;
+	Gravel.Id = "gravel";
+	Gravel.MuX = Gravel.MuY = 0.6;  // Data/Surfaces/surfaces.json
+	Gravel.Sinkage = 0.35;
+	const FDSSurfaceGrip G = EvaluateSurfaceGrip(Gravel, {}, {});
+	FDSMagicFormulaParams Loose = Asphalt;
+	Loose.LMUX *= G.MuX;
+	Loose.LKX *= G.SlipStiffness;
+
+	const double Fz = Asphalt.FNOMIN;
+	double KA = 0.0, FA = 0.0, KG = 0.0, FG = 0.0;
+	Peak(-0.6, 0.0, 6000, [&](double K) { return Eval(Asphalt, Fz, K, 0.0).Fx; }, KA, FA);
+	Peak(-0.6, 0.0, 6000, [&](double K) { return Eval(Loose, Fz, K, 0.0).Fx; }, KG, FG);
+	AddInfo(FString::Printf(TEXT("braking peak: asphalt %.0f N at kappa %.3f, gravel %.0f N at kappa %.3f"), FA, KA, FG, KG));
+	TestTrue(TEXT("gravel peak is about the surface's share of asphalt's (0.6, within 5 %)"), std::abs(FG / FA - 0.6) < 0.03);
+	TestTrue(TEXT("gravel peaks at a larger slip"), std::abs(KG) > 1.3 * std::abs(KA));
 	return true;
 }

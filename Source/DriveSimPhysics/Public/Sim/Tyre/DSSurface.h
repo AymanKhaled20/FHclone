@@ -106,8 +106,12 @@ namespace DS
 		double AquaplaneSpeed = 0.0;    // m/s, onset speed for these conditions (infinite: none)
 	};
 
-	// Loose surfaces widen the slip curve: slip stiffness / (1 + this x Sinkage).
+	// Slip stiffness. On a hard surface the tread's stiffness does not depend on the friction, so a slippery hard
+	// surface (wet, ice) peaks at a smaller slip. Loose ground shears itself: there the stiffness falls with the
+	// friction too, and the sinkage widens it further, so gravel, grass and sand peak at a larger slip than asphalt.
+	// Multiplier: lerp(1, mu, looseness) / (1 + SinkageSlipWidening x sinkage), looseness = min(sinkage / LooseSinkage, 1).
 	constexpr double SinkageSlipWidening = 2.0;
+	constexpr double LooseSinkage = 0.1;
 
 	// Dry friction blends to the tread-scaled wet friction by wetness; a water film deeper than the surface
 	// holds then lifts the tyre at speed.

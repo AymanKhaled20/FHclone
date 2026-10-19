@@ -70,7 +70,10 @@ namespace DS
 		G.RoadShare = AquaplaneRoadShare(A, T.Speed, G.AquaplaneSpeed);
 		G.MuX = (S.MuX + (S.MuWetX * TreadWet - S.MuX) * Wet) * G.RoadShare;
 		G.MuY = (S.MuY + (S.MuWetY * TreadWet - S.MuY) * Wet) * G.RoadShare;
-		G.SlipStiffness = 1.0 / (1.0 + SinkageSlipWidening * std::clamp(S.Sinkage, 0.0, 1.0));
+		const double Sinkage = std::clamp(S.Sinkage, 0.0, 1.0);
+		const double Loose = std::min(Sinkage / LooseSinkage, 1.0);
+		const double Mu = 0.5 * (S.MuX + S.MuY);
+		G.SlipStiffness = (1.0 + (Mu - 1.0) * Loose) / (1.0 + SinkageSlipWidening * Sinkage);
 		G.RollingResistance = S.RollingResistance;
 		return G;
 	}
