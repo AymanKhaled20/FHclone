@@ -95,7 +95,7 @@ namespace
 		double Target = 8.0;
 		Drive(*TW, Car, 6.0, [&](const FDSVehicleState& S) { return HoldSpeed(S, Target, Steer); });
 		const int64 FromStep = Car->GetSim()->GetState().StepIndex;
-		Drive(*TW, Car, 45.0, [&](const FDSVehicleState& S)
+		Drive(*TW, Car, 60.0, [&](const FDSVehicleState& S)
 		{
 			Target += 0.5 * FrameDt; // 1.8 km/h per second, past the limit
 			return HoldSpeed(S, Target, Steer);

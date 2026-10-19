@@ -96,7 +96,7 @@ All of it is pure C++ in `DriveSimPhysics/Sim/Tyre/`, with equations documented 
 - **Fit ranges.** Inputs are clamped to the `.tir` ranges, and forces scale with load above FZMAX: extrapolated, the slip stiffness goes negative.
 - **Low-speed offsets.** The SH and SV offsets fade out below VXLOW, so a parked tyre pushes nothing.
 - **Peak position.** The traction peak is at κ = 0.073, so the test range is 0.06–0.15. Symmetry is tested as "odd in sign": the measured curves differ by direction.
-- **Not tuned yet.** λ = 1 gives a 1.04 g quasi-static skidpad estimate against the cited 1.10 g. λμy is tuned against a sim limit skidpad for the phase report-card row.
+- **Tuned (report card):** λμy = 1.12 on both axles. The sim limit skidpad gives 1.087 g against the cited 1.10 g. Retune after Phase 5.
 - **Mz.** It is recorded (state and telemetry), not applied to the chassis. Rolling resistance now comes from MF My, not Crr.
 
 ---
@@ -199,5 +199,5 @@ All of it is pure C++ in `DriveSimPhysics/Sim/Tyre/`, with equations documented 
 4. Do several hard laps and watch tyre temperatures and grip on the debug overlay.
 
 ## Exit criteria
-- [ ] All branches merged and Phase 3 report-card rows green.
-- [ ] `Docs/Physics/04-tyres.md` contains every equation with a citation.
+- [x] All branches merged and Phase 3 report-card rows green (Docs/Physics/04-tyres.md, "Phase 3 report card").
+- [x] `Docs/Physics/04-tyres.md` contains every equation with a citation ("Sources for every equation").

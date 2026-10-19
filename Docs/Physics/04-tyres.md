@@ -133,7 +133,7 @@ Steady-state tyre forces and moments use the MF 6.1 equations. Source: Pacejka, 
 - **Derived files:** the sizes are the JSON's (Porsche technical data), not the plan's 245/35 R20 and 305/30 R21.
   - UNLOADED_RADIUS, WIDTH, ASPECT_RATIO, RIM_RADIUS and RIM_WIDTH come from the size.
   - FNOMIN = 6752 N × width / 255 mm: 6222 N front, 7811 N rear.
-  - The coefficients are unchanged. The λ factors in `derive_tyres.LAMBDAS` are the only tuning, and are still 1 (see Calibration).
+  - The coefficients are unchanged. The λ factors in `derive_tyres.LAMBDAS` are the only tuning: λμy = 1.12 on both axles (see Calibration).
 - **The vehicle asset** stores the `.tir` text (`TyreTirFront/Rear`), so it cooks into a packaged build. `import_vehicle_json.py` reads the derived files into it.
   - `DriveSim.Sim.VehicleDefinition` fails if the stored text differs from the file.
   - `MakeVehicleParams` selects `EDSTyreModel::MagicFormula` when both axles parse. The box car keeps the linear placeholder tyre.
@@ -244,7 +244,9 @@ At Fz0 = 6752 N:
 The measured curves are not mirror images. pEx4 and pEy3 make the braking and traction peaks, and the left and right peaks, differ by up to about 10 %.
 
 ### Calibration
-**Status:** not tuned in 3.2. With λ = 1, a quasi-static steady-state estimate gives a skidpad limit of **1.04 g**, against the cited 1.10 g (Carrera T proxy), so 5.7 % low. The estimate splits lateral load transfer by axle weight and uses each axle's peak Fy. At static load the front is at μy 1.11 and the rear at μy 1.08.
+**Status: tuned (Phase 3 report card).** λμy = 1.12 on both axles. The sim's limit skidpad (`DriveSim.Sim.Skidpad`) measured 0.983 g at λ = 1 and **1.087 g** after, against the cited 1.10 g: within 5 % (−1.2 %). Both axles get the same factor, so the balance is unchanged. Retune when Phase 5 replaces the placeholder suspension, because load transfer sets the limit.
+
+**Before tuning (3.2):** With λ = 1, a quasi-static steady-state estimate gives a skidpad limit of **1.04 g**, against the cited 1.10 g (Carrera T proxy), so 5.7 % low. The estimate splits lateral load transfer by axle weight and uses each axle's peak Fy. At static load the front is at μy 1.11 and the rear at μy 1.08.
 
 **Where it happens:** λμy (and λμx, for braking) are tuned against a real limit skidpad run in the sim, which is the Phase 3 report-card row. Tuning against this estimate would only fit the placeholder suspension's load transfer. Braking also waits for the Phase 5 brakes and Phase 7 ABS: today's placeholder brakes lock the wheels, and their torque caps the stop at about 1.2 g.
 
@@ -454,8 +456,12 @@ Every step, before the substeps, each wheel's tyre is scaled by `EvaluateSurface
 - **Aquaplaning:** water deeper than the texture and grooves can hold lifts the tyre above the onset speed
   (Horne, 6.34·√p km/h at a 2.5 mm film, higher for thinner films). Friction falls with the share of the load the
   road still carries.
-- **Loose surfaces:** LKX and LKY are divided by 1 + 2·sinkage, which widens the slip curve. Gravel, sand and grass
-  slide progressively instead of letting go at a sharp peak.
+- **Slip stiffness (LKX, LKY):** on a hard surface the tread's stiffness doesn't depend on μ (brush model), so wet
+  asphalt and ice keep LKX = 1 and peak at a *smaller* slip. Loose ground shears itself, so there the stiffness falls
+  with μ and is then divided by 1 + 2·sinkage: × lerp(1, μ, min(sinkage / 0.1, 1)) / (1 + 2·sinkage). The ground's
+  shear is an estimate. Gravel's braking peak moves from κ 0.089 to 0.153 (`Unit.Tyre.MagicFormula.LooseSurface`), so
+  gravel, sand and grass slide progressively instead of letting go at a sharp peak. Dividing by the sinkage alone
+  only cancelled the lower μ (MF's B = K/(C·D)) and left the peak where it was.
 - **Rolling resistance:** the surface's added coefficient × Fz × rolling radius goes on the wheel as rolling torque.
 - **Texture:** `SurfaceRoughness()` (bounded, zero-mean value noise) is added to the road input of the corner
   solve. Gravel, cobbles, dirt and grass shake the suspension, and the same spot gives the same bump every time.
@@ -475,8 +481,8 @@ wheels lock.
 
 | Test | Dry | Wet | Gravel | Grass | Ice | Table |
 |---|---|---|---|---|---|---|
-| Braking 80→20 km/h, locked (g) | 0.85 | 0.52 (0.61×) | 0.49 (0.58×) | 0.30 (0.35×) | 0.05 (0.06×) | 0.65 / 0.60 / 0.40 / 0.10 peak |
-| Ramp steer at 60 km/h, peak (g) | 0.94 | 0.64 (0.68×) | | 0.40 (0.43×) | | |
+| Braking 80→20 km/h, locked (g) | 0.85 | 0.52 (0.61×) | 0.52 (0.61×) | 0.32 (0.38×) | 0.05 (0.06×) | 0.65 / 0.60 / 0.40 / 0.10 peak |
+| Ramp steer at 60 km/h, peak (g) | 1.02 | 0.69 (0.68×) | | 0.43 (0.42×) | | |
 | Coasting from 60 km/h (g) | 0.018 | | 0.038 (+0.020) | 0.048 (+0.030) | | Crr +0.02 / +0.03 |
 
 A locked tyre slides below its peak, so the braking ratios sit a little under the table's peak μ.
@@ -484,3 +490,33 @@ A locked tyre slides below its peak, so the braking ratios sit a little under th
   0.03 at 140 km/h. The onset for this tyre (260 kPa, 8 mm tread) is about 87 km/h.
 - **`DriveSim.Sim.Symmetry`:** with the wheel centred, 40 s at 60 km/h drifts 0.00 m. Before the mirror fix it
   drifted 4.6 m.
+
+### Phase 3 report card
+| Row | Target | Result | Test |
+|---|---|---|---|
+| Dry 200 ft skidpad, steady state | 1.10 g ±5 % (cited, Carrera T proxy) | **1.087 g** at 66 km/h | `Sim.Skidpad` |
+| Wet / dry skidpad ratio | table 0.65 ±5 % | **0.678** (+4.3 %) | `Sim.Skidpad` |
+| Braking peak slip ratio | 0.06–0.15 | κ 0.089 (rear, Fz0) | `Unit.Tyre.MagicFormula.Shape` |
+| Parked on a 20 % grade | < 1 cm/min | passes | `Sim.TyreTransient` |
+
+The skidpad driver follows the 30.48 m circle (pure pursuit, 9 m lookahead) while the speed rises 0.25 km/h per second. The
+limit is the best 2 s mean of v²/r with the car within 1.5 m of the line. The tyres are warm (tread and carcass at the
+optimum, heating off).
+
+## Sources for every equation
+| Equation | Where | Source |
+|---|---|---|
+| Patch penetration, plane fit, shoulder rounding | Contact patch §3–4 | Derived here: geometry of a rigid circle on sampled ground, plus weighted least squares |
+| Radial spring-damper, lift-off | Tyre vertical model | Linear radial spring-damper, the standard point-contact vertical model (Pacejka 2012, ⚠ section to confirm); kz checked against the baseline `.tir` `VERTICAL_STIFFNESS` |
+| Effective rolling radius R0 − δ/3 | Tyre vertical model | Common radial-tyre approximation Re ≈ R0 − δ/3 (Pacejka 2012 discusses effective rolling radius; ⚠ section to confirm) |
+| Magic Formula 6.1: Fx, Fy, Mz, My, combined slip | Equations | Pacejka 2012, sec. 4.3.2, eqs. 4.E1–4.E78; MF 6.1 `.tir` convention (TNO) |
+| Relaxation lengths σ = K/C, single contact point | Transient response | Pacejka 2012, sec. 7.2; MFeval (Besselink et al.) for the `[STRUCTURAL]` stiffness terms |
+| Bristle friction F = C·z + c·ż | Low-speed bristle model | Canudas de Wit et al., "A new model for control of systems with friction" (LuGre), IEEE TAC 40(3), 1995; Dahl 1968 |
+| Three-node thermal network | Thermal network | Lumped-capacitance (RC) network, the usual form for real-time tyre thermal models (⚠ a specific paper to cite is to be confirmed); node values est. |
+| Forced convection h ∝ V^0.8 | Thermal network | Incropera & DeWitt, *Fundamentals of Heat and Mass Transfer*, turbulent flat plate (Nu ∝ Re^0.8) |
+| Ideal gas p = m·R·T/V | Pressure | Ideal gas law; volume from the tyre geometry |
+| Orifice leak ṁ = Cd·A·√(2ρΔp), Cd 0.6 | Punctures | Sharp-edged orifice equation, incompressible form, Cd ≈ 0.6 for a sharp edge (standard fluid-mechanics texts, e.g. White, *Fluid Mechanics*; ⚠ section to confirm) |
+| Grip vs temperature (Gaussian window), wear rate, dry/wet tread curves | Grip, Wear | Estimates (est.) shaped to the reported road-tyre windows; data, not physics law |
+| Aquaplaning onset 6.34·√p km/h | Surfaces | Horne & Dreher, NASA TN D-2056 (1963) |
+| Surface μ and rolling resistance table | Surfaces | Plans/PhasePlans/Phase-03 3.5 (literature ranges); wet μ, sinkage, roughness, wet cooling: est. |
+| Loose-surface slip stiffness | Surfaces | Derived here from the MF B = K/(C·D) relation; ground shear share est. |

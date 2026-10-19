@@ -22,7 +22,9 @@ CAR = vv.VEHICLES / "porsche_911_carrera_992_2.json"
 INCH = 0.0254
 
 # Lambda scaling factors per axle, tuned against the car's cited targets (empty: baseline grip).
-LAMBDAS: dict[str, dict[str, float]] = {"front": {}, "rear": {}}
+# LMUY: the sim's 200 ft limit skidpad (DriveSim.Sim.Skidpad, warm tyres) gives 0.983 g at 1.0 against the cited
+# 1.10 g (Carrera T proxy); both axles alike keeps the balance. Retune when Phase 5 replaces the placeholder suspension.
+LAMBDAS: dict[str, dict[str, float]] = {"front": {"LMUY": 1.12}, "rear": {"LMUY": 1.12}}
 
 
 def file_name(axle: str, size: str) -> str:
