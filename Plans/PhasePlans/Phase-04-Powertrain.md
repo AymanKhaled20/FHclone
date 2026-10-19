@@ -1,6 +1,6 @@
 # Phase 4: Powertrain & fuel
 
-**Status:** 🚧 4.1 engine model on `feat/phys-engine` (not wired to the car until 4.4/4.6) · **Depends on:** Phases 2, 3 · **Unlocks:** Phases 6, 7, 13
+**Status:** 🚧 4.1 engine merged (not wired to the car until 4.4/4.6); 4.2 fuel in progress · **Depends on:** Phases 2, 3 · **Unlocks:** Phases 6, 7, 13
 
 ## Goal
 A physically correct powertrain from crank to contact patch for the 992 Carrera:
