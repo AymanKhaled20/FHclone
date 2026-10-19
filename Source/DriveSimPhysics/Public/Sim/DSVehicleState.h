@@ -36,7 +36,11 @@ namespace DS
 		bool bContact = false;
 		FVec3d ContactPoint;
 		FVec3d ContactNormal = { 0.0, 0.0, 1.0 };
-		int SurfaceId = 0;
+		int SurfaceId = 0;          // index into the surface table (Tyre/DSSurface.h)
+		double Wetness = 0.0;       // at the patch: 0 dry to 1 soaked
+		FMetres WaterDepth = 0.0;   // standing water at the patch
+		double SurfaceGrip = 1.0;   // the surface's lateral friction multiplier this step, wet and aquaplaning included
+		double RoadShare = 1.0;     // share of the load the road carries: below 1 the tyre is aquaplaning
 
 		FMetres Compression = 0.0;  // 0 = full extension
 		double CompressionVelocity = 0.0;

@@ -126,6 +126,11 @@ namespace DS
 			Out[TelWheel(E::TyrePressure_FL, w)] = F(W.TyrePressure * 1e-3);
 			Out[TelWheel(E::TyreGrip_FL, w)] = F(W.TyreGrip);
 			Out[TelWheel(E::TreadDepth_FL, w)] = F(W.TreadDepth * 1e3);
+			Out[TelWheel(E::Surface_FL, w)] = F(W.SurfaceId);
+			Out[TelWheel(E::Wetness_FL, w)] = F(W.Wetness);
+			Out[TelWheel(E::WaterDepth_FL, w)] = F(W.WaterDepth * 1e3);
+			Out[TelWheel(E::SurfaceGrip_FL, w)] = F(W.SurfaceGrip);
+			Out[TelWheel(E::RoadShare_FL, w)] = F(W.RoadShare);
 			Out[TelWheel(E::SlipPower_FL, w)] = F(W.SlipPower * 1e-3);
 			Out[TelWheel(E::DriveTorque_FL, w)] = F(W.DriveTorque);
 			Out[TelWheel(E::BrakeTorque_FL, w)] = F(W.BrakeTorque);

@@ -57,9 +57,10 @@ namespace DS
 		}
 
 		const double H = ConvectionCoefficient(TP, In.Speed);
-		const double Gsa = H * G.TreadArea;
+		const double Wet = 1.0 + TP.WetCooling * std::clamp(In.Wetness, 0.0, 1.0);
+		const double Gsa = H * G.TreadArea * Wet;
 		const double Gca = H * G.SidewallArea;
-		const double Gsr = In.Fz > 0.0 ? TP.RoadConductance * In.Fz / std::max(P.FNOMIN, 1.0) : 0.0;
+		const double Gsr = In.Fz > 0.0 ? TP.RoadConductance * Wet * In.Fz / std::max(P.FNOMIN, 1.0) : 0.0;
 		const double Gsc = TP.SurfaceCarcassConductance;
 		const double Gcg = TP.CarcassGasConductance;
 		const double Ggr = TP.GasRimConductance;

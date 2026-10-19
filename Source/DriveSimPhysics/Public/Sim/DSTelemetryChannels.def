@@ -69,6 +69,11 @@ DS_TEL_WHEEL(DriveTorque, "N*m")
 DS_TEL_WHEEL(BrakeTorque, "N*m")
 DS_TEL_WHEEL(Contact, "")
 DS_TEL_WHEEL(Locked, "")
+DS_TEL_WHEEL(Surface, "")
+DS_TEL_WHEEL(Wetness, "")
+DS_TEL_WHEEL(WaterDepth, "mm")
+DS_TEL_WHEEL(SurfaceGrip, "")
+DS_TEL_WHEEL(RoadShare, "")
 
 // Powertrain
 DS_TEL(EngineRpm, "rpm")

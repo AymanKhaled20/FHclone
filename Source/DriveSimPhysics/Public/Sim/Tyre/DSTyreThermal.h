@@ -36,6 +36,7 @@ namespace DS
 		double ConvectionH0 = 10.0;            // W/(m^2 K) at rest
 		double ConvectionH1 = 5.0;             // W/(m^2 K) per (m/s)^0.8 (flat-plate forced convection, est.)
 		double RoadConductance = 20.0;         // W/K tread -> road through the patch, at FNOMIN (est.)
+		double WetCooling = 2.0;               // a soaked road multiplies tread convection and road conduction by 1 + this (est.)
 		double SlipHeatShare = 0.7;            // eta: share of the slip power that heats the tread
 		double RollingHeatToCarcass = 0.85;    // r: share of the rolling loss that heats the carcass
 
@@ -81,6 +82,7 @@ namespace DS
 		double Speed = 0.0;           // m/s of the wheel through the air
 		FNewtons Fz = 0.0;            // 0 off the ground: no road conduction
 		double LeakArea = 0.0;        // m^2 hole in the tyre
+		double Wetness = 0.0;         // of the road under it, 0 to 1: water carries heat off the tread
 	};
 
 	// Tyre at the air temperature, inflated to the gauge pressure SetPressure (Pa).

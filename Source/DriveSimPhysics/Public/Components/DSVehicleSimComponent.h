@@ -6,13 +6,16 @@
 #include "Sim/DSVehicleModel.h"
 #include "Sim/DSVehicleParams.h"
 #include "Sim/DSVehicleState.h"
+#include "Sim/Tyre/DSSurface.h"
 
 #include <memory>
 #include "DSVehicleSimComponent.generated.h"
 
 class UPrimitiveComponent;
 class UDSVehicleDefinition;
+class UDSSurfaceLibrary;
 class FDSVehicleSimCallback;
+struct FDSSurfaceLookup;
 namespace DS { class FDSTelemetryRing; }
 namespace DS::Debug { class FSlipGraph; class FTyrePanel; }
 
@@ -51,6 +54,9 @@ public:
 	// Physics-thread telemetry sink (UDSTelemetryRecorder). Takes effect on the next pushed input.
 	void SetTelemetryRing(std::shared_ptr<DS::FDSTelemetryRing> InRing) { TelemetryRing = MoveTemp(InRing); }
 
+	// The road surfaces the wheels resolve their physical materials against; built at BeginPlay.
+	const DS::FDSSurfaceTable& GetSurfaceTable() const;
+
 	// Speed of the chassis CoG, km/h.
 	UFUNCTION(BlueprintPure, Category = "DriveSim|Vehicle")
 	float GetSpeedKmh() const;
@@ -61,6 +67,10 @@ public:
 	// Reference-data asset the params are built from at BeginPlay; null keeps the params set in code.
 	UPROPERTY(EditAnywhere, Category = "DriveSim|Vehicle")
 	TObjectPtr<UDSVehicleDefinition> Definition;
+
+	// Road surface table; null loads UDSSurfaceLibrary::DefaultPath at BeginPlay.
+	UPROPERTY(EditAnywhere, Category = "DriveSim|Vehicle")
+	TObjectPtr<UDSSurfaceLibrary> SurfaceLibrary;
 
 protected:
 	virtual void BeginPlay() override;
@@ -81,6 +91,7 @@ private:
 
 	FDSVehicleSimCallback* Callback = nullptr;
 	std::shared_ptr<DS::FDSTelemetryRing> TelemetryRing;
+	std::shared_ptr<const FDSSurfaceLookup> SurfaceLookup; // immutable once built: shared with the physics thread
 	TSharedPtr<DS::Debug::FSlipGraph> SlipGraph; // shared: deleter bound where the type is complete
 	TSharedPtr<DS::Debug::FTyrePanel> TyrePanel;
 	TArray<DS::FDSTyreEdit> PendingTyreEdits;

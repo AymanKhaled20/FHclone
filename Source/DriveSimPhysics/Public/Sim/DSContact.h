@@ -14,7 +14,9 @@ namespace DS
 		FVec3d Point;           // world, m
 		FVec3d Normal = { 0.0, 0.0, 1.0 };
 		FMetres Distance = 0.0; // along the query direction from its origin
-		int SurfaceId = 0;
+		int SurfaceId = 0;      // index into the FDSSurfaceTable (Sim/Tyre/DSSurface.h); 0 is the default
+		double Wetness = 0.0;   // 0 dry to 1 soaked, at the hit
+		FMetres WaterDepth = 0.0; // standing water on the surface at the hit
 	};
 
 	class IDSContactProvider

@@ -16,6 +16,7 @@ TOOLS = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(TOOLS / "Editor"))
 sys.path.insert(0, str(TOOLS / "World"))
 import ds_editor as ds  # noqa: E402
+import ds_surfaces  # noqa: E402
 import pg_geometry as pg  # noqa: E402
 
 import unreal  # noqa: E402
@@ -29,11 +30,12 @@ CUBE = "/Engine/BasicShapes/Cube"
 CONE = "/Engine/BasicShapes/Cone"
 CYLINDER = "/Engine/BasicShapes/Cylinder"
 
-# Surface key -> (colour, roughness, friction). Friction values are the Phase 3 targets (Plans/MASTERPLAN.md);
-# the placeholder tyre ignores them until 3.4 maps physical materials to surfaces.
+# Surface key -> (colour, roughness, UE friction). The tyres do not use the friction: each key's physical material
+# is a UDSPhysicalMaterial naming its road surface (Tools/Editor/ds_surfaces.py, Data/Surfaces/surfaces.json).
 SURFACES = {
     "asphalt":     ((0.06, 0.06, 0.065), 0.80, 1.00),
     "asphalt_wet": ((0.025, 0.03, 0.04), 0.15, 0.65),
+    "asphalt_flooded": ((0.02, 0.035, 0.06), 0.05, 0.65),
     "concrete":    ((0.35, 0.35, 0.33), 0.85, 0.95),
     "gravel":      ((0.42, 0.36, 0.27), 0.95, 0.60),
     "grass":       ((0.07, 0.13, 0.05), 0.95, 0.40),
@@ -112,17 +114,9 @@ def build_master_material():
 
 
 def build_surface_assets():
-    tools = unreal.AssetToolsHelpers.get_asset_tools()
     for key, (colour, roughness, friction) in SURFACES.items():
         ds.create_material_instance(MASTER, mi(key), {"Color": colour, "Roughness": roughness, "TileSize": 1.0})
-        path = pm(key)
-        phys = unreal.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
-        if phys is None:
-            folder, name = path.rsplit("/", 1)
-            phys = tools.create_asset(name, folder, unreal.PhysicalMaterial, unreal.PhysicalMaterialFactoryNew())
-        phys.set_editor_property("friction", friction)
-        phys.set_editor_property("static_friction", friction)
-        unreal.EditorAssetLibrary.save_loaded_asset(phys)
+        ds_surfaces.make_physical_material(pm(key), key, friction)
 
 
 def import_shaped_meshes(layout):
@@ -272,6 +266,16 @@ def build_surfaces(L):
         slab(f"Surface_{p['surface']}", f"{ROOT}/Surfaces", p["x"], s["y"], p["surface"], top=0.0)
 
 
+def build_aquaplane(L):
+    a = L["aquaplane"]
+    f = f"{ROOT}/Aquaplane"
+    (x0, x1), y, w = a["x"], a["y"], a["width"]
+    fx0, fx1 = a["flooded_x"]
+    slab("AquaplaneRunup", f, (x0, fx0), (y - w / 2, y + w / 2), "asphalt")
+    slab("AquaplaneFlooded", f, (fx0, fx1), (y - w / 2, y + w / 2), "asphalt_flooded")
+    slab("AquaplaneRunout", f, (fx1, x1), (y - w / 2, y + w / 2), "asphalt")
+
+
 def build_ramp_and_hill(L, meshes):
     r, h = L["ramp"], L["hill"]
     f = f"{ROOT}/RampHill"
@@ -337,7 +341,12 @@ def trace_height(world, x, y):
     if hit is None:
         return None
     t = hit.to_tuple()
-    return (t[0], t[5].z / 100.0)
+    # HitResult exposes no properties to Python: pick the physical material and component out of the tuple.
+    phys = next((v for v in t if isinstance(v, unreal.PhysicalMaterial)), None)
+    comp = next((v for v in t if isinstance(v, unreal.PrimitiveComponent)), None)
+    if not isinstance(phys, unreal.DSPhysicalMaterial) and comp is not None:  # the trace may not return it
+        phys = comp.get_editor_property("body_instance").get_editor_property("phys_material_override")
+    return (t[0], t[5].z / 100.0, str(phys.get_editor_property("surface_id")) if isinstance(phys, unreal.DSPhysicalMaterial) else None)
 
 
 def self_check(L):
@@ -363,6 +372,21 @@ def self_check(L):
         ds.log(f"check {name}: expected z {z:.3f}, got {got}")
         if not ok:
             failures.append(name)
+    # The physical material under each pad names the right road surface.
+    a = L["aquaplane"]
+    sx = L["surfaces"]
+    surfaces = [
+        ("straight surface", 100.0, 3.0, "asphalt"),
+        ("ground surface", -300.0, -900.0, "grass"),
+        ("flooded strip surface", sum(a["flooded_x"]) / 2, a["y"], "asphalt"),
+        ("skidpad wet half surface", cx, cy + 20.0, "asphalt"),
+    ] + [(f"{p['surface']} pad surface", sum(p["x"]) / 2, sum(sx["y"]) / 2, ds_surfaces.PG_SURFACES[p["surface"]][0])
+         for p in sx["pads"]]
+    for name, x, y, sid in surfaces:
+        got = trace_height(world, x, y)
+        ds.log(f"check {name}: expected '{sid}', got {got}")
+        if got is None or str(got[2]) != sid:
+            failures.append(name)
     if failures:
         raise RuntimeError(f"proving ground self-check failed: {failures}")
 
@@ -371,11 +395,11 @@ def self_check(L):
 
 layout = pg.load_layout()
 build_master_material()
+ds.load_or_create_level(MAP)
+ds.delete_by_folder(ROOT)
 build_surface_assets()
 meshes = import_shaped_meshes(layout)
 
-ds.load_or_create_level(MAP)
-ds.delete_by_folder(ROOT)
 build_ground(layout)
 build_straight(layout)
 build_skidpad(layout, meshes)
@@ -384,6 +408,7 @@ build_lane_change(layout)
 build_kerbs(layout, meshes)
 build_bump_track(layout, meshes)
 build_surfaces(layout)
+build_aquaplane(layout)
 build_ramp_and_hill(layout, meshes)
 build_oval(layout, meshes)
 build_crash(layout)

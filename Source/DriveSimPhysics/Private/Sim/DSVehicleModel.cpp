@@ -50,6 +50,7 @@ namespace DS
 			FDSMagicFormulaParams MF;
 			FDSTyreVerticalParams Vertical;
 			double RollingScale = 1.0; // rolling resistance below the fit's PRESMIN
+			double SurfaceRolling = 0.0; // rolling resistance coefficient the surface adds (gravel, grass, sand)
 		};
 
 		void MakeWheelTyre(const FDSVehicleParams& P, int Wheel, const FDSWheelState& W, FWheelTyre& T)
@@ -73,6 +74,25 @@ namespace DS
 			{
 				T.RollingScale = std::pow(std::max(Pressure, 0.1 * A.PRESMIN) / A.PRESMIN, A.QSY8);
 			}
+		}
+
+		// The surface under the patch scales the tyre: friction (wet and aquaplaning included), slip stiffness on loose
+		// ground and rolling resistance (Tyre/DSSurface.h).
+		void ApplySurface(const FDSVehicleParams& P, const FDSSurface& Surface, FDSWheelState& W, double Speed, FWheelTyre& T)
+		{
+			FDSSurfaceTyre Tyre;
+			Tyre.GaugePressure = W.TyrePressure;
+			Tyre.TreadDepth = W.TreadDepth;
+			Tyre.TreadWetFactor = TreadWetGrip(P.TyreWear, W.TreadDepth);
+			Tyre.Speed = Speed;
+			const FDSSurfaceGrip G = EvaluateSurfaceGrip(Surface, { W.Wetness, W.WaterDepth }, Tyre, P.Aquaplane);
+			W.SurfaceGrip = G.MuY;
+			W.RoadShare = G.RoadShare;
+			T.MF.LMUX *= G.MuX;
+			T.MF.LMUY *= G.MuY;
+			T.MF.LKX *= G.SlipStiffness;
+			T.MF.LKY *= G.SlipStiffness;
+			T.SurfaceRolling = G.RollingResistance;
 		}
 
 		// The .tir data is a right-side tyre (TYRESIDE = RIGHT): its small offsets (PHY, PVY, QHZ...) pull it one way.
@@ -107,7 +127,8 @@ namespace DS
 			Out.Fy *= Side;
 			Out.Mz *= Side;
 			Out.SlipAngle *= Side;
-			Out.RollingTorque *= Tyre.RollingScale;
+			if (Out.RollingTorque < 0.0) { Out.RollingTorque = P.Tyre.RollingResistance * W.Fz * W.RollingRadius; }
+			Out.RollingTorque = Out.RollingTorque * Tyre.RollingScale + Tyre.SurfaceRolling * W.Fz * W.RollingRadius;
 			return Out;
 		}
 	}
@@ -200,7 +221,9 @@ namespace DS
 			const double Nz = Patch.bHasGround ? std::max(Dot(Patch.Normal, Up), 0.1) : 1.0;
 
 			// Deflection the tyre would have at full extension: the road input to the corner.
-			const double RoadInput = Patch.Deflection + W.Compression * Nz;
+			// The surface texture (gravel, cobbles, grass) on top of the mesh: the patch rides over it.
+			const double Texture = Patch.bHasGround ? SurfaceRoughness(SurfaceAt(Patch.SurfaceId), Patch.Point.X, Patch.Point.Y) * Nz : 0.0;
+			const double RoadInput = Patch.Deflection + Texture + W.Compression * Nz;
 			const double RoadRate = Patch.bHasGround && bHasRoadInput[i] ? (RoadInput - PrevRoadInput[i]) / Dt : 0.0;
 			PrevRoadInput[i] = RoadInput;
 			bHasRoadInput[i] = Patch.bHasGround;
@@ -216,6 +239,8 @@ namespace DS
 			W.ContactNormal = Patch.bHasGround ? Patch.Normal : Up;
 			W.ContactPoint = NewHub - W.ContactNormal * LoadedRadius(WP.Radius, W.TyreDeflection);
 			W.SurfaceId = Patch.SurfaceId;
+			W.Wetness = Patch.bHasGround ? Patch.Wetness : 0.0;
+			W.WaterDepth = Patch.bHasGround ? Patch.WaterDepth : 0.0;
 			W.ContactRayHits = Patch.NumRayHits;
 			W.bContactFallback = Patch.bSphereFallback;
 			W.RollingRadius = EffectiveRollingRadius(Params.TyreVertical, WP.Radius, W.TyreDeflection);
@@ -250,6 +275,7 @@ namespace DS
 			const FVec3d Vp = Chassis.PointVelocity(W.ContactPoint);
 			F.Vx = Dot(Vp, F.Forward);
 			F.Vy = Dot(Vp, F.Right);
+			if (UsesTyreThermal(Params)) { ApplySurface(Params, SurfaceAt(W.SurfaceId), W, std::abs(F.Vx), Tyres[i]); }
 		}
 
 		// 8. Substeps: tyre slip -> tyre forces -> implicit wheel spin. Forces are averaged over the step.
@@ -324,6 +350,7 @@ namespace DS
 				In.Speed = std::hypot(Frames[i].Vx, Frames[i].Vy);
 				In.Fz = W.bContact ? W.Fz : 0.0;
 				In.LeakArea = W.TyreDamage.LeakArea;
+				In.Wetness = W.Wetness;
 				if (Params.TyreThermal.bSimulateHeat)
 				{
 					W.TyreThermal = StepTyreThermal(Params.TyreThermal, GetTyreGeometry(i), AxleTyre(Params, i), W.TyreThermal, In, Dt);
