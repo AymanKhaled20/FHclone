@@ -6,6 +6,7 @@
 // the real, cited values from Data/Vehicles/*.json.
 
 #include "Sim/DSMath.h"
+#include "Sim/Powertrain/DSFuel.h"
 #include "Sim/Tyre/DSContactModel.h"
 #include "Sim/Tyre/DSSurface.h"
 #include "Sim/Tyre/DSTyreParams.h"
@@ -85,12 +86,6 @@ namespace DS
 	{
 		double DragArea = 0.62;     // Cd*A, m^2
 		double AirDensity = 1.225;  // kg/m^3
-	};
-
-	struct FDSFuelParams
-	{
-		double TankLitres = 64.0;
-		double DensityKgPerLitre = 0.74;
 	};
 
 	enum class EDSTyreModel : int { Placeholder, MagicFormula };

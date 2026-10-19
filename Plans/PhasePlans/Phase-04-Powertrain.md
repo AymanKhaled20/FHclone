@@ -51,11 +51,17 @@ It's solved stably at 2 kHz. Equations go in `Docs/Physics/04-powertrain.md`.
 - **Starvation:** with < 8 l of fuel and sustained lateral or longitudinal g over 0.8 for more than 1.5 s, the pump pickup uncovers and the engine stutters (torque cut randomised by seed, deterministic). At 0 l the engine stops; restart is impossible until refuelled.
 - **API for the world:** `Refuel(litres)` (petrol stations, Phase 20), `GetFuelLevel()`, `GetRangeEstimate()` (rolling average consumption) for the instrument cluster (Phase 12).
 
+**As built** (Docs/Physics/06-fuel.md):
+- Consumption comes from the engine's gross indicated work (η_i 0.39 ⚠, LHV 42.5 MJ/kg, full-load enrichment) rather than a separate BSFC table; the BSFC map falls out of it (best 237 g/kWh).
+- The tank is 63 l (cited for the 992.2), not 64. Its mass is carried as a point mass relative to the 90 % fill already in the kerb mass, through a force on the chassis rather than Chaos mass updates.
+- Porsche doesn't publish per-phase WLTP values, so the per-phase test can't be built. Steady cruise is held below the EPA highway label instead, and a drive-cycle check follows in 4.6. A range at steady 100 km/h isn't comparable with WLTP (a cycle always uses more), so the range test checks the estimate against the driven average.
+- The car burns no fuel until the engine drives it (4.6).
+
 **Tests**
-- WLTP cruise consumption is within ±10 % for each phase.
-- A full 64 l tank at constant 100 km/h gives a range within ±10 % of the extrapolated WLTP figure.
-- Mass changes exactly by litres × 0.745.
-- A starvation test on the skidpad with 5 l stutters; with 30 l it doesn't.
+- ~~WLTP cruise consumption is within ±10 % for each phase.~~ Steady 77.7 and 100 km/h use less than the EPA highway label; best BSFC is 225–255 g/kWh; idle uses 0.6–1.5 l/h.
+- ~~A full 64 l tank at constant 100 km/h gives a range within ±10 % of the extrapolated WLTP figure.~~ The range estimate equals litres / average consumption, and the average settles on the driven rate.
+- Mass changes exactly by litres × 0.745, and emptying the tank takes its weight off the front axle (DriveSim.Sim.Fuel).
+- A starvation test on the skidpad with 5 l stutters; with 30 l it doesn't. An empty tank stops the engine until refuelled.
 
 ## 4.3 `feat/phys-turbo`
 - Twin-turbo **boost state** `p_boost` (bar gauge):

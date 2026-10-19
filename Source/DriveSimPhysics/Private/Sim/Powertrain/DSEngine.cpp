@@ -72,6 +72,7 @@ namespace DS
 		if (!(P.LoadRefSpeed > 0.0)) { return "load reference speed must be positive"; }
 		if (!(P.IdleSpeed > P.StallSpeed && P.StallSpeed > 0.0)) { return "idle speed must be above a positive stall speed"; }
 		if (!(P.RedlineSpeed > P.IdleSpeed + P.SoftCutWidth)) { return "redline must be well above idle"; }
+		if (!(P.IndicatedEfficiency > 0.1 && P.IndicatedEfficiency < 0.6 && P.FuelHeatingValue > 0.0)) { return "indicated efficiency must be 0.1-0.6 and the heating value positive"; }
 		if (!(P.OverrunCutSpeed > P.OverrunResumeSpeed && P.OverrunResumeSpeed > P.IdleSpeed)) { return "overrun cut speeds must sit above idle, cut above resume"; }
 		return "";
 	}
@@ -115,7 +116,7 @@ namespace DS
 		{
 			Starter = P.StarterTorque * std::max(0.0, 1.0 - W / P.StarterFreeSpeed);
 			N.CrankTime = S.CrankTime + Dt;
-			if (N.CrankTime >= P.CrankTime && W >= P.FireSpeed) { N.bRunning = true; N.bRunUp = false; }
+			if (N.CrankTime >= P.CrankTime && W >= P.FireSpeed && In.FuelSupply >= 0.5) { N.bRunning = true; N.bRunUp = false; }
 		}
 		else if (!S.bRunning) { N.CrankTime = 0.0; }
 		const bool bFiring = N.bRunning;
@@ -155,9 +156,13 @@ namespace DS
 		const double Retard = Clamp01((W - (P.RedlineSpeed - P.SoftCutWidth)) / std::max(P.SoftCutWidth, 1e-9));
 		const double Spark = (1.0 - (1.0 - P.SoftCutFloor) * Retard) * (1.0 - Clamp01(In.SparkCut));
 
-		const bool bFuel = bFiring && !N.bLimiterCut && !N.bOverrunCut;
+		const bool bFuel = bFiring && !N.bLimiterCut && !N.bOverrunCut && In.FuelSupply >= 0.5;
 		const double Friction = FrictionTorque(P, W);
-		const double Indicated = bFuel ? (FullLoadTorque(P, W) + Friction) * Load * Spark : 0.0;
+		// Spark retard wastes fuel: the flow follows the charge, the torque the charge times the spark efficiency.
+		const double Charge = bFuel ? (FullLoadTorque(P, W) + Friction) * Load : 0.0;
+		const double Indicated = Charge * Spark;
+		const double Enrich = 1.0 + P.EnrichMax * Clamp01((Load - P.EnrichStartLoad) / std::max(1.0 - P.EnrichStartLoad, 1e-9));
+		Out.FuelFlow = std::max(Charge * W, 0.0) / (P.IndicatedEfficiency * P.FuelHeatingValue) * Enrich;
 		const double Pumping = P.PumpingTorque * (1.0 - Load) * std::min(1.0, std::abs(W) / 5.0) * (W < 0.0 ? -1.0 : 1.0);
 		const double Accessory = In.AccessoryLoad * std::min(1.0, std::abs(W) / 5.0);
 		Out.Torque = Indicated - Friction - Pumping - Accessory + Starter;

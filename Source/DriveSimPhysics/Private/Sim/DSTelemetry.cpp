@@ -145,6 +145,7 @@ namespace DS
 
 		Out[E::AeroDrag] = F(S.AeroForce.Length());
 		Out[E::FuelMass] = F(S.FuelMassKg);
+		Out[E::FuelRate] = F(S.FuelFlow * 1e3);
 	}
 
 	FDSTelemetryRing::FDSTelemetryRing(std::size_t Capacity)

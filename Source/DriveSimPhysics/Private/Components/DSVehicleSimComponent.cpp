@@ -118,6 +118,7 @@ struct FDSSimCallbackInput : public Chaos::FSimCallbackInput
 	std::shared_ptr<const FDSSurfaceLookup> Surfaces;
 	TArray<FDSTyreEdit> TyreEdits;
 	uint32 TyreEditBatch = 0; // the same input can serve several steps: apply each batch once
+	TArray<FDSFuelEdit> FuelEdits; // applied with the same batch
 
 	void Reset()
 	{
@@ -126,6 +127,7 @@ struct FDSSimCallbackInput : public Chaos::FSimCallbackInput
 		TelemetryRing.reset();
 		Surfaces.reset();
 		TyreEdits.Reset();
+		FuelEdits.Reset();
 		TyreEditBatch = 0;
 	}
 };
@@ -164,6 +166,7 @@ public:
 			if (In->TyreEditBatch != AppliedTyreEditBatch)
 			{
 				for (const FDSTyreEdit& Edit : In->TyreEdits) { Model.ApplyTyreEdit(Edit); }
+				for (const FDSFuelEdit& Edit : In->FuelEdits) { Model.ApplyFuelEdit(Edit); }
 				AppliedTyreEditBatch = In->TyreEditBatch;
 			}
 		}
@@ -369,11 +372,13 @@ void UDSVehicleSimComponent::PushInputs()
 	In->QueryParams.bReturnPhysicalMaterial = true;
 	In->TelemetryRing = TelemetryRing;
 	In->Surfaces = SurfaceLookup;
-	if (PendingTyreEdits.Num() > 0)
+	if (PendingTyreEdits.Num() > 0 || PendingFuelEdits.Num() > 0)
 	{
 		// Appended: a second push in the same frame gets the same input object.
 		In->TyreEdits.Append(PendingTyreEdits);
+		In->FuelEdits.Append(PendingFuelEdits);
 		PendingTyreEdits.Reset();
+		PendingFuelEdits.Reset();
 		In->TyreEditBatch = ++TyreEditBatch;
 	}
 }
@@ -421,6 +426,20 @@ namespace
 		S.Surface = S.Carcass = S.Gas = T;
 		return S;
 	}
+
+	FAutoConsoleCommandWithWorldAndArgs CmdFuel(TEXT("ds.fuel"),
+		TEXT("ds.fuel [litres]: set the fuel in the tank (default: full). Logs the level, mass and range."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			ForEachSim(World, [&](UDSVehicleSimComponent& Sim)
+			{
+				const double Litres = Args.Num() > 0 ? FCString::Atod(*Args[0]) : Sim.GetParams().Fuel.TankLitres;
+				Sim.SetFuelLitres(Litres);
+				UE_LOG(LogTemp, Display, TEXT("ds.fuel: %.1f l -> %.1f l (%.1f kg of fuel); range at %.1f l/100 km: %.0f km"),
+					Sim.GetFuelLitres(), Litres, Litres * Sim.GetParams().Fuel.DensityKgPerLitre,
+					AverageLitresPer100Km(Sim.GetParams().Fuel, Sim.GetState().Fuel), Sim.GetRangeEstimateKm());
+			});
+		}));
 
 	FAutoConsoleCommandWithWorldAndArgs CmdTyresWarm(TEXT("ds.tyres.warm"),
 		TEXT("ds.tyres.warm [C]: bring every tyre to C degrees (default: the grip optimum), keeping its air, so the pressure rises with it."),

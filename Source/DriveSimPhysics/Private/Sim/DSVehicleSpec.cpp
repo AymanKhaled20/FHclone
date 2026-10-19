@@ -73,6 +73,9 @@ namespace DS
 		P.Aero.DragArea = S.DragArea;
 		P.Tyre.RollingResistance = S.RollingResistance;
 		P.Fuel.TankLitres = S.FuelTankLitres;
+		// Estimate: the 992's tank sits under the front luggage floor; no published position, so centred on the front axle
+		// line, 0.30 m above the ground.
+		P.Fuel.TankPosition = { FrontAxleX(P), 0.0, StaticGroundZ(P) + 0.30 };
 
 		if (!S.TyreTirFront.empty() || !S.TyreTirRear.empty())
 		{
@@ -151,7 +154,7 @@ namespace DS
 				if (std::abs(T.UNLOADED_RADIUS - R) > 0.01) { Fail(E, "axle %d tyre: .tir radius %.4f m does not match the wheel's %.4f m", a, T.UNLOADED_RADIUS, R); }
 			}
 		}
-		if (!(P.Fuel.TankLitres > 0.0)) { Fail(E, "fuel tank must be positive"); }
+		if (const char* Fuel = CheckFuelParams(P.Fuel); *Fuel) { Fail(E, "fuel: %s", Fuel); }
 		return E;
 	}
 }

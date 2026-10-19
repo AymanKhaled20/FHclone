@@ -53,6 +53,12 @@ namespace DS
 		FRadPerSec LimiterHysteresis = 0.0;   // fuel returns below redline minus this...
 		FSeconds LimiterMinCut = 0.03;        // ...and not before the cut has lasted this long
 		FRadPerSec OverRevSpeed = 0.0;        // speeds above this are recorded as over-rev damage (Phase 8)
+
+		// Fuel (Phase 4.2): flow = gross indicated power / (efficiency x heating value) x enrichment.
+		double IndicatedEfficiency = 0.39;    // gross indicated thermal efficiency
+		double FuelHeatingValue = 42.5e6;     // J/kg, lower heating value of E5-E10 petrol
+		double EnrichStartLoad = 0.9;         // full-load enrichment ramps in above this load...
+		double EnrichMax = 0.12;              // ...to this much extra fuel at full load (lambda ~0.9, component protection)
 	};
 
 	// What makes the 992.2's engine: the published torque curve and displacement, the rest typical values
@@ -79,6 +85,7 @@ namespace DS
 		double ThrottleLimit = 1.0;    // ECU override cap on the plate (TCS, ESC, limp mode)
 		double SparkCut = 0.0;         // ECU torque cut request, 0..1 (TCS, upshift)
 		FNewtonMetres AccessoryLoad = 0.0; // alternator, A/C: taken off the crank
+		double FuelSupply = 1.0;       // from the tank (FDSFuelSupply): below 0.5 the injectors get nothing
 	};
 
 	struct FDSEngineState
@@ -101,6 +108,7 @@ namespace DS
 		double Plate = 0.0;            // plate opening the pedal and idle valve give
 		bool bFuelCut = false;         // limiter cut this step: audio's bounce stutter
 		bool bStalled = false;         // stalled this step
+		double FuelFlow = 0.0;         // kg/s the injectors deliver
 		FDSEngineState Next;           // control state after Dt (Omega unchanged); commit once Omega is final
 	};
 

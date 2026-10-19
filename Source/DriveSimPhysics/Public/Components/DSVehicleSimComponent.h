@@ -51,6 +51,14 @@ public:
 	// Changes one tyre's state (damage, temperature, wear); sent with the next inputs.
 	void EditTyre(const DS::FDSTyreEdit& Edit) { PendingTyreEdits.Add(Edit); }
 
+	// Fuel: a pump adds (up to the brim), a play-test or save game sets. Sent with the next inputs.
+	void Refuel(double Litres) { DS::FDSFuelEdit E; E.AddLitres = Litres; PendingFuelEdits.Add(E); }
+	void SetFuelLitres(double Litres) { DS::FDSFuelEdit E; E.SetLitres = Litres; PendingFuelEdits.Add(E); }
+	double GetFuelLitres() const { return LatestState.Fuel.Litres; }
+	// Distance the fuel left lasts at the recent average consumption, km (the cluster's range, Phase 12).
+	double GetRangeEstimateKm() const { return DS::RangeEstimate(Params.Fuel, LatestState.Fuel) * 1e-3; }
+	bool IsFuelLow() const { return LatestState.Fuel.Litres < Params.Fuel.LowFuelLitres; }
+
 	// Physics-thread telemetry sink (UDSTelemetryRecorder). Takes effect on the next pushed input.
 	void SetTelemetryRing(std::shared_ptr<DS::FDSTelemetryRing> InRing) { TelemetryRing = MoveTemp(InRing); }
 
@@ -95,5 +103,6 @@ private:
 	TSharedPtr<DS::Debug::FSlipGraph> SlipGraph; // shared: deleter bound where the type is complete
 	TSharedPtr<DS::Debug::FTyrePanel> TyrePanel;
 	TArray<DS::FDSTyreEdit> PendingTyreEdits;
+	TArray<DS::FDSFuelEdit> PendingFuelEdits;
 	uint32 TyreEditBatch = 0;
 };
