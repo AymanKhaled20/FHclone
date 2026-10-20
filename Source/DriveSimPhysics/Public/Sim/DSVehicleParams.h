@@ -6,6 +6,8 @@
 // the real, cited values from Data/Vehicles/*.json.
 
 #include "Sim/DSMath.h"
+#include "Sim/Powertrain/DSEngineBridge.h"
+#include "Sim/Powertrain/DSFuel.h"
 #include "Sim/Tyre/DSContactModel.h"
 #include "Sim/Tyre/DSSurface.h"
 #include "Sim/Tyre/DSTyreParams.h"
@@ -87,12 +89,6 @@ namespace DS
 		double AirDensity = 1.225;  // kg/m^3
 	};
 
-	struct FDSFuelParams
-	{
-		double TankLitres = 64.0;
-		double DensityKgPerLitre = 0.74;
-	};
-
 	enum class EDSTyreModel : int { Placeholder, MagicFormula };
 
 	struct FDSVehicleParams
@@ -116,6 +112,11 @@ namespace DS
 		FDSSteeringParams Steering;
 		FDSAeroParams Aero;
 		FDSFuelParams Fuel;
+		// The engine and gear ratios (empty curve: none). Until 4.6 couples them they only run behind the placeholder
+		// drive (DSEngineBridge.h) to burn fuel.
+		FDSEngineParams Engine;
+		FDSTransmissionParams Transmission;
+		bool HasEngine() const { return !Engine.CurveSpeed.empty() && !Transmission.GearRatios.empty(); }
 
 		// Box-car stand-in: 2.45 m wheelbase, 1.59/1.56 m track, rear drive.
 		static FDSVehicleParams MakeBoxCar()

@@ -81,6 +81,27 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Fuel")
 	double FuelTankLitres = 0.0;
 
+	UPROPERTY(EditAnywhere, Category = "Engine", meta = (ToolTip = "rpm of the full-load torque curve points"))
+	TArray<double> EngineCurveRpm;
+
+	UPROPERTY(EditAnywhere, Category = "Engine", meta = (ToolTip = "N*m, full-load brake torque at each point"))
+	TArray<double> EngineCurveNm;
+
+	UPROPERTY(EditAnywhere, Category = "Engine", meta = (ToolTip = "m^3"))
+	double EngineDisplacement = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Engine", meta = (ToolTip = "rpm, the redline"))
+	double EngineMaxRpm = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Transmission", meta = (ToolTip = "1st first"))
+	TArray<double> GearRatios;
+
+	UPROPERTY(EditAnywhere, Category = "Transmission")
+	double FinalDrive = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Transmission", meta = (ToolTip = "crank to wheels"))
+	double DrivelineEfficiency = 0.0;
+
 	// Magic Formula tyres: the .tir text is stored in the asset so it cooks into a packaged build.
 	UPROPERTY(EditAnywhere, Category = "Tyres", meta = (ToolTip = "Repo-relative .tir path the text came from"))
 	FString TyreFileFront;

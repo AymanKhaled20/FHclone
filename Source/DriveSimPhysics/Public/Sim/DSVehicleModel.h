@@ -24,6 +24,13 @@ namespace DS
 		FMetres TreadDepth = -1.0; // < 0 keeps it
 	};
 
+	// Changes the fuel in the tank: a pump (Phase 20) adds, a play-test or save game sets.
+	struct FDSFuelEdit
+	{
+		double SetLitres = -1.0; // >= 0 sets the level first
+		double AddLitres = 0.0;  // then refuels by this much, up to the brim
+	};
+
 	class DRIVESIMPHYSICS_API FDSVehicleModel
 	{
 	public:
@@ -44,6 +51,7 @@ namespace DS
 
 		// Magic Formula tyres only; takes effect from the next Step.
 		void ApplyTyreEdit(const FDSTyreEdit& Edit);
+		void ApplyFuelEdit(const FDSFuelEdit& Edit);
 		const FDSTyreGeometry& GetTyreGeometry(int Wheel) const { return TyreGeometry[Wheel < 2 ? 0 : 1]; }
 
 		// The road surfaces the contact patch's SurfaceId indexes. Not owned: it must outlive every Step that uses it.

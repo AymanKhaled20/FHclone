@@ -1,5 +1,6 @@
 #include "Sim/DSVehicleModel.h"
 
+#include "Sim/DSUnits.h"
 #include "Sim/Subsystems/DSPlaceholderDrive.h"
 #include "Sim/Subsystems/DSPlaceholderSuspension.h"
 #include "Sim/Subsystems/DSPlaceholderTyre.h"
@@ -150,7 +151,8 @@ namespace DS
 			PrevRoadInput[i] = 0.0;
 			bHasRoadInput[i] = false;
 		}
-		State.FuelMassKg = Params.Fuel.TankLitres * Params.Fuel.DensityKgPerLitre;
+		State.Fuel = MakeFuelState(Params.Fuel, Params.Fuel.TankLitres);
+		State.FuelMassKg = FuelMassKg(Params.Fuel, State.Fuel);
 		if (UsesTyreThermal(Params))
 		{
 			for (int i = 0; i < NumWheels; ++i)
@@ -161,6 +163,13 @@ namespace DS
 				UpdateTyreDerived(i);
 			}
 		}
+	}
+
+	void FDSVehicleModel::ApplyFuelEdit(const FDSFuelEdit& Edit)
+	{
+		if (Edit.SetLitres >= 0.0) { State.Fuel.Litres = std::clamp(Edit.SetLitres, 0.0, Params.Fuel.TankLitres); }
+		Refuel(Params.Fuel, State.Fuel, Edit.AddLitres);
+		State.FuelMassKg = FuelMassKg(Params.Fuel, State.Fuel);
 	}
 
 	void FDSVehicleModel::ApplyTyreEdit(const FDSTyreEdit& Edit)
@@ -257,7 +266,16 @@ namespace DS
 		{
 			if (Params.Wheels[i].bDriven) { ++NumDriven; DrivenOmega += State.Wheels[i].Omega; }
 		}
-		const double AxleTorque = NumDriven > 0 ? EvalPlaceholderDriveTorque(Params.Drive, Inputs, DrivenOmega / NumDriven) : 0.0;
+		double AxleTorque = NumDriven > 0 ? EvalPlaceholderDriveTorque(Params.Drive, Inputs, DrivenOmega / NumDriven) : 0.0;
+		// The engine behind the placeholder drive: its fuel, and the tank's supply gating the drive.
+		State.FuelFlow = 0.0;
+		if (Params.HasEngine() && NumDriven > 0)
+		{
+			const FDSEngineBridgeOutput Bridge = StepEngineBridge(Params.Engine, Params.Transmission, State.Engine, Inputs.Throttle,
+				Inputs.Gear, DrivenOmega / NumDriven, AxleTorque, State.FuelSupply, Dt);
+			State.FuelFlow = Bridge.FuelFlow;
+			AxleTorque *= Bridge.TorqueScale;
+		}
 
 		// 7. Brake torque requests (Phase 7 aids will modulate these per wheel).
 		FWheelFrame Frames[NumWheels];
@@ -336,6 +354,23 @@ namespace DS
 			Out.AddForceAtPoint(W.ContactNormal * W.Fz + F.Forward * W.Fx + F.Right * W.Fy, W.ContactPoint);
 		}
 		Out.AddForceAtPoint(State.AeroForce, Chassis.CoGPosition);
+
+		// Fuel: drain the tank, find the next step's supply, and carry the fuel the chassis mass leaves out at the
+		// tank. A point mass m on the body needs m (a_point - g) to move with it, so it pushes back on the body with
+		// m (g - a_point); a_point is the CoG's acceleration plus the centripetal term (angular acceleration ignored).
+		{
+			const FVec3d WorldUp = { 0.0, 0.0, 1.0 };
+			const FVec3d Accel = State.ChassisAcceleration;
+			const FVec3d Horizontal = Accel - WorldUp * Dot(Accel, WorldUp);
+			const FVec3d Ground = Chassis.LinearVelocity - WorldUp * Dot(Chassis.LinearVelocity, WorldUp);
+			State.FuelSupply = StepFuel(Params.Fuel, State.Fuel, State.FuelFlow, Horizontal.Length(), Ground.Length() * Dt, Dt, State.StepIndex);
+			State.FuelMassKg = FuelMassKg(Params.Fuel, State.Fuel);
+			const double M = FuelPointMass(Params.Fuel, State.Fuel);
+			const FVec3d R = Chassis.Rotation.Rotate(Params.Fuel.TankPosition - Params.Chassis.CoGOffset);
+			const FVec3d& Omega = Chassis.AngularVelocity;
+			const FVec3d ATank = Accel + Cross(Omega, Cross(Omega, R));
+			Out.AddForceAtPoint((WorldUp * -Units::StandardGravity - ATank) * M, Chassis.CoGPosition + R);
+		}
 
 		// 11. Tyre temperatures, pressure and wear from this step's work, for the next step's grip.
 		if (UsesTyreThermal(Params))

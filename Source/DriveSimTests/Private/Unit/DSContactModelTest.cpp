@@ -1,4 +1,5 @@
 #include "Misc/AutomationTest.h"
+#include "Sim/DSUnits.h"
 #include "DSTestHelpers.h"
 #include "Sim/DSVehicleModel.h"
 #include "Sim/Subsystems/DSPlaceholderSuspension.h"
@@ -188,7 +189,9 @@ bool FDSContactModelTest::RunTest(const FString& Parameters)
 		double FzSum = 0.0;
 		bool bAllHits = true;
 		for (const FDSWheelState& Wh : Car.GetState().Wheels) { FzSum += Wh.Fz; bAllHits &= Wh.ContactRayHits == 15; }
-		TestTrue(*FString::Printf(TEXT("static: sum Fz %.1f N = weight %.1f N"), FzSum, VP.Chassis.Mass * 9.81), NearlyEqual(FzSum, VP.Chassis.Mass * 9.81, 0.002 * VP.Chassis.Mass * 9.81));
+		// The model adds the fuel above the chassis mass's reference fill as its own weight at the tank.
+		const double Weight = VP.Chassis.Mass * 9.81 + FuelPointMass(VP.Fuel, Car.GetState().Fuel) * DS::Units::StandardGravity;
+		TestTrue(*FString::Printf(TEXT("static: sum Fz %.1f N = weight %.1f N"), FzSum, Weight), NearlyEqual(FzSum, Weight, 0.002 * Weight));
 		TestTrue(TEXT("static: 15 hits per wheel"), bAllHits);
 		const double D = Car.GetState().Wheels[0].TyreDeflection;
 		TestTrue(*FString::Printf(TEXT("static: tyre deflection %.1f mm is Fz / kz"), D * 1000.0),
