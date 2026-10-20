@@ -390,6 +390,13 @@ void UDSVehicleSimComponent::PullOutputs()
 	if (!Callback) { return; }
 	while (Chaos::TSimCallbackOutputHandle<FDSSimCallbackOutput> Out = Callback->PopOutputData_External())
 	{
+		// A jump of more than 10 m between steps is a teleport: restart the render clock there.
+		if (RenderBuffer.Num() > 0 && (Out->State.Chassis.Position - RenderBuffer.Last().Chassis.Position).Length() > 10.0)
+		{
+			RenderBuffer.Reset();
+			RenderTime = -1.0;
+		}
+		RenderBuffer.Add(Out->State);
 		LatestState = Out->State;
 		bHasState = true;
 		if (bRecordHistory)
@@ -397,6 +404,43 @@ void UDSVehicleSimComponent::PullOutputs()
 			History.Add(Out->State);
 		}
 	}
+}
+
+bool UDSVehicleSimComponent::AdvanceRenderPose(float DeltaSeconds, FTransform& OutPose)
+{
+	if (RenderBuffer.Num() == 0) { return false; }
+	const double Newest = RenderBuffer.Last().SimTime;
+	// Held behind the newest step by three steps plus 1.5 frames, so a run of frames that bring few steps still finds a pair
+	// of poses around the clock. The clock runs at frame rate and is only nudged toward that target (0.5 s time
+	// constant): following the newest step directly would bring the jumps back.
+	const double Dt = FMath::Max(static_cast<double>(DeltaSeconds), 0.0);
+	SmoothedFrameDt += (FMath::Clamp(Dt, 1e-3, 0.1) - SmoothedFrameDt) * 0.1;
+	const double StepDt = RenderBuffer.Num() > 1 ? RenderBuffer.Last().SimTime - RenderBuffer.Last(1).SimTime : 0.002;
+	const double Target = Newest - (3.0 * StepDt + 1.5 * SmoothedFrameDt);
+	if (RenderTime < 0.0 || FMath::Abs(Target - RenderTime) > 0.25) { RenderTime = Target; }
+	else { RenderTime += Dt + (Target - RenderTime) * FMath::Min(2.0 * Dt, 1.0); }
+	RenderTime = FMath::Clamp(RenderTime, RenderBuffer[0].SimTime, Newest);
+
+	// Drop what the clock has passed, keeping one sample at or before it.
+	int32 I = 0;
+	while (I + 1 < RenderBuffer.Num() && RenderBuffer[I + 1].SimTime <= RenderTime) { ++I; }
+	if (I > 0) { RenderBuffer.RemoveAt(0, I, EAllowShrinking::No); }
+
+	const DS::FDSChassisState& A = RenderBuffer[0].Chassis;
+	const DS::FDSChassisState& B = RenderBuffer.Num() > 1 ? RenderBuffer[1].Chassis : A;
+	const double T0 = RenderBuffer[0].SimTime;
+	const double T1 = RenderBuffer.Num() > 1 ? RenderBuffer[1].SimTime : T0;
+	const double Alpha = T1 > T0 ? FMath::Clamp((RenderTime - T0) / (T1 - T0), 0.0, 1.0) : 0.0;
+	const FQuat QA(A.Rotation.X, A.Rotation.Y, A.Rotation.Z, A.Rotation.W);
+	const FQuat QB(B.Rotation.X, B.Rotation.Y, B.Rotation.Z, B.Rotation.W);
+	OutPose = FTransform(FQuat::Slerp(QA, QB, Alpha), FMath::Lerp(ToUE(A.Position), ToUE(B.Position), Alpha));
+	RenderIndex = Alpha > 0.5 && RenderBuffer.Num() > 1 ? 1 : 0;
+	return true;
+}
+
+const DS::FDSVehicleState& UDSVehicleSimComponent::GetRenderState() const
+{
+	return RenderBuffer.IsValidIndex(RenderIndex) ? RenderBuffer[RenderIndex] : LatestState;
 }
 
 const DS::FDSSurfaceTable& UDSVehicleSimComponent::GetSurfaceTable() const

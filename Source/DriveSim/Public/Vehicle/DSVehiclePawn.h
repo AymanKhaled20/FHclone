@@ -23,8 +23,10 @@ public:
 	ADSVehiclePawn();
 
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void BeginPlay() override;
 
 	UDSVehicleSimComponent* GetSim() const { return Sim; }
+	USceneComponent* GetVisualRoot() const { return VisualRoot; }
 	UDSTelemetryRecorder* GetTelemetry() const { return Telemetry; }
 
 	// Places the car with its wheels just touching GroundPoint (cm, world), facing YawDeg, at rest.
@@ -40,6 +42,10 @@ public:
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
 	TObjectPtr<UBoxComponent> Chassis;
+
+	// What the player sees: follows the sim's interpolated pose, not the physics body (see AdvanceRenderPose).
+	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
+	TObjectPtr<USceneComponent> VisualRoot;
 
 	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
 	TObjectPtr<UStaticMeshComponent> Body;
@@ -62,10 +68,16 @@ protected:
 private:
 	void UpdateDriverInputs(float DeltaSeconds);
 	void UpdateWheelVisuals();
+	void UpdateVisualPose(float DeltaSeconds);
+	void UpdateChaseCamera(float DeltaSeconds);
 	void UpdateCameraMode();
 
 	float SteerSmoothed = 0.f;     // keyboard steering after its ramp
 	float PadSteerSmoothed = 0.f;  // gamepad steering after shaping
 	int32 Gear = 1;
 	int32 CameraMode = 0;
+	static constexpr double CameraLagRate = 10.0; // 1/s: the chase camera trails the car by speed / rate
+	FVector CameraPivot = FVector::ZeroVector;
+	FVector CameraPivotTarget = FVector::ZeroVector;
+	bool bCameraPivotValid = false;
 };
