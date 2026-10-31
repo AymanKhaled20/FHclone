@@ -47,6 +47,8 @@ namespace DS
 		const bool bFree = GIn.Mode != EDSGearboxMode::HPattern || S.Gearbox.Gear == 0 || GIn.ClutchPedal >= G.BiteStart;
 		FDSEngineInputs In;
 		In.Pedal = std::max(GIn.Pedal, Cmd.MinPedal);
+		// An empty tank stops the engine even while the wheels still turn it; it starts again once refuelled.
+		In.bIgnition = !Supply.bEmpty;
 		In.bStarter = !S.Engine.bRunning && bFree && Supply.Supply >= 0.5;
 		In.SparkCut = Cmd.SparkCut;
 		In.FuelSupply = Supply.Supply;

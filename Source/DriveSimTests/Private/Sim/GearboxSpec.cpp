@@ -223,4 +223,37 @@ void FDSGearboxSpec::Define()
 		TestTrue(TEXT("engine still running"), Car.State().Powertrain.Engine.bRunning);
 		TestTrue(*FString::Printf(TEXT("never pushed forward by a shift (%.2e m/s)"), MaxRise), MaxRise < 1e-3);
 	});
+
+	It("starts again after a stall or running dry", [this]()
+	{
+		// H-pattern: dump the clutch in 1st with no throttle, then press it again.
+		FCar Car;
+		Car.Drive(1.0, Pedals(0.0, 1.0));
+		DS::FDSVehicleInputs H = Pedals(0.0, 1.0);
+		H.GearboxMode = static_cast<uint8>(DS::EDSGearboxMode::HPattern);
+		H.Clutch = 1.0;
+		H.Gear = 1;
+		Car.Drive(0.5, H);
+		H.Clutch = 0.0;
+		Car.Drive(1.0, H);
+		const bool bStalled = !Car.State().Powertrain.Engine.bRunning;
+		H.Clutch = 1.0;
+		Car.Drive(3.0, H);
+		AddInfo(FString::Printf(TEXT("H-pattern: stalled %d, running again %d at %.0f rpm"), bStalled, Car.State().Powertrain.Engine.bRunning, Rpm(Car.State())));
+		TestTrue(TEXT("dumping the clutch at a standstill stalls it"), bStalled);
+		TestTrue(TEXT("it cranks and runs again with the clutch pressed"), Car.State().Powertrain.Engine.bRunning);
+
+		// PDK: run the tank dry while driving, then refuel.
+		FCar Pdk;
+		Pdk.Drive(1.0, Pedals(0.0, 1.0));
+		Pdk.Drive(3.0, Pedals(0.4));
+		Pdk.Sim->SetFuelLitres(0.0);
+		Pdk.Drive(4.0, Pedals(0.4));
+		const bool bDead = !Pdk.State().Powertrain.Engine.bRunning;
+		Pdk.Sim->SetFuelLitres(10.0);
+		Pdk.Drive(3.0, Pedals(0.0, 1.0));
+		AddInfo(FString::Printf(TEXT("PDK: dead when dry %d, running again %d at %.0f rpm in %d"), bDead, Pdk.State().Powertrain.Engine.bRunning, Rpm(Pdk.State()), Pdk.Gearbox().Gear));
+		TestTrue(TEXT("dies when dry"), bDead);
+		TestTrue(TEXT("restarts once refuelled"), Pdk.State().Powertrain.Engine.bRunning);
+	});
 }
