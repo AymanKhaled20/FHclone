@@ -1,6 +1,7 @@
 #include "Sim/DSVehicleModel.h"
 
 #include "Sim/DSUnits.h"
+#include "Sim/Powertrain/DSPowertrain.h"
 #include "Sim/Subsystems/DSPlaceholderDrive.h"
 #include "Sim/Subsystems/DSPlaceholderSuspension.h"
 #include "Sim/Subsystems/DSPlaceholderTyre.h"
@@ -151,6 +152,7 @@ namespace DS
 			PrevRoadInput[i] = 0.0;
 			bHasRoadInput[i] = false;
 		}
+		if (Params.HasEngine()) { State.Powertrain = MakeRunningPowertrain(Params.Engine); }
 		State.Fuel = MakeFuelState(Params.Fuel, Params.Fuel.TankLitres);
 		State.FuelMassKg = FuelMassKg(Params.Fuel, State.Fuel);
 		if (UsesTyreThermal(Params))
@@ -266,16 +268,21 @@ namespace DS
 		{
 			if (Params.Wheels[i].bDriven) { ++NumDriven; DrivenOmega += State.Wheels[i].Omega; }
 		}
-		double AxleTorque = NumDriven > 0 ? EvalPlaceholderDriveTorque(Params.Drive, Inputs, DrivenOmega / NumDriven) : 0.0;
-		// The engine behind the placeholder drive: its fuel, and the tank's supply gating the drive.
+		// The engine and gearbox (DSPowertrain.h): the gearbox's decisions and the engine's torque for this step; the
+		// clutches couple it to the driven wheels in the substeps. Cars without an engine use the placeholder drive.
+		const bool bPowertrain = Params.HasEngine() && NumDriven > 0;
+		const FDSPowertrainParamsRef PT = { &Params.Engine, &Params.Turbo, &Params.Gearbox };
+		FDSPowertrainStep PTStep;
+		double AxleTorque = 0.0;
 		State.FuelFlow = 0.0;
-		if (Params.HasEngine() && NumDriven > 0)
+		if (bPowertrain)
 		{
-			const FDSEngineBridgeOutput Bridge = StepEngineBridge(Params.Engine, Params.Turbo, Params.Transmission, State.Engine, Inputs.Throttle,
-				Inputs.Gear, DrivenOmega / NumDriven, AxleTorque, State.FuelSupply, Dt);
-			State.FuelFlow = Bridge.FuelFlow;
-			AxleTorque *= Bridge.TorqueScale;
+			const FVec3d BodyRight = Chassis.Rotation.Rotate({ 0.0, 1.0, 0.0 });
+			PTStep = BeginPowertrainStep(PT, State.Powertrain, Inputs, DrivenOmega / NumDriven, Dot(Chassis.LinearVelocity, BodyForward),
+				Dot(State.ChassisAcceleration, BodyRight), State.FuelSupply, Dt);
+			State.FuelFlow = PTStep.Engine.FuelFlow;
 		}
+		else if (NumDriven > 0) { AxleTorque = EvalPlaceholderDriveTorque(Params.Drive, Inputs, DrivenOmega / NumDriven); }
 
 		// 7. Brake torque requests (Phase 7 aids will modulate these per wheel).
 		FWheelFrame Frames[NumWheels];
@@ -285,6 +292,8 @@ namespace DS
 			FDSWheelState& W = State.Wheels[i];
 			W.DriveTorque = WP.bDriven ? AxleTorque / NumDriven : 0.0;
 			W.BrakeTorque = EvalPlaceholderBrakeTorque(Params.Brakes, WP, i < 2, Inputs);
+			// The park pawl locks the driven axle.
+			if (PTStep.bParkLock && WP.bDriven) { W.BrakeTorque += Params.Gearbox.ParkLockTorque / NumDriven; }
 
 			const FVec3d Heading = FQuatd::FromAxisAngle(Up, W.SteerAngle).Rotate(BodyForward);
 			FWheelFrame& F = Frames[i];
@@ -310,21 +319,57 @@ namespace DS
 		double SumRollingPower[NumWheels] = {};
 		for (int Sub = 0; Sub < NumSubsteps; ++Sub)
 		{
+			// Tyre torques at the substep's start, then the wheels' spin for a drive torque.
+			FDSTyreForces T0[NumWheels];
+			double Arm[NumWheels];
+			double Resist[NumWheels];
 			for (int i = 0; i < NumWheels; ++i)
 			{
-				const FDSWheelParams& WP = Params.Wheels[i];
+				FDSWheelState& W = State.Wheels[i];
+				FDSTyreTransientState Next;
+				Arm[i] = LoadedRadius(Params.Wheels[i].Radius, W.TyreDeflection);
+				T0[i] = EvalTyre(Params, i, Tyres[i], Frames[i], TyreLoads[i], W, W.Omega, SubDt, Next);
+				Resist[i] = W.BrakeTorque + (T0[i].RollingTorque >= 0.0 ? T0[i].RollingTorque : Params.Tyre.RollingResistance * W.Fz * Arm[i]);
+			}
+			auto Spin = [&](int i, FNewtonMetres Drive)
+			{
+				return IntegrateWheelSpin(State.Wheels[i].Omega, Params.Wheels[i].Inertia, SubDt, Drive, Arm[i] * T0[i].Fx, Arm[i] * T0[i].DFxDOmega, Resist[i]);
+			};
+			// The clutches against the driven wheels: their mean speed after the substep for an axle torque, split
+			// evenly (open differential), linearised from two trial torques.
+			double AxleBefore = 0.0;
+			if (bPowertrain)
+			{
+				auto AxleAfter = [&](FNewtonMetres Ta)
+				{
+					double Sum = 0.0;
+					for (int i = 0; i < NumWheels; ++i) { if (Params.Wheels[i].bDriven) { Sum += Spin(i, Ta / NumDriven).Omega; } }
+					return Sum / NumDriven;
+				};
+				for (int i = 0; i < NumWheels; ++i) { if (Params.Wheels[i].bDriven) { AxleBefore += State.Wheels[i].Omega / NumDriven; } }
+				constexpr double Probe = 100.0;
+				FDSAxleResponse Axle;
+				Axle.Omega0 = AxleAfter(0.0);
+				Axle.Gain = (AxleAfter(Probe) - Axle.Omega0) / Probe;
+				AxleTorque = SolvePowertrainSubstep(PT, PTStep, State.Powertrain, AxleBefore, Axle, SubDt);
+			}
+			double AxleNew = 0.0;
+			for (int i = 0; i < NumWheels; ++i)
+			{
+				FDSWheelState& W = State.Wheels[i];
+				if (Params.Wheels[i].bDriven) { W.DriveTorque = AxleTorque / NumDriven; }
+				const FDSWheelSpinResult Result = Spin(i, W.DriveTorque);
+				W.Omega = Result.Omega;
+				W.bLocked = Result.bLocked;
+				if (Params.Wheels[i].bDriven) { AxleNew += W.Omega / NumDriven; }
+			}
+			if (bPowertrain) { FinishPowertrainSubstep(PT, PTStep, State.Powertrain, AxleBefore, AxleNew, SubDt); }
+
+			for (int i = 0; i < NumWheels; ++i)
+			{
 				FDSWheelState& W = State.Wheels[i];
 				const FWheelFrame& F = Frames[i];
-
-				const double Arm = LoadedRadius(WP.Radius, W.TyreDeflection);
 				FDSTyreTransientState Next;
-				const FDSTyreForces T0 = EvalTyre(Params, i, Tyres[i], F, TyreLoads[i], W, W.Omega, SubDt, Next);
-				const double RollingTorque = T0.RollingTorque >= 0.0 ? T0.RollingTorque : Params.Tyre.RollingResistance * W.Fz * Arm;
-				const FDSWheelSpinResult Spin = IntegrateWheelSpin(W.Omega, WP.Inertia, SubDt, W.DriveTorque,
-					Arm * T0.Fx, Arm * T0.DFxDOmega, W.BrakeTorque + RollingTorque);
-				W.Omega = Spin.Omega;
-				W.bLocked = Spin.bLocked;
-
 				const FDSTyreForces T1 = EvalTyre(Params, i, Tyres[i], F, TyreLoads[i], W, W.Omega, SubDt, Next);
 				W.PatchDeflectionX = Next.Zx;
 				W.PatchDeflectionY = Next.Zy;
@@ -340,6 +385,8 @@ namespace DS
 				if (W.SpinAngle < 0.0) { W.SpinAngle += TwoPi; }
 			}
 		}
+
+		if (bPowertrain) { EndPowertrainStep(PT, PTStep, State.Powertrain, Dt); }
 
 		// 9. Sum forces at the contact points plus aero, and 10. write the accumulator.
 		for (int i = 0; i < NumWheels; ++i)

@@ -74,7 +74,11 @@ private:
 
 	float SteerSmoothed = 0.f;     // keyboard steering after its ramp
 	float PadSteerSmoothed = 0.f;  // gamepad steering after shaping
-	int32 Gear = 1;
+	int32 Gear = 1;                // PDK selector: 1 drive, -1 reverse
+	int32 HGear = 0;               // H-pattern lever
+	int32 ShiftUps = 0;            // paddle presses so far
+	int32 ShiftDowns = 0;
+	float ClutchSmoothed = 0.f;    // keyboard clutch pedal after its ramp
 	int32 CameraMode = 0;
 	static constexpr double CameraLagRate = 10.0; // 1/s: the chase camera trails the car by speed / rate
 	FVector CameraPivot = FVector::ZeroVector;

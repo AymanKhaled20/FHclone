@@ -1,5 +1,7 @@
 #include "Sim/DSVehicleSpec.h"
 
+#include <algorithm>
+
 #include <cmath>
 #include <cstdio>
 
@@ -82,9 +84,8 @@ namespace DS
 			E.MaxRpm = S.EngineMaxRpm;
 			P.Engine = MakeEngineParams(E);
 			if (!S.BoostCurveRpm.empty()) { P.Turbo = MakeTurboParams(S.BoostCurveRpm, S.BoostCurveBar); }
-			P.Transmission.GearRatios = S.GearRatios;
-			P.Transmission.FinalDrive = S.FinalDrive;
-			P.Transmission.Efficiency = S.DrivelineEfficiency;
+			P.Gearbox = MakeGearboxParams(S.GearRatios, S.ReverseRatio, S.FinalDrive, S.DrivelineEfficiency,
+				*std::max_element(S.EngineCurveNm.begin(), S.EngineCurveNm.end()));
 		}
 		// Estimate: the 992's tank sits under the front luggage floor; no published position, so centred on the front axle
 		// line, 0.30 m above the ground.
@@ -172,13 +173,7 @@ namespace DS
 		{
 			if (const char* Engine = CheckEngineParams(P.Engine); *Engine) { Fail(E, "engine: %s", Engine); }
 			if (const char* Turbo = CheckTurboParams(P.Turbo); *Turbo) { Fail(E, "turbo: %s", Turbo); }
-			const FDSTransmissionParams& T = P.Transmission;
-			if (T.GearRatios.empty() || !(T.FinalDrive > 0.0)) { Fail(E, "an engine needs gear ratios and a final drive"); }
-			for (size_t i = 1; i < T.GearRatios.size(); ++i)
-			{
-				if (!(T.GearRatios[i] < T.GearRatios[i - 1])) { Fail(E, "gear ratios must fall from 1st upwards"); }
-			}
-			if (!(T.Efficiency > 0.5 && T.Efficiency <= 1.0)) { Fail(E, "driveline efficiency must be 0.5-1"); }
+			if (const char* Gearbox = CheckGearboxParams(P.Gearbox); *Gearbox) { Fail(E, "gearbox: %s", Gearbox); }
 		}
 		return E;
 	}

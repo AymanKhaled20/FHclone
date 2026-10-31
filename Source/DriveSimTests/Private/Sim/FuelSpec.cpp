@@ -58,6 +58,10 @@ void FDSFuelSpec::Define()
 		UDSVehicleSimComponent* Sim = Car->GetSim();
 		const FDSVehicleParams& P = Sim->GetParams();
 
+		// In neutral: in D the PDK creeps while the engine runs, and an empty tank stops it.
+		DS::FDSVehicleInputs Neutral;
+		Neutral.Gear = 0;
+		Sim->SetDriverInputs(Neutral);
 		const FAxleLoads Full = Settle(*TW, Sim, 3.0);
 		const double FullLitres = Sim->GetFuelLitres();
 		Sim->SetFuelLitres(0.0);
@@ -123,11 +127,11 @@ void FDSFuelSpec::Define()
 		const double Per100 = (L2 - L3) / Km * 100.0;
 		const FDSVehicleState& S = Sim->GetState();
 		AddInfo(FString::Printf(TEXT("flat out 8 s to %.0f km/h: %.3f l, range %.0f -> %.0f km; 100 km/h in gear %d at %.0f rpm: %.2f l/100 km over %.2f km; range now %.0f km"),
-			KmhFlatOut, L0 - L1, Range0, Range1, S.Engine.Gear, S.Engine.Omega * 60.0 / (2.0 * UE_DOUBLE_PI), Per100, Km, Sim->GetRangeEstimateKm()));
+			KmhFlatOut, L0 - L1, Range0, Range1, S.Powertrain.Gearbox.Gear, S.Powertrain.Engine.Omega * 60.0 / (2.0 * UE_DOUBLE_PI), Per100, Km, Sim->GetRangeEstimateKm()));
 
 		TestTrue(TEXT("flat out burns fuel (over 0.1 l in 8 s)"), L0 - L1 > 0.1);
 		TestTrue(TEXT("and pulls the range down"), Range1 < Range0);
-		TestTrue(TEXT("cruises in 7th or 8th"), S.Engine.Gear >= 7);
+		TestTrue(TEXT("cruises in 7th or 8th"), S.Powertrain.Gearbox.Gear >= 7);
 		TestTrue(*FString::Printf(TEXT("steady 100 km/h costs 6-10 l/100 km (%.2f)"), Per100), Per100 > 6.0 && Per100 < 10.0);
 	});
 }

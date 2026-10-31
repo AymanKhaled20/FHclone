@@ -27,6 +27,7 @@ DS::FDSVehicleSpec UDSVehicleDefinition::ToSpec() const
 	S.BoostCurveRpm.assign(BoostCurveRpm.GetData(), BoostCurveRpm.GetData() + BoostCurveRpm.Num());
 	S.BoostCurveBar.assign(BoostCurveBar.GetData(), BoostCurveBar.GetData() + BoostCurveBar.Num());
 	S.GearRatios.assign(GearRatios.GetData(), GearRatios.GetData() + GearRatios.Num());
+	S.ReverseRatio = ReverseRatio;
 	S.FinalDrive = FinalDrive;
 	S.DrivelineEfficiency = DrivelineEfficiency;
 	S.TyreTirFront = TCHAR_TO_UTF8(*TyreTirFront);

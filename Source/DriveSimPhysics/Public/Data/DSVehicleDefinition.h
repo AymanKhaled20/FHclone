@@ -103,6 +103,9 @@ public:
 	TArray<double> GearRatios;
 
 	UPROPERTY(EditAnywhere, Category = "Transmission")
+	double ReverseRatio = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Transmission")
 	double FinalDrive = 0.0;
 
 	UPROPERTY(EditAnywhere, Category = "Transmission", meta = (ToolTip = "crank to wheels"))

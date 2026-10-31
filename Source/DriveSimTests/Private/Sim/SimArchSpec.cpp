@@ -67,6 +67,9 @@ void FDSSimArchSpec::Define()
 		TUniquePtr<DS::Test::FTestWorld> TW = DS::Test::SpawnTestWorld();
 		SpawnGround(TW->Get());
 		ADSVehiclePawn* Car = SpawnCar(TW->Get(), 0.2);
+		DS::FDSVehicleInputs Neutral; // in D the PDK would creep
+		Neutral.Gear = 0;
+		Car->GetSim()->SetDriverInputs(Neutral);
 		TW->TickFixed(3.0, 1.0 / 60.0);
 
 		const TArray<DS::FDSVehicleState>& H = Car->GetSim()->GetHistory();
@@ -101,6 +104,9 @@ void FDSSimArchSpec::Define()
 		TUniquePtr<DS::Test::FTestWorld> TW = DS::Test::SpawnTestWorld();
 		SpawnGround(TW->Get());
 		ADSVehiclePawn* Car = SpawnCar(TW->Get(), 0.0);
+		DS::FDSVehicleInputs Neutral; // free rolling: no engine braking or shifts
+		Neutral.Gear = 0;
+		Car->GetSim()->SetDriverInputs(Neutral);
 		TW->TickFixed(1.5, 1.0 / 60.0); // settle on the springs
 
 		UBoxComponent* Chassis = Cast<UBoxComponent>(Car->GetRootComponent());

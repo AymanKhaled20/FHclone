@@ -30,6 +30,9 @@ void FDSHudSpec::Define()
 		Car->bKeyboardDriving = false;
 		Car->FinishSpawning(Spawn);
 		UDSVehicleSimComponent* Sim = Car->GetSim();
+		DS::FDSVehicleInputs OnBrake; // held on the brake, the PDK opens its clutch and the engine idles
+		OnBrake.Brake = 1.0;
+		Sim->SetDriverInputs(OnBrake);
 		for (int32 i = 0; i < 60; ++i) { TW->Tick(1.0 / 60.0); }
 
 		FDSHudReadout R = MakeHudReadout(*Sim);

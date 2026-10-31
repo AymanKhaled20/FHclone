@@ -1,0 +1,216 @@
+#include "Misc/AutomationTest.h"
+#include "Sim/DSUnits.h"
+#include "Sim/Powertrain/DSClutch.h"
+#include "Sim/Powertrain/DSEngine.h"
+#include "Sim/Powertrain/DSGearbox.h"
+
+#include <cmath>
+
+using namespace DS;
+using DS::Units::RpmToRadS;
+
+// Phase 4.4: the clutch coupling, the gear ratios and the PDK's shift logic against
+// Plans/PhasePlans/Phase-04-Powertrain.md, without a car.
+
+namespace
+{
+	// The 992.2's gearbox and engine (Docs/Reference/911-carrera-992-2.md).
+	FDSGearboxParams Pdk() { return MakeGearboxParams({ 4.89, 3.17, 2.15, 1.56, 1.18, 0.94, 0.76, 0.61 }, 3.99, 3.39 * 0.92, 0.88, 450.0); }
+
+	FDSEngineParams Flat6()
+	{
+		FDSEngineSpec Spec;
+		Spec.CurveRpm = { 1000, 1500, 2000, 5000, 6500, 7500 };
+		Spec.CurveNm = { 200, 300, 450, 450, 426, 340 };
+		Spec.DisplacementM3 = 0.002981;
+		Spec.MaxRpm = 7500.0;
+		return MakeEngineParams(Spec);
+	}
+
+	// Gearbox inputs in a gear at an engine speed (the axle speed that gives it).
+	FDSGearboxInputs At(const FDSGearboxParams& P, int Gear, double Rpm, double Pedal)
+	{
+		FDSGearboxInputs In;
+		In.Pedal = Pedal;
+		In.EngineSpeed = RpmToRadS(Rpm);
+		In.EngineTorque = 300.0 * Pedal;
+		In.AxleSpeed = RpmToRadS(Rpm) / OverallRatio(P, Gear);
+		In.Speed = In.AxleSpeed * 0.357;
+		return In;
+	}
+
+	// A gearbox settled in a gear: locked, not shifting, long past its last shift.
+	FDSGearboxState InGear(int Gear, const FDSGearboxInputs& In)
+	{
+		FDSGearboxState S;
+		S.Gear = Gear;
+		S.Locked = ClutchFor(Gear);
+		S.PrevAxleSpeed = In.AxleSpeed;
+		S.Mode = In.Mode;
+		return S;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDSGearboxRatiosTest, "DriveSim.Unit.Gearbox.Ratios", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FDSGearboxRatiosTest::RunTest(const FString&)
+{
+	const FDSGearboxParams P = Pdk();
+	TestEqual(TEXT("gearbox data is valid"), FString(CheckGearboxParams(P)), FString());
+	const double Re = 0.357;
+	FString Line;
+	for (int G = 1; G <= NumGears(P); ++G)
+	{
+		// rpm 2 pi Re / (60 ratio final drive)
+		const double Formula = 7500.0 * 2.0 * Units::Pi * Re / (60.0 * P.GearRatios[G - 1] * P.FinalDrive);
+		const double Model = GearSpeed(P, G, RpmToRadS(7500.0), Re);
+		TestTrue(*FString::Printf(TEXT("gear %d: %.2f m/s = formula %.2f"), G, Model, Formula), std::abs(Model - Formula) < 1e-9);
+		Line += FString::Printf(TEXT(" %d: %.0f"), G, Units::MsToKmh(Model));
+	}
+	AddInfo(TEXT("km/h at the 7500 rpm redline:") + Line);
+	TestTrue(TEXT("reverse turns the axle backwards"), OverallRatio(P, -1) < 0.0);
+	TestTrue(TEXT("neutral is no ratio"), OverallRatio(P, 0) == 0.0);
+	TestTrue(TEXT("odd gears on clutch 0, even and reverse on clutch 1"),
+		ClutchFor(1) == 0 && ClutchFor(7) == 0 && ClutchFor(2) == 1 && ClutchFor(8) == 1 && ClutchFor(-1) == 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDSClutchCouplingTest, "DriveSim.Unit.Gearbox.Clutch", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FDSClutchCouplingTest::RunTest(const FString&)
+{
+	constexpr double H = 1.0 / 2000.0, Ie = 0.2, Ratio = 10.0;
+	// The axle as a big inertia (the car on its tyres): its speed rises by H / I per Nm.
+	const double Wa = 30.0;
+	FDSAxleResponse Axle;
+	Axle.Omega0 = Wa;
+	Axle.Gain = H / 400.0;
+
+	// Locked with room to spare: both sides end the substep at the same speed.
+	{
+		const FDSClutchLink L[2] = { { Ratio, 700.0 }, {} };
+		const FDSCouplingResult R = SolveClutchCoupling(L, 0, Ratio * Wa, Wa, 300.0, Ie, 0.9, Axle, H);
+		const double WaNew = Axle.Omega0 + Axle.Gain * R.AxleTorque;
+		FRadPerSec WeNew = 0.0;
+		const int Locked = FinishClutchCoupling(L, R, Ratio * Wa, Wa, WaNew, 300.0, Ie, H, WeNew);
+		const double Free = Ratio * Wa + H * (300.0 - R.ClutchTorque[0]) / Ie;
+		TestTrue(*FString::Printf(TEXT("stays locked carrying %.1f Nm"), R.ClutchTorque[0]), Locked == 0 && R.Locked == 0);
+		TestTrue(*FString::Printf(TEXT("the engine's own speed matches the axle's (%.6f vs %.6f)"), Free, Ratio * WaNew), std::abs(Free - Ratio * WaNew) < 1e-6);
+		TestTrue(TEXT("the axle gets the torque less the gearbox's loss"), std::abs(R.AxleTorque - Ratio * 0.9 * R.ClutchTorque[0]) < 1e-9);
+	}
+	// Too little capacity: it slips, carrying its capacity in the slip's direction.
+	{
+		const FDSClutchLink L[2] = { { Ratio, 50.0 }, {} };
+		const FDSCouplingResult R = SolveClutchCoupling(L, 0, Ratio * Wa, Wa, 300.0, Ie, 0.9, Axle, H);
+		TestTrue(*FString::Printf(TEXT("slips at capacity (%.1f Nm)"), R.ClutchTorque[0]), R.Locked == -1 && std::abs(R.ClutchTorque[0] - 50.0) < 1e-9);
+	}
+	// Slipping towards lock: it locks on the substep the slip crosses zero, and stays locked (no chatter).
+	{
+		const FDSClutchLink L[2] = { {}, { Ratio, 400.0 } };
+		double We = Ratio * Wa + 5.0, AxleNow = Wa;
+		int Locked = -1, Changes = 0, LockedAt = -1;
+		for (int i = 0; i < 4000; ++i)
+		{
+			FDSAxleResponse A;
+			A.Omega0 = AxleNow;
+			A.Gain = Axle.Gain;
+			const FDSCouplingResult R = SolveClutchCoupling(L, Locked, We, AxleNow, 150.0, Ie, 0.9, A, H);
+			const double AxleNew = A.Omega0 + A.Gain * R.AxleTorque;
+			FRadPerSec WeNew = 0.0;
+			const int Now = FinishClutchCoupling(L, R, We, AxleNow, AxleNew, 150.0, Ie, H, WeNew);
+			if (Now != Locked)
+			{
+				++Changes;
+				if (LockedAt < 0) { LockedAt = i; }
+			}
+			Locked = Now;
+			We = WeNew;
+			AxleNow = AxleNew;
+		}
+		AddInfo(FString::Printf(TEXT("5 rad/s of slip locked after %d substeps"), LockedAt + 1));
+		TestTrue(TEXT("locks"), Locked == 1);
+		TestEqual(TEXT("one change of state in 2 s: no chatter"), Changes, 1);
+	}
+
+	// Heat and fade: 100 kW of slip for 2 s.
+	{
+		const FDSClutchParams P = Pdk().Clutch;
+		FDSClutchState S;
+		for (int i = 0; i < 1000; ++i) { StepClutchHeat(P, S, 100e3, 0.002); }
+		AddInfo(FString::Printf(TEXT("100 kW for 2 s: %.0f C"), S.Temperature));
+		TestTrue(*FString::Printf(TEXT("about 200 kJ / 3 kJ/K warmer (%.0f C)"), S.Temperature), S.Temperature > 80.0 + 55.0 && S.Temperature < 80.0 + 70.0);
+		S.Temperature = 400.0;
+		TestTrue(TEXT("fades to the floor when cooked"), std::abs(ClutchFade(P, S) - P.FadeFloor) < 1e-9);
+		S.Temperature = 100.0;
+		TestTrue(TEXT("full friction when warm"), ClutchFade(P, S) == 1.0);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDSGearboxLogicTest, "DriveSim.Unit.Gearbox.ShiftLogic", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FDSGearboxLogicTest::RunTest(const FString&)
+{
+	const FDSGearboxParams P = Pdk();
+	const FDSEngineParams E = Flat6();
+	constexpr double Dt = 0.002;
+
+	// Upshift at the map's speed for the pedal, held off in a corner.
+	{
+		FDSGearboxInputs In = At(P, 3, 4000.0, 0.3);
+		FDSGearboxState S = InGear(3, In);
+		StepGearbox(P, E, S, In, Dt);
+		TestEqual(TEXT("upshifts at 4000 rpm on 30 % pedal (map 3560 rpm)"), S.NextGear, 4);
+		In.LateralAccel = 5.0;
+		S = InGear(3, In);
+		StepGearbox(P, E, S, In, Dt);
+		TestEqual(TEXT("holds the gear at 0.5 g lateral"), S.NextGear, 0);
+		In = At(P, 3, 3000.0, 0.3);
+		S = InGear(3, In);
+		StepGearbox(P, E, S, In, Dt);
+		TestEqual(TEXT("no upshift below the map"), S.NextGear, 0);
+	}
+	// Kick-down: flat out at 80 km/h in 6th it drops to a gear on the other shaft, below 75 % of the upshift speed.
+	{
+		const double Axle = Units::KmhToMs(80.0) / 0.357;
+		FDSGearboxInputs In = At(P, 6, Units::RadSToRpm(Axle * OverallRatio(P, 6)), 1.0);
+		FDSGearboxState S = InGear(6, In);
+		StepGearbox(P, E, S, In, Dt);
+		const double Rpm = Units::RadSToRpm(Axle * OverallRatio(P, S.NextGear));
+		AddInfo(FString::Printf(TEXT("kick-down at 80 km/h from 6th: to %d at %.0f rpm"), S.NextGear, Rpm));
+		TestTrue(*FString::Printf(TEXT("drops more than one gear, to the other shaft (to %d)"), S.NextGear), S.NextGear >= 2 && S.NextGear <= 4 && S.NextGear % 2 == 1);
+		TestTrue(*FString::Printf(TEXT("lands under 75 %% of the 7200 rpm upshift (%.0f rpm)"), Rpm), Rpm < 0.75 * 7200.0);
+	}
+	// Protection: on the paddles at 120 km/h, 3rd -> 2nd would pass the redline + 200 rpm; 4th -> 3rd would not.
+	{
+		const double Axle = Units::KmhToMs(120.0) / 0.357;
+		FDSGearboxInputs In = At(P, 3, Units::RadSToRpm(Axle * OverallRatio(P, 3)), 0.0);
+		In.Mode = EDSGearboxMode::Manual;
+		FDSGearboxState S = InGear(3, In);
+		In.ShiftDowns = 1;
+		StepGearbox(P, E, S, In, Dt);
+		AddInfo(FString::Printf(TEXT("2nd at 120 km/h: %.0f rpm"), Units::RadSToRpm(Axle * OverallRatio(P, 2))));
+		TestEqual(TEXT("refuses 3 -> 2 at 120 km/h"), S.NextGear, 0);
+		In = At(P, 4, Units::RadSToRpm(Axle * OverallRatio(P, 4)), 0.0);
+		In.Mode = EDSGearboxMode::Manual;
+		S = InGear(4, In);
+		In.ShiftDowns = 1;
+		StepGearbox(P, E, S, In, Dt);
+		TestEqual(TEXT("allows 4 -> 3"), S.NextGear, 3);
+	}
+	// H-pattern: into a gear without the clutch grinds and stays out; with it pressed it goes in.
+	{
+		FDSGearboxInputs In = At(P, 3, 3000.0, 0.0);
+		In.Mode = EDSGearboxMode::HPattern;
+		In.Selector = 4;
+		FDSGearboxState S = InGear(3, In);
+		const FDSGearboxCommand C = StepGearbox(P, E, S, In, Dt);
+		StepGearbox(P, E, S, In, Dt);
+		TestTrue(TEXT("grinds once, out of gear"), C.bGrind && S.Grinds == 1 && S.Gear == 0);
+		In.ClutchPedal = 1.0;
+		const FDSGearboxCommand C2 = StepGearbox(P, E, S, In, Dt);
+		TestTrue(TEXT("goes in with the clutch pressed, which carries nothing"), S.Gear == 4 && C2.Links[0].Capacity == 0.0);
+		In.ClutchPedal = 0.0;
+		const FDSGearboxCommand C3 = StepGearbox(P, E, S, In, Dt);
+		TestTrue(*FString::Printf(TEXT("released, it carries its full capacity (%.0f Nm)"), C3.Links[0].Capacity),
+			std::abs(C3.Links[0].Capacity - P.Clutch.Capacity) < 1e-6);
+	}
+	return true;
+}
