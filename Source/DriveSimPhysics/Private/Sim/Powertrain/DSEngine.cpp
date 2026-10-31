@@ -135,9 +135,12 @@ namespace DS
 
 		const double Plate = std::min(std::pow(Pedal, P.PedalExponent), Clamp01(In.ThrottleLimit));
 		const double Area = std::min(1.0, PlateArea(Plate) + Bypass);
-		const double Load = LoadFromArea(P, Area, W);
+		// The plate asks for a load; a lagging turbo may not yet have the boost for it.
+		const double Demand = LoadFromArea(P, Area, W) * std::max(In.LoadGain, 0.0);
+		const double Load = std::min(Demand, std::max(In.LoadLimit, 0.0));
 		Out.Plate = Plate;
 		Out.Load = Load;
+		Out.DemandLoad = Demand;
 
 		// Overrun fuel cut on a closed pedal; fuel returns as the engine nears idle.
 		if (Pedal > 0.0 || W < P.OverrunResumeSpeed) { N.bOverrunCut = false; }
@@ -163,7 +166,7 @@ namespace DS
 		const double Indicated = Charge * Spark;
 		const double Enrich = 1.0 + P.EnrichMax * Clamp01((Load - P.EnrichStartLoad) / std::max(1.0 - P.EnrichStartLoad, 1e-9));
 		Out.FuelFlow = std::max(Charge * W, 0.0) / (P.IndicatedEfficiency * P.FuelHeatingValue) * Enrich;
-		const double Pumping = P.PumpingTorque * (1.0 - Load) * std::min(1.0, std::abs(W) / 5.0) * (W < 0.0 ? -1.0 : 1.0);
+		const double Pumping = P.PumpingTorque * std::max(1.0 - Load, 0.0) * std::min(1.0, std::abs(W) / 5.0) * (W < 0.0 ? -1.0 : 1.0);
 		const double Accessory = In.AccessoryLoad * std::min(1.0, std::abs(W) / 5.0);
 		Out.Torque = Indicated - Friction - Pumping - Accessory + Starter;
 

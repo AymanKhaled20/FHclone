@@ -24,6 +24,8 @@ DS::FDSVehicleSpec UDSVehicleDefinition::ToSpec() const
 	S.EngineCurveNm.assign(EngineCurveNm.GetData(), EngineCurveNm.GetData() + EngineCurveNm.Num());
 	S.EngineDisplacement = EngineDisplacement;
 	S.EngineMaxRpm = EngineMaxRpm;
+	S.BoostCurveRpm.assign(BoostCurveRpm.GetData(), BoostCurveRpm.GetData() + BoostCurveRpm.Num());
+	S.BoostCurveBar.assign(BoostCurveBar.GetData(), BoostCurveBar.GetData() + BoostCurveBar.Num());
 	S.GearRatios.assign(GearRatios.GetData(), GearRatios.GetData() + GearRatios.Num());
 	S.FinalDrive = FinalDrive;
 	S.DrivelineEfficiency = DrivelineEfficiency;

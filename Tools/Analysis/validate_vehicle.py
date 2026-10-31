@@ -51,12 +51,13 @@ UNITS = {
     "kg*m2": ("inertia", 1.0),
     "m2": ("area", 1.0),
     "rad": ("angle", 1.0), "deg": ("angle", math.pi / 180.0),
+    "Pa": ("pressure", 1.0), "kPa": ("pressure", 1e3), "bar": ("pressure", 1e5), "psi": ("pressure", 6894.757293168),
     "m3/m": ("fuel_consumption", 1.0), "l/100km": ("fuel_consumption", 1e-8), "mpg": ("fuel_consumption", None),
 }
 SI_UNIT = {"length": "m", "mass": "kg", "volume": "m3", "power": "W", "torque": "Nm", "angular_speed": "rad/s",
            "speed": "m/s", "time": "s", "acceleration": "m/s2", "force": "N", "force_per_speed": "N*s/m",
            "force_per_speed2": "N*s2/m2", "ratio": "1", "count": "count", "inertia": "kg*m2", "area": "m2",
-           "angle": "rad", "fuel_consumption": "m3/m"}
+           "angle": "rad", "fuel_consumption": "m3/m", "pressure": "Pa"}
 
 
 def to_si(value: float, unit: str) -> float:
@@ -295,6 +296,9 @@ def sim_params(v: dict) -> dict:
         "engine_curve_nm": [float(y) for y in e["torque_curve"]["y"]],
         "engine_displacement": si(e["displacement"]),
         "engine_max_rpm": si(e["max_rpm"]) * 60.0 / (2.0 * math.pi),
+        # Steady full-load boost, gauge: rpm against bar, as the turbo model takes it.
+        "boost_curve_rpm": [float(x) for x in e["boost_curve"]["x"]] if "boost_curve" in e else [],
+        "boost_curve_bar": [to_si(y, e["boost_curve"]["y_unit"]) / 1e5 for y in e["boost_curve"]["y"]] if "boost_curve" in e else [],
         "gear_ratios": [float(x) for x in si(t["gear_ratios"])],
         "final_drive": final_drive,
         "driveline_efficiency": eff,

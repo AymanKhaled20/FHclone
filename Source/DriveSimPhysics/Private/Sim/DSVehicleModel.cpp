@@ -271,7 +271,7 @@ namespace DS
 		State.FuelFlow = 0.0;
 		if (Params.HasEngine() && NumDriven > 0)
 		{
-			const FDSEngineBridgeOutput Bridge = StepEngineBridge(Params.Engine, Params.Transmission, State.Engine, Inputs.Throttle,
+			const FDSEngineBridgeOutput Bridge = StepEngineBridge(Params.Engine, Params.Turbo, Params.Transmission, State.Engine, Inputs.Throttle,
 				Inputs.Gear, DrivenOmega / NumDriven, AxleTorque, State.FuelSupply, Dt);
 			State.FuelFlow = Bridge.FuelFlow;
 			AxleTorque *= Bridge.TorqueScale;

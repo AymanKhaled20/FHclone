@@ -81,6 +81,7 @@ namespace DS
 			E.DisplacementM3 = S.EngineDisplacement;
 			E.MaxRpm = S.EngineMaxRpm;
 			P.Engine = MakeEngineParams(E);
+			if (!S.BoostCurveRpm.empty()) { P.Turbo = MakeTurboParams(S.BoostCurveRpm, S.BoostCurveBar); }
 			P.Transmission.GearRatios = S.GearRatios;
 			P.Transmission.FinalDrive = S.FinalDrive;
 			P.Transmission.Efficiency = S.DrivelineEfficiency;
@@ -170,6 +171,7 @@ namespace DS
 		if (!P.Engine.CurveSpeed.empty())
 		{
 			if (const char* Engine = CheckEngineParams(P.Engine); *Engine) { Fail(E, "engine: %s", Engine); }
+			if (const char* Turbo = CheckTurboParams(P.Turbo); *Turbo) { Fail(E, "turbo: %s", Turbo); }
 			const FDSTransmissionParams& T = P.Transmission;
 			if (T.GearRatios.empty() || !(T.FinalDrive > 0.0)) { Fail(E, "an engine needs gear ratios and a final drive"); }
 			for (size_t i = 1; i < T.GearRatios.size(); ++i)

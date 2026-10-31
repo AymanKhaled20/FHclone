@@ -1,6 +1,6 @@
 # Phase 4: Powertrain & fuel
 
-**Status:** 🚧 4.1 engine and 4.2 fuel merged (the engine runs behind the placeholder drive until 4.4/4.6; play-tested 2026-10-20) · **Depends on:** Phases 2, 3 · **Unlocks:** Phases 6, 7, 13
+**Status:** 🚧 4.1 engine and 4.2 fuel merged (the engine runs behind the placeholder drive until 4.4/4.6; play-tested 2026-10-20); 4.3 turbo built · **Depends on:** Phases 2, 3 · **Unlocks:** Phases 6, 7, 13
 
 ## Goal
 A physically correct powertrain from crank to contact patch for the 992 Carrera:
@@ -76,6 +76,13 @@ It's solved stably at 2 kHz. Equations go in `Docs/Physics/04-powertrain.md`.
 - Full throttle step at 2,000 rpm in 3rd: time to 90 % boost lies in the plausible band (⚠ about 0.5–1.0 s) and is visibly slower than at 4,500 rpm.
 - Steady boost equals the target ±0.02 bar.
 - A blow-off event fires on a lift above 0.3 bar.
+
+**As built** (Docs/Physics/07-turbo.md):
+- No boost figure is published for the 992.2. The boost map is a ⚠ estimate, with a 0.9 bar plateau from the 991.2 Carrera's stock peak (COBB tuning guide), and it lives in the vehicle data (`engine.boost_curve`).
+- Instead of a torque multiplier, the turbo caps the engine's load: L_actual = min(L, (1 + p)/(1 + p_full)). Below atmospheric demand there's no lag, and at steady boost the torque is exactly the curve.
+- The spool time constant τ_ref = 0.2 s is a ⚠ estimate, giving 0.87 s to 90 % boost at 2000 rpm and 0.39 s at 4500 rpm.
+- Until 4.6, the bridge scales the placeholder drive by the boost-limited torque share, so the lag is felt in the car (DriveSim.Sim.Turbo).
+- Overboost is built and tested, but nothing switches it on until the drive modes (Phase 12).
 
 ## 4.4 `feat/phys-clutch-gearbox`
 **Clutch (each clutch of the DCT, plus the single clutch for manual mode)**

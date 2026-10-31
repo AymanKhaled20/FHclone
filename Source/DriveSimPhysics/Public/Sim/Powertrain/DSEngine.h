@@ -86,6 +86,8 @@ namespace DS
 		double SparkCut = 0.0;         // ECU torque cut request, 0..1 (TCS, upshift)
 		FNewtonMetres AccessoryLoad = 0.0; // alternator, A/C: taken off the crank
 		double FuelSupply = 1.0;       // from the tank (FDSFuelSupply): below 0.5 the injectors get nothing
+		double LoadGain = 1.0;         // turbo overboost: the plate's load times this (DSTurbo.h)
+		double LoadLimit = 1e9;        // the most charge the turbo's current boost allows (BoostLoadLimit); none by default
 	};
 
 	struct FDSEngineState
@@ -104,7 +106,8 @@ namespace DS
 	struct FDSEngineOutput
 	{
 		FNewtonMetres Torque = 0.0;    // net at the crank, after losses and accessories
-		double Load = 0.0;             // manifold pressure ratio
+		double Load = 0.0;             // manifold pressure ratio, after the turbo's limit
+		double DemandLoad = 0.0;       // what the plate asks for (the turbo's target follows it)
 		double Plate = 0.0;            // plate opening the pedal and idle valve give
 		bool bFuelCut = false;         // limiter cut this step: audio's bounce stutter
 		bool bStalled = false;         // stalled this step

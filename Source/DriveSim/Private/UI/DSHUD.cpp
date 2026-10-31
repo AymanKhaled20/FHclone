@@ -6,6 +6,8 @@
 #include "Engine/Font.h"
 #include "CanvasItem.h"
 
+#include <algorithm>
+
 FDSHudReadout MakeHudReadout(const UDSVehicleSimComponent& Sim)
 {
 	const DS::FDSVehicleState& S = Sim.GetState();
@@ -16,6 +18,13 @@ FDSHudReadout MakeHudReadout(const UDSVehicleSimComponent& Sim)
 	R.Gear = DriverGear < 0 ? TEXT("R") : DriverGear == 0 ? TEXT("N") : FString::FromInt(S.Engine.Gear);
 	R.bEngineRunning = S.Engine.bRunning;
 	R.Rpm = R.bEngineRunning ? FMath::RoundToInt32(S.Engine.Omega * 60.0 / (2.0 * UE_DOUBLE_PI)) : 0;
+	R.bTurbo = DS::HasTurbo(P.Turbo);
+	if (R.bTurbo)
+	{
+		R.Boost = FMath::Max(S.Engine.Turbo.Boost, 0.0);
+		const double Peak = *std::max_element(P.Turbo.BoostBar.begin(), P.Turbo.BoostBar.end());
+		R.BoostFraction = Peak > 0.0 ? FMath::Clamp(R.Boost / Peak, 0.0, 1.0) : 0.0;
+	}
 	R.FuelLitres = S.Fuel.Litres;
 	R.FuelFraction = P.Fuel.TankLitres > 0.0 ? FMath::Clamp(S.Fuel.Litres / P.Fuel.TankLitres, 0.0, 1.0) : 0.0;
 	R.RangeKm = FMath::RoundToInt32(Sim.GetRangeEstimateKm());
@@ -37,7 +46,7 @@ void ADSHUD::DrawHUD()
 	const FLinearColor Panel(0.04f, 0.04f, 0.04f, 0.65f);
 	const FColor Ink(0xfc, 0xfc, 0xfa), Ink2(0xbf, 0xbf, 0xba), Amber(0xed, 0xa1, 0x00);
 
-	const float W = 260.f, H = 150.f, Pad = 14.f;
+	const float W = 260.f, H = R.bTurbo ? 178.f : 150.f, Pad = 14.f;
 	const float X0 = Canvas->ClipX - W - 24.f, Y0 = Canvas->ClipY - H - 24.f;
 	FCanvasTileItem Bg(FVector2D(X0, Y0), FVector2D(W, H), Panel);
 	Bg.BlendMode = SE_BLEND_Translucent;
@@ -54,8 +63,23 @@ void ADSHUD::DrawHUD()
 	Canvas->DrawText(Small, R.bEngineRunning ? FString::Printf(TEXT("%d rpm"), R.Rpm) : FString(TEXT("engine off")),
 		X0 + W - Pad - 80.f, Y0 + Pad + 62.f);
 
+	const float BarW = W - 2.f * Pad, BarH = 10.f;
+	float BarY = Y0 + 102.f;
+
+	// Boost: the turbo's lag shows as the bar filling after the pedal goes down.
+	if (R.bTurbo)
+	{
+		FCanvasTileItem BoostTrack(FVector2D(X0 + Pad + 70.f, BarY), FVector2D(BarW - 70.f, BarH), FLinearColor(1.f, 1.f, 1.f, 0.18f));
+		BoostTrack.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(BoostTrack);
+		FCanvasTileItem BoostFill(FVector2D(X0 + Pad + 70.f, BarY), FVector2D((BarW - 70.f) * static_cast<float>(R.BoostFraction), BarH), FLinearColor(Ink2));
+		Canvas->DrawItem(BoostFill);
+		Canvas->SetDrawColor(Ink2);
+		Canvas->DrawText(Small, FString::Printf(TEXT("%.2f bar"), R.Boost), X0 + Pad, BarY - 4.f);
+		BarY += 28.f;
+	}
+
 	// Fuel bar and range.
-	const float BarY = Y0 + 102.f, BarW = W - 2.f * Pad, BarH = 10.f;
 	const FColor FuelInk = R.bFuelLow || R.bStarving ? Amber : Ink;
 	FCanvasTileItem Track(FVector2D(X0 + Pad, BarY), FVector2D(BarW, BarH), FLinearColor(1.f, 1.f, 1.f, 0.18f));
 	Track.BlendMode = SE_BLEND_Translucent;

@@ -32,6 +32,7 @@ namespace DS
 		std::vector<double> EngineCurveRpm, EngineCurveNm; // full-load brake torque
 		double EngineDisplacement = 0.0;          // m^3
 		double EngineMaxRpm = 0.0;
+		std::vector<double> BoostCurveRpm, BoostCurveBar; // steady full-load boost, gauge; empty: naturally aspirated
 		std::vector<double> GearRatios;
 		double FinalDrive = 0.0;
 		double DrivelineEfficiency = 0.0;

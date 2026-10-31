@@ -249,6 +249,11 @@ namespace DS::Debug
 			Canvas->DrawText(Font, !S.Engine.bRunning ? FString(TEXT("Engine stopped: out of fuel"))
 				: FString::Printf(TEXT("Engine %.0f rpm  gear %d   burning %.1f l/h%s"), S.Engine.Omega * 60.0 / (2.0 * UE_DOUBLE_PI), S.Engine.Gear,
 					Flow * 3600.0, Kmh > 5.0 ? *FString::Printf(TEXT(" = %.1f l/100 km"), Flow / (Kmh / 3.6) * 1e5) : TEXT("")), X0 + Pad, YF + 40.f);
+			if (HasTurbo(P.Turbo))
+			{
+				Canvas->DrawText(Font, FString::Printf(TEXT("Boost %.2f bar  (target %.2f)%s"), S.Engine.Turbo.Boost, S.Engine.BoostTarget,
+					S.Engine.Turbo.bVenting ? TEXT("   BLOW-OFF") : TEXT("")), X0 + Pad, YF + 60.f);
+			}
 		}
 	}
 }
