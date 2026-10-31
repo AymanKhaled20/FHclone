@@ -115,6 +115,7 @@ namespace DS
 		// The engine and gear ratios (empty curve: none). Until 4.6 couples them they only run behind the placeholder
 		// drive (DSEngineBridge.h) to burn fuel.
 		FDSEngineParams Engine;
+		FDSTurboParams Turbo;          // empty boost curve: naturally aspirated
 		FDSTransmissionParams Transmission;
 		bool HasEngine() const { return !Engine.CurveSpeed.empty() && !Transmission.GearRatios.empty(); }
 

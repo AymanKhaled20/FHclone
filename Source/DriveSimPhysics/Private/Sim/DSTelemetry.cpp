@@ -142,6 +142,8 @@ namespace DS
 		// Placeholder drive has no engine: report total wheel torque as the closest analogue.
 		Out[E::EngineTorque] = F(DriveTorqueSum);
 		Out[E::ThrottlePos] = F(S.Inputs.Throttle);
+		Out[E::EngineRpm] = F(S.Engine.Omega * 60.0 / (2.0 * 3.14159265358979323846));
+		Out[E::Boost] = F(S.Engine.Turbo.Boost);
 
 		Out[E::AeroDrag] = F(S.AeroForce.Length());
 		Out[E::FuelMass] = F(S.FuelMassKg);

@@ -58,7 +58,8 @@
         "torque_plateau_end_rpm": {"$ref": "#/$defs/quantity", "x-dimension": "angular_speed", "x-range": [150, 1000]},
         "torque_at_1500_rpm": {"$ref": "#/$defs/quantity", "x-dimension": "torque", "x-range": [50, 1500]},
         "max_rpm": {"$ref": "#/$defs/quantity", "x-dimension": "angular_speed", "x-range": [500, 1400]},
-        "torque_curve": {"$ref": "#/$defs/curve", "x-dimension": ["angular_speed", "torque"]}
+        "torque_curve": {"$ref": "#/$defs/curve", "x-dimension": ["angular_speed", "torque"]},
+        "boost_curve": {"$ref": "#/$defs/curve", "x-dimension": ["angular_speed", "pressure"]}
       }
     },
     "transmission": {

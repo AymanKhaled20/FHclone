@@ -81,6 +81,14 @@
       "kind": "third-party",
       "note": "Only source found for the 992.2 drag coefficient. Not a primary source."
     },
+    "COBB-991.2": {
+      "title": "Porsche 991.2 / 718 Tuning Guide",
+      "publisher": "COBB Tuning",
+      "url": "https://cobbtuning.atlassian.net/wiki/spaces/PRS/pages/1109524490/Porsche+991.2+718+Tuning+Guide",
+      "accessed": "2026-10-31",
+      "kind": "third-party",
+      "note": "Stock peak boost by model: about 13 psi for the 991.2 Carrera, 16 psi for the Carrera S."
+    },
     "DS-EST": {
       "title": "DriveSim engineering estimate",
       "publisher": "DriveSim",
@@ -126,6 +134,13 @@
       "x_unit": "rpm", "y_unit": "Nm",
       "source": "DS-EST", "estimate": true,
       "method": "Published points: 300 Nm at 1500 rpm and 450 Nm from 2000 to 5000 rpm [PAG-PK-2024, PCNA-TD-2025]. 426 Nm at 6500 rpm is 290 kW divided by 6500 rpm. 200 Nm at 1000 rpm and 340 Nm at 7500 rpm are estimates (linear boost build-up; about 8 % power drop to the limiter). Replace with a digitised dyno curve when one is found."
+    },
+    "boost_curve": {
+      "x": [1000, 2000, 5000, 6500, 7500],
+      "y": [0.0, 0.9, 0.9, 0.85, 0.75],
+      "x_unit": "rpm", "y_unit": "bar",
+      "source": "DS-EST", "estimate": true,
+      "method": "Steady full-load boost, gauge. Porsche publishes no boost figure for the 992.2. The 0.9 bar plateau is the 991.2 Carrera's stock peak of about 13 psi [COBB-991.2], an engine of the same size and torque. It follows the torque curve: building from 1000 rpm to the 450 Nm plateau at 2000 rpm, held to 5000 rpm, then easing as the torque falls."
     }
   },
   "transmission": {
@@ -204,6 +219,7 @@
   },
   "gaps": [
     {"field": "engine.torque_curve", "note": "No digitised dyno curve for the 992.2 Carrera yet; the curve is an estimate built from the published points."},
+    {"field": "engine.boost_curve", "note": "No published boost pressure for the 992.2 Carrera; the curve is an estimate from the 991.2 Carrera's stock peak."},
     {"field": "consumption.wltp_phases", "note": "WLTP low, medium, high and extra-high phase values not found; only the combined range."},
     {"field": "performance.braking_100_0", "note": "No instrumented 100-0 km/h test of the 992.2 Carrera found. The 60-0 mph figure is from the Carrera T."},
     {"field": "performance.slalom", "note": "No published slalom or ISO lane-change result for the 992.2 Carrera."},

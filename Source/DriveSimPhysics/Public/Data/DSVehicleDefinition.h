@@ -93,6 +93,12 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Engine", meta = (ToolTip = "rpm, the redline"))
 	double EngineMaxRpm = 0.0;
 
+	UPROPERTY(EditAnywhere, Category = "Engine", meta = (ToolTip = "rpm of each point of the steady full-load boost curve; empty: naturally aspirated"))
+	TArray<double> BoostCurveRpm;
+
+	UPROPERTY(EditAnywhere, Category = "Engine", meta = (ToolTip = "bar gauge, steady full-load boost at each point"))
+	TArray<double> BoostCurveBar;
+
 	UPROPERTY(EditAnywhere, Category = "Transmission", meta = (ToolTip = "1st first"))
 	TArray<double> GearRatios;
 
