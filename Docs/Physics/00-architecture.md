@@ -14,7 +14,13 @@ The vehicle model is our own (tyres, suspension, powertrain, aero). Chaos only i
 - Phase 20 traffic may need one shared callback for many cars. The per-vehicle callback keeps Phase 2 simple.
 - **Game → physics:** every game frame, `TickComponent` (TG_PrePhysics) writes the latest driver inputs, the chassis physics proxy and the world into the producer input. When one frame runs several physics steps, every step reuses that input.
 - **Physics → game:** every step publishes a full `FDSVehicleState` snapshot. `PopOutputData_External` hands it to the game thread once the interpolated results time reaches that step.
-- **Rendering:** Chaos async interpolation smooths the chassis transform. Wheel visuals use the latest snapshot; it is at most 2 ms old, so they aren't interpolated separately.
+- **Rendering:** the meshes and the chase camera hang off a `VisualRoot` that follows `UDSVehicleSimComponent::AdvanceRenderPose`, not the physics body.
+  - **Why:** a frame picks up a varying number of 2 ms steps (5–9 at 50–90 fps), and the body's game-thread transform jumped with them. The original plan relied on Chaos async interpolation, but measured flat out it doesn't smooth the body: the apparent speed jumped 40 % RMS from frame to frame, and visibly worse the faster the car went (fixed 2026-10-20).
+  - **How:** a render clock runs at frame rate. It's held three steps plus 1.5 frames behind the newest published step and nudged toward that target with a 0.5 s time constant. Position is blended and rotation slerped between the two snapshots either side of it. A jump over 10 m between steps counts as a teleport and restarts the clock.
+  - **Wheels:** they use the snapshot nearest the clock.
+  - **Chase camera:** it trails the visual pose with a first-order lag (rate 10/s), solved exactly for a target moving steadily through the frame. The spring arm's own lag was dropped because its result depends on frame length.
+  - **Test:** `DriveSim.Sim.FrameSmoothness` accelerates flat out at random 50–90 fps. Body worst frame-to-frame jump: 1.9 %; camera: 0.0 %.
+  - **Cost:** about 20–30 ms of extra visual latency. Physics and inputs are unaffected.
 
 ## Units at the boundary
 Chaos works in cm, kg and s. The model works in SI. Conversions happen only in the glue:

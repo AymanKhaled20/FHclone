@@ -45,6 +45,14 @@ public:
 	const DS::FDSVehicleState& GetState() const { return LatestState; }
 	bool HasState() const { return bHasState; }
 
+	// Smooth pose for whatever the player sees (meshes, camera). Physics steps at a fixed 2 ms on its own thread and a
+	// frame picks up a varying number of steps, so the raw body jumps by a step's travel from frame to frame. This
+	// advances a render clock by DeltaSeconds, held a little behind the newest step, and blends the two published
+	// poses either side of it. Call once per frame. False until the first state arrives.
+	bool AdvanceRenderPose(float DeltaSeconds, FTransform& OutPose);
+	// The published state nearest the render clock (wheel spin, travel and steer for the meshes).
+	const DS::FDSVehicleState& GetRenderState() const;
+
 	// Every published state, in step order, while bRecordHistory is set (tests, telemetry precursor).
 	const TArray<DS::FDSVehicleState>& GetHistory() const { return History; }
 
@@ -96,6 +104,12 @@ private:
 	DS::FDSVehicleState LatestState;
 	bool bHasState = false;
 	TArray<DS::FDSVehicleState> History;
+
+	// Recent published states for render interpolation, oldest first.
+	TArray<DS::FDSVehicleState> RenderBuffer;
+	double RenderTime = -1.0;      // s of sim time the visuals show; < 0 restarts the clock
+	double SmoothedFrameDt = 1.0 / 60.0;
+	int32 RenderIndex = 0;          // the sample nearest RenderTime
 
 	FDSVehicleSimCallback* Callback = nullptr;
 	std::shared_ptr<DS::FDSTelemetryRing> TelemetryRing;

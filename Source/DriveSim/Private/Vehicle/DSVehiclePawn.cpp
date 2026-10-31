@@ -28,7 +28,9 @@ namespace
 ADSVehiclePawn::ADSVehiclePawn()
 {
 	PrimaryActorTick.bCanEverTick = true;
-	PrimaryActorTick.TickGroup = TG_PostPhysics;
+	// Early in the frame, right after the sim component has pulled the new physics states (prerequisite in
+	// BeginPlay): the visuals are placed before anything that follows them (camera arm, debug draw) ticks.
+	PrimaryActorTick.TickGroup = TG_PrePhysics;
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
@@ -46,8 +48,14 @@ ADSVehiclePawn::ADSVehiclePawn()
 	Chassis->SetHiddenInGame(true);
 	SetRootComponent(Chassis);
 
+	// Attached for the editor and spawning, but placed in world space every frame.
+	VisualRoot = CreateDefaultSubobject<USceneComponent>(TEXT("VisualRoot"));
+	VisualRoot->SetupAttachment(Chassis);
+	VisualRoot->SetUsingAbsoluteLocation(true);
+	VisualRoot->SetUsingAbsoluteRotation(true);
+
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
-	Body->SetupAttachment(Chassis);
+	Body->SetupAttachment(VisualRoot);
 	Body->SetStaticMesh(CubeMesh.Object);
 	Body->SetRelativeScale3D(ToUE(Half) / 50.0); // the engine cube is 100 cm across
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -55,7 +63,7 @@ ADSVehiclePawn::ADSVehiclePawn()
 	for (int32 i = 0; i < DS::NumWheels; ++i)
 	{
 		UStaticMeshComponent* Wheel = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Wheel%d"), i));
-		Wheel->SetupAttachment(Chassis);
+		Wheel->SetupAttachment(VisualRoot);
 		Wheel->SetStaticMesh(CylinderMesh.Object);
 		Wheel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		WheelMeshes[i] = Wheel;
@@ -73,15 +81,19 @@ ADSVehiclePawn::ADSVehiclePawn()
 	Telemetry = CreateDefaultSubobject<UDSTelemetryRecorder>(TEXT("Telemetry"));
 
 	CameraArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
-	CameraArm->SetupAttachment(Chassis);
+	CameraArm->SetupAttachment(VisualRoot);
 	CameraArm->TargetArmLength = 650.f;
 	CameraArm->SocketOffset = FVector(0.f, 0.f, 150.f);
 	CameraArm->SetRelativeRotation(FRotator(-10.f, 0.f, 0.f));
 	CameraArm->bInheritPitch = false;
 	CameraArm->bInheritRoll = false;
-	CameraArm->bEnableCameraLag = true;
+	// Positional lag is done in UpdateChaseCamera instead (frame-rate exact); the arm keeps its rotation lag.
+	CameraArm->bEnableCameraLag = false;
+	CameraArm->SetUsingAbsoluteLocation(true); // chase camera (mode 0) at start
 	CameraArm->bEnableCameraRotationLag = true;
 	CameraArm->CameraRotationLagSpeed = 6.f;
+	CameraArm->bUseCameraLagSubstepping = true;
+	CameraArm->CameraLagMaxTimeStep = 1.f / 200.f;
 	CameraArm->bDoCollisionTest = false;
 
 	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
@@ -91,6 +103,44 @@ ADSVehiclePawn::ADSVehiclePawn()
 	AutoPossessPlayer = EAutoReceiveInput::Disabled;
 }
 
+void ADSVehiclePawn::BeginPlay()
+{
+	Super::BeginPlay();
+	// The camera arm follows the visual pose, so it must tick after this pawn has placed it.
+	CameraArm->PrimaryComponentTick.AddPrerequisite(this, PrimaryActorTick);
+	AddTickPrerequisiteComponent(Sim);
+	VisualRoot->SetWorldTransform(Chassis->GetComponentTransform());
+}
+
+void ADSVehiclePawn::UpdateChaseCamera(float DeltaSeconds)
+{
+	if (CameraMode != 0) { bCameraPivotValid = false; return; }
+	// First-order lag of the arm's pivot behind the car, solved exactly for a target that moves steadily through the
+	// frame: x = T1 - v/k + (x0 - T0 + v/k) e^(-k dt). The engine's own lag blends per update, so its result depends on
+	// the frame length and uneven frames make the camera surge and sag; this is the same at any frame rate.
+	const FVector Target = VisualRoot->GetComponentLocation();
+	const double Dt = DeltaSeconds;
+	if (!bCameraPivotValid || Dt <= 0.0 || FVector::Dist(Target, CameraPivotTarget) > 1000.0)
+	{
+		CameraPivot = Target;
+	}
+	else
+	{
+		const FVector V = (Target - CameraPivotTarget) / Dt;
+		CameraPivot = Target - V / CameraLagRate + (CameraPivot - CameraPivotTarget + V / CameraLagRate) * FMath::Exp(-CameraLagRate * Dt);
+	}
+	CameraPivotTarget = Target;
+	bCameraPivotValid = true;
+	CameraArm->SetWorldLocation(CameraPivot);
+}
+
+void ADSVehiclePawn::UpdateVisualPose(float DeltaSeconds)
+{
+	FTransform Pose;
+	if (!Sim->AdvanceRenderPose(DeltaSeconds, Pose)) { Pose = Chassis->GetComponentTransform(); }
+	VisualRoot->SetWorldLocationAndRotation(Pose.GetLocation(), Pose.GetRotation());
+}
+
 void ADSVehiclePawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -98,12 +148,14 @@ void ADSVehiclePawn::Tick(float DeltaSeconds)
 	{
 		UpdateDriverInputs(DeltaSeconds);
 	}
+	UpdateVisualPose(DeltaSeconds);
 	UpdateWheelVisuals();
 	UpdateCameraMode();
+	UpdateChaseCamera(DeltaSeconds);
 #if ENABLE_DRAW_DEBUG
 	if (CameraMode != 0)
 	{
-		DrawDebugBox(GetWorld(), Chassis->GetComponentLocation(), Chassis->GetScaledBoxExtent(), Chassis->GetComponentQuat(),
+		DrawDebugBox(GetWorld(), VisualRoot->GetComponentLocation(), Chassis->GetScaledBoxExtent(), VisualRoot->GetComponentQuat(),
 			FColor(40, 40, 40), false, -1.f, 0, 1.5f);
 	}
 #endif
@@ -114,7 +166,8 @@ void ADSVehiclePawn::UpdateCameraMode()
 	const int32 Mode = FMath::Clamp(CVarCamera.GetValueOnGameThread(), 0, 3);
 	if (Mode == CameraMode) { return; }
 	CameraMode = Mode;
-	CameraArm->bEnableCameraLag = Mode == 0;
+	// The chase camera's pivot is placed in world space (UpdateChaseCamera); side views ride on the body.
+	CameraArm->SetUsingAbsoluteLocation(Mode == 0);
 	// Side views: the body box is as wide as the track and would hide the wheels; motion blur smears them.
 	Body->SetVisibility(Mode == 0);
 	Camera->PostProcessSettings.bOverride_MotionBlurAmount = Mode != 0;
@@ -194,7 +247,7 @@ void ADSVehiclePawn::UpdateWheelVisuals()
 {
 	if (!Sim->HasState()) { return; }
 	const DS::FDSVehicleParams& P = Sim->GetParams();
-	const DS::FDSVehicleState& S = Sim->GetState();
+	const DS::FDSVehicleState& S = Sim->GetRenderState();
 
 	for (int32 i = 0; i < DS::NumWheels; ++i)
 	{
