@@ -72,6 +72,7 @@ namespace DS
 		FDSTyreGeometry TyreGeometry[2]; // front, rear axle
 		FDSVehicleState State;
 		FVec3d PrevVelocity;
+		FVec3d PrevPosition;
 		bool bHasPrevVelocity = false;
 		FDSContactModel ContactModels[NumWheels];
 		double PrevRoadInput[NumWheels] = {};

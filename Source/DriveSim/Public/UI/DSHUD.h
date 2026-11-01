@@ -12,6 +12,7 @@ struct FDSHudReadout
 	int32 SpeedKmh = 0;
 	FString Gear;            // "1".."8", "N", "R"
 	int32 Rpm = 0;
+	bool bHasEngine = true;
 	bool bEngineRunning = true;
 	bool bTurbo = false;
 	double Boost = 0.0;        // bar gauge

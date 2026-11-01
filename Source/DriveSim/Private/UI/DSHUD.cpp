@@ -21,6 +21,7 @@ FDSHudReadout MakeHudReadout(const UDSVehicleSimComponent& Sim)
 	R.Gear = bPdk && In.bPark ? TEXT("P") : Gear < 0 ? TEXT("R") : Gear == 0 ? TEXT("N") : FString::FromInt(Gear);
 	// PDK on the paddles shows M before the gear.
 	if (bPdk && Gear > 0 && (PT.Gearbox.Mode == DS::EDSGearboxMode::Manual || PT.Gearbox.ManualHold > 0.0)) { R.Gear = TEXT("M") + R.Gear; }
+	R.bHasEngine = PT.bHasEngine;
 	R.bEngineRunning = PT.Engine.bRunning;
 	R.Rpm = R.bEngineRunning ? FMath::RoundToInt32(PT.Engine.Omega * 60.0 / (2.0 * UE_DOUBLE_PI)) : 0;
 	R.bTurbo = DS::HasTurbo(P.Turbo);
@@ -64,9 +65,13 @@ void ADSHUD::DrawHUD()
 	Canvas->DrawText(Small, TEXT("km/h"), X0 + Pad, Y0 + Pad + 62.f);
 	Canvas->SetDrawColor(Ink);
 	Canvas->DrawText(Big, R.Gear, X0 + W - Pad - 40.f * R.Gear.Len(), Y0 + Pad, 2.f, 2.f);
-	Canvas->SetDrawColor(R.bEngineRunning ? Ink2 : Amber);
-	Canvas->DrawText(Small, R.bEngineRunning ? FString::Printf(TEXT("%d rpm"), R.Rpm) : FString(TEXT("engine off")),
-		X0 + W - Pad - 80.f, Y0 + Pad + 62.f);
+	// (A car on the placeholder drive has no engine to report.)
+	if (R.bHasEngine)
+	{
+		Canvas->SetDrawColor(R.bEngineRunning ? Ink2 : Amber);
+		Canvas->DrawText(Small, R.bEngineRunning ? FString::Printf(TEXT("%d rpm"), R.Rpm) : FString(TEXT("engine off")),
+			X0 + W - Pad - 80.f, Y0 + Pad + 62.f);
+	}
 
 	const float BarW = W - 2.f * Pad, BarH = 10.f;
 	float BarY = Y0 + 102.f;
