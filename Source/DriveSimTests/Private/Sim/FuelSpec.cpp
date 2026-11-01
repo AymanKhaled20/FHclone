@@ -80,7 +80,8 @@ void FDSFuelSpec::Define()
 
 		Sim->Refuel(20.0);
 		Sim->Refuel(100.0);
-		TW->Tick(FrameDt);
+		// The edit makes a round trip through the async physics thread, which can take more than a frame or two.
+		for (int32 i = 0; i < 30 && Sim->GetFuelLitres() == 0.0; ++i) { TW->Tick(FrameDt); }
 		TW->Tick(FrameDt);
 		TestTrue(*FString::Printf(TEXT("two pump stops fill to the brim, no further (%.2f l)"), Sim->GetFuelLitres()), std::abs(Sim->GetFuelLitres() - P.Fuel.TankLitres) < 1e-6);
 	});

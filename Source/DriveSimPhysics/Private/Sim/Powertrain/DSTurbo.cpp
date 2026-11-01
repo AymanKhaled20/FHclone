@@ -66,6 +66,7 @@ namespace DS
 		FDSTurboOutput Out;
 		if (!HasTurbo(P)) { S = FDSTurboState(); return Out; }
 		const double Full = FullLoadBoost(P, W);
+		const double PeakBoost = std::max(*std::max_element(P.BoostBar.begin(), P.BoostBar.end()), 1e-6);
 		// The wastegate holds the boost the plate asks for, never more than the steady map (plus any overboost).
 		const double Gain = OverboostGain(P, S, W, bOverboost);
 		Out.Target = std::clamp(std::max(DemandLoad, 0.0) * (1.0 + Full) - 1.0, 0.0, (1.0 + Full) * Gain - 1.0);
@@ -80,8 +81,7 @@ namespace DS
 		else if (S.Boost <= Out.Target + 0.05) { S.bVenting = false; }
 		if (S.bVenting && !bWasVenting)
 		{
-			const double Peak = std::max(FullLoadBoost(P, P.RefSpeed), 1e-6);
-			Out.BlowOff = std::clamp(S.Boost / Peak, 0.0, 1.0);
+			Out.BlowOff = std::clamp(S.Boost / PeakBoost, 0.0, 1.0);
 		}
 
 		double Tau;
@@ -94,7 +94,6 @@ namespace DS
 		// Exact first-order step, stable at any Dt.
 		S.Boost = Out.Target + (S.Boost - Out.Target) * std::exp(-Dt / Tau);
 
-		const double PeakBoost = std::max(*std::max_element(P.BoostBar.begin(), P.BoostBar.end()), 1e-6);
 		Out.ShaftSpeed = std::sqrt(std::clamp(S.Boost / PeakBoost, 0.0, 1.5));
 		return Out;
 	}

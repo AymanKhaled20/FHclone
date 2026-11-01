@@ -203,8 +203,12 @@ namespace DS
 
 		const FDSChassisState& Chassis = State.Chassis;
 		State.Inputs = Inputs;
+		// A teleport (the body far from where the last step's speed could take it) is not an acceleration: it would
+		// kick the fuel's point mass and the starvation timers.
+		if (bHasPrevVelocity && (Chassis.Position - PrevPosition).Length() > 1.0 + 2.0 * PrevVelocity.Length() * Dt) { bHasPrevVelocity = false; }
 		State.ChassisAcceleration = bHasPrevVelocity ? (Chassis.LinearVelocity - PrevVelocity) / Dt : FVec3d();
 		PrevVelocity = Chassis.LinearVelocity;
+		PrevPosition = Chassis.Position;
 		bHasPrevVelocity = true;
 		const FVec3d Up = Chassis.Rotation.Rotate({ 0.0, 0.0, 1.0 });
 		const FVec3d BodyForward = Chassis.Rotation.Rotate({ 1.0, 0.0, 0.0 });

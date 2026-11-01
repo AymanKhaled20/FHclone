@@ -170,9 +170,11 @@ namespace DS
 		const double Accessory = In.AccessoryLoad * std::min(1.0, std::abs(W) / 5.0);
 		Out.Torque = Indicated - Friction - Pumping - Accessory + Starter;
 
-		// Stall: once it has run up to idle, an engine pulled below the stall speed dies.
+		// Stall: once it has run up to idle, an engine pulled below the stall speed dies. One that has only just fired
+		// dies too if a clutch drags it back below half its firing speed before it runs up (else it would sit
+		// "running" at 0 rpm with the starter locked out).
 		if (N.bRunning && W >= 0.9 * P.IdleSpeed) { N.bRunUp = true; }
-		if (N.bRunning && N.bRunUp && W < P.StallSpeed) { N.bRunning = false; N.bRunUp = false; Out.bStalled = true; }
+		if (N.bRunning && W < (N.bRunUp ? P.StallSpeed : 0.5 * P.FireSpeed)) { N.bRunning = false; N.bRunUp = false; Out.bStalled = true; }
 
 		if (W > P.OverRevSpeed) { N.PeakOverRev = std::max(S.PeakOverRev, W); }
 		return Out;

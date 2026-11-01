@@ -397,6 +397,8 @@ void UDSVehicleSimComponent::PullOutputs()
 			RenderTime = -1.0;
 		}
 		RenderBuffer.Add(Out->State);
+		// Only a few steps behind the newest are ever drawn; cap it for an owner that never advances the render clock.
+		if (RenderBuffer.Num() > MaxRenderBuffer) { RenderBuffer.RemoveAt(0, RenderBuffer.Num() - MaxRenderBuffer, EAllowShrinking::No); }
 		LatestState = Out->State;
 		bHasState = true;
 		if (bRecordHistory)
@@ -483,9 +485,10 @@ namespace
 				Sim.SetFuelLitres(Litres);
 				const FDSFuelParams& F = Sim.GetParams().Fuel;
 				const double Set = FMath::Clamp(Litres, 0.0, F.TankLitres);
+				DS::FDSFuelState After = Sim.GetState().Fuel;
+				After.Litres = Set;
 				const FString Line = FString::Printf(TEXT("ds.fuel: %.1f l -> %.1f l (%.1f kg of fuel); range at %.1f l/100 km: %.0f km"),
-					Sim.GetFuelLitres(), Set, Set * F.DensityKgPerLitre, AverageLitresPer100Km(F, Sim.GetState().Fuel),
-					Set / (AverageLitresPer100Km(F, Sim.GetState().Fuel) * 1e-2));
+					Sim.GetFuelLitres(), Set, Set * F.DensityKgPerLitre, AverageLitresPer100Km(F, After), RangeEstimate(F, After) * 1e-3);
 				UE_LOG(LogTemp, Display, TEXT("%s"), *Line);
 				if (GEngine) { GEngine->AddOnScreenDebugMessage(-1, 8.f, FColor::White, Line); }
 			});

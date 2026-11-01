@@ -110,6 +110,7 @@ private:
 	double RenderTime = -1.0;      // s of sim time the visuals show; < 0 restarts the clock
 	double SmoothedFrameDt = 1.0 / 60.0;
 	int32 RenderIndex = 0;          // the sample nearest RenderTime
+	static constexpr int32 MaxRenderBuffer = 256; // 0.5 s of steps
 
 	FDSVehicleSimCallback* Callback = nullptr;
 	std::shared_ptr<DS::FDSTelemetryRing> TelemetryRing;

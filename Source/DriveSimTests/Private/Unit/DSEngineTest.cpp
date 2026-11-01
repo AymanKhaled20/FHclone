@@ -222,6 +222,16 @@ bool FDSEngineIdleTest::RunTest(const FString& Parameters)
 		for (int i = 0; i < static_cast<int>(3.0 / Dt); ++i) { StepEngine(P, S, Pedal(1.0), 0.0, Dt); }
 		TestTrue(TEXT("a stalled engine gives no drive and runs down"), S.Omega < 1.0);
 	}
+
+	// Just fired, not yet up to idle, and a clutch drags it down: it stalls rather than sit "running" at 0 rpm,
+	// so the starter can crank it again.
+	{
+		FDSEngineState S = Running(250.0);
+		S.bRunUp = false;
+		bool bStalled = false;
+		for (int i = 0; i < static_cast<int>(0.5 / Dt); ++i) { bStalled = StepEngine(P, S, Pedal(0.0), 300.0, Dt).bStalled || bStalled; }
+		TestTrue(*FString::Printf(TEXT("a freshly fired engine dragged down stalls (%.0f rpm)"), RadSToRpm(S.Omega)), bStalled && !S.bRunning);
+	}
 	return true;
 }
 
