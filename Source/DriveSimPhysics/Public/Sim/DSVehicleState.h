@@ -6,6 +6,7 @@
 #include "Sim/DSMath.h"
 #include "Sim/DSVehicleInputs.h"
 #include "Sim/DSVehicleParams.h"
+#include "Sim/Powertrain/DSPowertrain.h"
 
 #include <cstdint>
 
@@ -80,6 +81,6 @@ namespace DS
 		FDSFuelState Fuel;
 		FDSFuelSupply FuelSupply;   // what the tank gives the engine next step
 		double FuelFlow = 0.0;      // kg/s drawn this step
-		FDSEngineBridgeState Engine; // speed, gear and pedal of the engine behind the placeholder drive
+		FDSPowertrainState Powertrain; // engine, turbo, clutches and gearbox
 	};
 }

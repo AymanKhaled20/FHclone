@@ -21,6 +21,9 @@ namespace
 	constexpr double CmPerM = 100.0;
 	FVector ToUE(const DS::FVec3d& V) { return FVector(V.X, V.Y, V.Z) * CmPerM; }
 
+	TAutoConsoleVariable<int32> CVarGearbox(TEXT("ds.gearbox"), 0,
+		TEXT("Gearbox: 0 PDK automatic (paddles take over for a few seconds), 1 PDK on the paddles, 2 H-pattern with a clutch pedal (M toggles 0 and 1)"));
+
 	TAutoConsoleVariable<int32> CVarCamera(TEXT("ds.cam"), 0,
 		TEXT("Vehicle camera: 0 chase, 1 side view (right), 2 close on the front-right wheel, 3 close on the rear-right wheel. Side views show the body as a wireframe so the wheels are visible."));
 }
@@ -229,16 +232,41 @@ void ADSVehiclePawn::UpdateDriverInputs(float DeltaSeconds)
 	const float Up = FMath::Max(bKeyUp ? 1.f : 0.f, PadUp);
 	const float Down = FMath::Max(bKeyDown ? 1.f : 0.f, PadDown);
 
-	// Arcade-style reverse: hold brake at a standstill to back up, throttle at a standstill to go forward.
+	// Gearbox: E/Q or the bumpers are the paddles, M toggles automatic and paddles. The H-pattern (ds.gearbox 2)
+	// takes 1-8, 0 for neutral and R on the keyboard, with Left Shift as the clutch pedal.
+	// (M leaves the H-pattern alone: a wheel user must not lose the lever to a stray key.)
+	if (PC->WasInputKeyJustPressed(EKeys::M) && CVarGearbox.GetValueOnGameThread() != 2)
+	{
+		CVarGearbox->Set(CVarGearbox.GetValueOnGameThread() == 1 ? 0 : 1, ECVF_SetByConsole);
+	}
+	const int32 Mode = FMath::Clamp(CVarGearbox.GetValueOnGameThread(), 0, 2);
+	if (PC->WasInputKeyJustPressed(EKeys::E) || PC->WasInputKeyJustPressed(EKeys::Gamepad_RightShoulder)) { ++ShiftUps; }
+	if (PC->WasInputKeyJustPressed(EKeys::Q) || PC->WasInputKeyJustPressed(EKeys::Gamepad_LeftShoulder)) { ++ShiftDowns; }
+	const FKey LeverKeys[] = { EKeys::Zero, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight };
+	for (int32 k = 0; k < UE_ARRAY_COUNT(LeverKeys); ++k)
+	{
+		if (PC->WasInputKeyJustPressed(LeverKeys[k])) { HGear = k; }
+	}
+	if (PC->WasInputKeyJustPressed(EKeys::R)) { HGear = -1; }
+	// The keyboard clutch goes down quickly and comes up over about 0.4 s, so a launch is possible.
+	const float ClutchTarget = PC->IsInputKeyDown(EKeys::LeftShift) ? 1.f : 0.f;
+	ClutchSmoothed = FMath::FInterpConstantTo(ClutchSmoothed, ClutchTarget, DeltaSeconds, ClutchTarget > ClutchSmoothed ? 8.f : 2.5f);
+
+	// Arcade-style reverse on the PDK: hold brake at a standstill to back up, throttle at a standstill to go forward.
 	const bool bStopped = FMath::Abs(ForwardSpeed) < 0.5;
 	if (bStopped && Down > 0.1f && Up <= 0.1f) { Gear = -1; }
 	if (bStopped && Up > 0.1f && Down <= 0.1f) { Gear = 1; }
+	const bool bReversing = Mode != 2 && Gear < 0;
 
 	DS::FDSVehicleInputs In;
-	In.Gear = Gear;
+	In.GearboxMode = static_cast<uint8>(Mode);
+	In.Gear = Mode == 2 ? HGear : Gear;
+	In.ShiftUps = ShiftUps;
+	In.ShiftDowns = ShiftDowns;
+	In.Clutch = Mode == 2 ? ClutchSmoothed : 0.0;
 	In.Steer = FMath::Clamp(SteerSmoothed + PadSteerSmoothed, -1.f, 1.f);
-	In.Throttle = Gear > 0 ? Up : Down;
-	In.Brake = Gear > 0 ? Down : Up;
+	In.Throttle = bReversing ? Down : Up;
+	In.Brake = bReversing ? Up : Down;
 	In.Handbrake = PC->IsInputKeyDown(EKeys::SpaceBar) || PC->IsInputKeyDown(EKeys::Gamepad_FaceButton_Bottom) ? 1.0 : 0.0;
 	Sim->SetDriverInputs(In);
 }

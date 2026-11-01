@@ -56,9 +56,10 @@ On a lift that leaves the charge more than 0.3 bar above what the plate now want
 - A full-boost lift vents below 0.1 bar in 0.11 s. A lift from under 0.3 bar makes no blow-off.
 - `TurboShaft`, √(p / peak), is the normalised turbine speed for the spool whistle.
 
-## In the car (until 4.6)
+## In the car
 
-The bridge (`06-fuel.md`) finds the pedal that gives the placeholder drive's torque with the boost fully spooled. It then evaluates the engine on the boost it has now, and scales the drive by the ratio, so the lag is felt through the wheels.
+Since 4.4 the engine drives the car through the clutch and gearbox (`08-clutch-gearbox.md`), so the boost-limited torque is what reaches the wheels.
 
-- **Measured** (`DriveSim.Sim.Turbo`): flooring it from a 77 km/h cruise (5th, no boost) gives 3.2 m/s² straight away and 5.5 m/s² a second later, at 0.9 bar in 3rd. The lift that follows blows off once.
+- **Measured** (`DriveSim.Sim.Turbo`): flooring it from a 77 km/h cruise (5th, no boost), with the gear held on the paddles so a kick-down doesn't hide the lag, gives 0.27 m/s² straight away and 2.35 m/s² a second later, at 0.89 bar. The lift that follows blows off once.
+- **Built in 4.3** (with the engine bridge): 3.2 m/s² at once and 5.5 m/s² after a second, at 0.9 bar in 3rd. That run let the gearbox kick down.
 - **Shown:** the debug overlay shows boost against target and "BLOW-OFF". The HUD has a boost bar, and the telemetry fills its `Boost` and `EngineRpm` channels.

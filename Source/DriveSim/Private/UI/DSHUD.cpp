@@ -14,14 +14,19 @@ FDSHudReadout MakeHudReadout(const UDSVehicleSimComponent& Sim)
 	const DS::FDSVehicleParams& P = Sim.GetParams();
 	FDSHudReadout R;
 	R.SpeedKmh = FMath::RoundToInt32(S.Chassis.LinearVelocity.Length() * 3.6);
-	const int DriverGear = Sim.GetDriverInputs().Gear;
-	R.Gear = DriverGear < 0 ? TEXT("R") : DriverGear == 0 ? TEXT("N") : FString::FromInt(S.Engine.Gear);
-	R.bEngineRunning = S.Engine.bRunning;
-	R.Rpm = R.bEngineRunning ? FMath::RoundToInt32(S.Engine.Omega * 60.0 / (2.0 * UE_DOUBLE_PI)) : 0;
+	const DS::FDSPowertrainState& PT = S.Powertrain;
+	const DS::FDSVehicleInputs& In = Sim.GetDriverInputs();
+	const int Gear = PT.Gearbox.Gear;
+	const bool bPdk = In.GearboxMode != static_cast<uint8>(DS::EDSGearboxMode::HPattern);
+	R.Gear = bPdk && In.bPark ? TEXT("P") : Gear < 0 ? TEXT("R") : Gear == 0 ? TEXT("N") : FString::FromInt(Gear);
+	// PDK on the paddles shows M before the gear.
+	if (bPdk && Gear > 0 && (PT.Gearbox.Mode == DS::EDSGearboxMode::Manual || PT.Gearbox.ManualHold > 0.0)) { R.Gear = TEXT("M") + R.Gear; }
+	R.bEngineRunning = PT.Engine.bRunning;
+	R.Rpm = R.bEngineRunning ? FMath::RoundToInt32(PT.Engine.Omega * 60.0 / (2.0 * UE_DOUBLE_PI)) : 0;
 	R.bTurbo = DS::HasTurbo(P.Turbo);
 	if (R.bTurbo)
 	{
-		R.Boost = FMath::Max(S.Engine.Turbo.Boost, 0.0);
+		R.Boost = FMath::Max(PT.Turbo.Boost, 0.0);
 		const double Peak = *std::max_element(P.Turbo.BoostBar.begin(), P.Turbo.BoostBar.end());
 		R.BoostFraction = Peak > 0.0 ? FMath::Clamp(R.Boost / Peak, 0.0, 1.0) : 0.0;
 	}
@@ -58,7 +63,7 @@ void ADSHUD::DrawHUD()
 	Canvas->SetDrawColor(Ink2);
 	Canvas->DrawText(Small, TEXT("km/h"), X0 + Pad, Y0 + Pad + 62.f);
 	Canvas->SetDrawColor(Ink);
-	Canvas->DrawText(Big, R.Gear, X0 + W - Pad - 40.f, Y0 + Pad, 2.f, 2.f);
+	Canvas->DrawText(Big, R.Gear, X0 + W - Pad - 40.f * R.Gear.Len(), Y0 + Pad, 2.f, 2.f);
 	Canvas->SetDrawColor(R.bEngineRunning ? Ink2 : Amber);
 	Canvas->DrawText(Small, R.bEngineRunning ? FString::Printf(TEXT("%d rpm"), R.Rpm) : FString(TEXT("engine off")),
 		X0 + W - Pad - 80.f, Y0 + Pad + 62.f);

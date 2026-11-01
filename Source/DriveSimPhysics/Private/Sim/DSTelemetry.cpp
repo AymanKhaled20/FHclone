@@ -98,7 +98,7 @@ namespace DS
 		Out[E::Clutch] = F(S.Inputs.Clutch);
 		Out[E::Steer] = F(S.Inputs.Steer);
 		Out[E::Handbrake] = F(S.Inputs.Handbrake);
-		Out[E::Gear] = F(S.Inputs.Gear);
+		Out[E::Gear] = F(S.Powertrain.Gearbox.Gear);
 
 		double DriveTorqueSum = 0.0;
 		for (int w = 0; w < NumWheels; ++w)
@@ -139,11 +139,18 @@ namespace DS
 			DriveTorqueSum += W.DriveTorque;
 		}
 
-		// Placeholder drive has no engine: report total wheel torque as the closest analogue.
-		Out[E::EngineTorque] = F(DriveTorqueSum);
-		Out[E::ThrottlePos] = F(S.Inputs.Throttle);
-		Out[E::EngineRpm] = F(S.Engine.Omega * 60.0 / (2.0 * 3.14159265358979323846));
-		Out[E::Boost] = F(S.Engine.Turbo.Boost);
+		// Cars on the placeholder drive have no engine: their total wheel torque is the closest analogue.
+		const bool bEngine = S.Powertrain.bHasEngine;
+		Out[E::EngineTorque] = F(bEngine ? S.Powertrain.EngineTorque : DriveTorqueSum);
+		Out[E::ThrottlePos] = F(bEngine ? S.Powertrain.Pedal : S.Inputs.Throttle);
+		Out[E::EngineRpm] = F(S.Powertrain.Engine.Omega * 60.0 / (2.0 * 3.14159265358979323846));
+		Out[E::Boost] = F(S.Powertrain.Turbo.Boost);
+		// The clutch carrying the drive: the locked one, else the one slipping hardest.
+		{
+			const FDSPowertrainState& PT = S.Powertrain;
+			const int K = PT.Gearbox.Locked >= 0 ? PT.Gearbox.Locked : (std::abs(PT.ClutchTorque[0]) >= std::abs(PT.ClutchTorque[1]) ? 0 : 1);
+			Out[E::ClutchSlip] = F(PT.Gearbox.Locked >= 0 ? 0.0 : PT.ClutchSlip[K]);
+		}
 
 		Out[E::AeroDrag] = F(S.AeroForce.Length());
 		Out[E::FuelMass] = F(S.FuelMassKg);

@@ -6,7 +6,9 @@
 // the real, cited values from Data/Vehicles/*.json.
 
 #include "Sim/DSMath.h"
-#include "Sim/Powertrain/DSEngineBridge.h"
+#include "Sim/Powertrain/DSEngine.h"
+#include "Sim/Powertrain/DSGearbox.h"
+#include "Sim/Powertrain/DSTurbo.h"
 #include "Sim/Powertrain/DSFuel.h"
 #include "Sim/Tyre/DSContactModel.h"
 #include "Sim/Tyre/DSSurface.h"
@@ -63,7 +65,7 @@ namespace DS
 		double BumpStopRate = 400000.0; // N/m beyond MaxCompression
 	};
 
-	// Placeholder drive: constant torque, power-limited (replaced in Phase 4).
+	// Placeholder drive for cars without an engine: constant torque, power-limited.
 	struct FDSDriveParams
 	{
 		FNewtonMetres MaxWheelTorque = 2400.0; // total at the driven axle
@@ -112,12 +114,11 @@ namespace DS
 		FDSSteeringParams Steering;
 		FDSAeroParams Aero;
 		FDSFuelParams Fuel;
-		// The engine and gear ratios (empty curve: none). Until 4.6 couples them they only run behind the placeholder
-		// drive (DSEngineBridge.h) to burn fuel.
+		// The engine, turbo and gearbox (empty curve: none, and the placeholder drive pushes the car).
 		FDSEngineParams Engine;
 		FDSTurboParams Turbo;          // empty boost curve: naturally aspirated
-		FDSTransmissionParams Transmission;
-		bool HasEngine() const { return !Engine.CurveSpeed.empty() && !Transmission.GearRatios.empty(); }
+		FDSGearboxParams Gearbox;
+		bool HasEngine() const { return !Engine.CurveSpeed.empty() && !Gearbox.GearRatios.empty(); }
 
 		// Box-car stand-in: 2.45 m wheelbase, 1.59/1.56 m track, rear drive.
 		static FDSVehicleParams MakeBoxCar()

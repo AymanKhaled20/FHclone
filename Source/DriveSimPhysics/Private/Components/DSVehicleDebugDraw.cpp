@@ -202,7 +202,7 @@ namespace DS::Debug
 		const float CellW = 210.f, CellH = 116.f, Pad = 8.f;
 		const float X0 = Canvas->ClipX - 2.f * CellW - 3.f * Pad - 16.f, Y0 = 120.f;
 
-		FCanvasTileItem Bg(FVector2D(X0, Y0 - 22.f), FVector2D(2.f * CellW + 3.f * Pad, 2.f * CellH + 3.f * Pad + 22.f + 64.f), Panel);
+		FCanvasTileItem Bg(FVector2D(X0, Y0 - 22.f), FVector2D(2.f * CellW + 3.f * Pad, 2.f * CellH + 3.f * Pad + 22.f + 104.f), Panel);
 		Bg.BlendMode = SE_BLEND_Translucent;
 		Canvas->DrawItem(Bg);
 		Canvas->SetDrawColor(Ink.ToFColor(true));
@@ -246,13 +246,23 @@ namespace DS::Debug
 		{
 			const double Kmh = S.Chassis.LinearVelocity.Length() * 3.6;
 			const double Flow = S.FuelFlow / P.Fuel.DensityKgPerLitre; // l/s
-			Canvas->DrawText(Font, !S.Engine.bRunning ? FString(TEXT("Engine stopped: out of fuel"))
-				: FString::Printf(TEXT("Engine %.0f rpm  gear %d   burning %.1f l/h%s"), S.Engine.Omega * 60.0 / (2.0 * UE_DOUBLE_PI), S.Engine.Gear,
+			const FDSPowertrainState& PT = S.Powertrain;
+			const FDSGearboxState& G = PT.Gearbox;
+			Canvas->DrawText(Font, !PT.Engine.bRunning ? FString(S.FuelSupply.bEmpty ? TEXT("Engine stopped: out of fuel") : TEXT("Engine stopped"))
+				: FString::Printf(TEXT("Engine %.0f rpm  %.0f Nm   burning %.1f l/h%s"), PT.Engine.Omega * 60.0 / (2.0 * UE_DOUBLE_PI), PT.EngineTorque,
 					Flow * 3600.0, Kmh > 5.0 ? *FString::Printf(TEXT(" = %.1f l/100 km"), Flow / (Kmh / 3.6) * 1e5) : TEXT("")), X0 + Pad, YF + 40.f);
+			const TCHAR* Mode = G.Mode == EDSGearboxMode::Auto ? (G.ManualHold > 0.0 ? TEXT("auto, held") : TEXT("auto"))
+				: G.Mode == EDSGearboxMode::Manual ? TEXT("paddles") : TEXT("H-pattern");
+			const FString Clutch = G.Locked >= 0 ? FString(TEXT("locked"))
+				: FString::Printf(TEXT("slip %.0f rpm %.0f Nm"), FMath::Max(FMath::Abs(PT.ClutchSlip[0]) * (PT.ClutchTorque[0] != 0.0),
+					FMath::Abs(PT.ClutchSlip[1]) * (PT.ClutchTorque[1] != 0.0)) * 60.0 / (2.0 * UE_DOUBLE_PI), PT.ClutchTorque[0] + PT.ClutchTorque[1]);
+			Canvas->DrawText(Font, FString::Printf(TEXT("Gear %d%s  %s   clutch %s  %.0f C%s"), G.Gear,
+				G.NextGear != 0 ? *FString::Printf(TEXT(">%d"), G.NextGear) : TEXT(""), Mode, *Clutch,
+				FMath::Max(G.Clutch[0].Temperature, G.Clutch[1].Temperature), G.bGrinding ? TEXT("   GRIND") : TEXT("")), X0 + Pad, YF + 60.f);
 			if (HasTurbo(P.Turbo))
 			{
-				Canvas->DrawText(Font, FString::Printf(TEXT("Boost %.2f bar  (target %.2f)%s"), S.Engine.Turbo.Boost, S.Engine.BoostTarget,
-					S.Engine.Turbo.bVenting ? TEXT("   BLOW-OFF") : TEXT("")), X0 + Pad, YF + 60.f);
+				Canvas->DrawText(Font, FString::Printf(TEXT("Boost %.2f bar  (target %.2f)%s"), PT.Turbo.Boost, PT.BoostTarget,
+					PT.Turbo.bVenting ? TEXT("   BLOW-OFF") : TEXT("")), X0 + Pad, YF + 80.f);
 			}
 		}
 	}

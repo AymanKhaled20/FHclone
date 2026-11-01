@@ -1,6 +1,6 @@
 # Phase 4: Powertrain & fuel
 
-**Status:** 🚧 4.1 engine, 4.2 fuel and 4.3 turbo merged (the engine runs behind the placeholder drive until 4.4/4.6; play-tested 2026-10-20); 4.3 play-tested 2026-10-31 · **Depends on:** Phases 2, 3 · **Unlocks:** Phases 6, 7, 13
+**Status:** 🚧 4.1 engine, 4.2 fuel, 4.3 turbo and 4.4 clutch and gearbox merged (play-tested 2026-10-20, 2026-10-31 and 2026-11-01): the engine now drives the car · **Depends on:** Phases 2, 3 · **Unlocks:** Phases 6, 7, 13
 
 ## Goal
 A physically correct powertrain from crank to contact patch for the 992 Carrera:
@@ -55,7 +55,7 @@ It's solved stably at 2 kHz. Equations go in `Docs/Physics/04-powertrain.md`.
 - Consumption comes from the engine's gross indicated work (η_i 0.39 ⚠, LHV 42.5 MJ/kg, full-load enrichment) rather than a separate BSFC table; the BSFC map falls out of it (best 237 g/kWh).
 - The tank is 63 l (cited for the 992.2), not 64. Its mass is carried as a point mass relative to the 90 % fill already in the kerb mass, through a force on the chassis rather than Chaos mass updates.
 - Porsche doesn't publish per-phase WLTP values, so the per-phase test can't be built. Steady cruise is held below the EPA highway label instead, and a drive-cycle check follows in 4.6. A range at steady 100 km/h isn't comparable with WLTP (a cycle always uses more), so the range test checks the estimate against the driven average.
-- Until 4.6 couples the engine, an engine bridge runs it behind the placeholder drive. It picks gears on the real ratios and burns the fuel the drive's torque costs. Starvation and an empty tank cut the drive. The engine and gearbox data now reach the car through the vehicle definition.
+- Until 4.4 coupled the engine, an engine bridge ran it behind the placeholder drive. It picked gears on the real ratios and burned the fuel the drive's torque cost; starvation and an empty tank cut the drive. The engine and gearbox data now reach the car through the vehicle definition.
 
 **Tests**
 - ~~WLTP cruise consumption is within ±10 % for each phase.~~ Steady 77.7 and 100 km/h use less than the EPA highway label; best BSFC is 225–255 g/kWh; idle uses 0.6–1.5 l/h.
@@ -81,7 +81,7 @@ It's solved stably at 2 kHz. Equations go in `Docs/Physics/04-powertrain.md`.
 - No boost figure is published for the 992.2. The boost map is a ⚠ estimate, with a 0.9 bar plateau from the 991.2 Carrera's stock peak (COBB tuning guide), and it lives in the vehicle data (`engine.boost_curve`).
 - Instead of a torque multiplier, the turbo caps the engine's load: L_actual = min(L, (1 + p)/(1 + p_full)). Below atmospheric demand there's no lag, and at steady boost the torque is exactly the curve.
 - The spool time constant τ_ref = 0.2 s is a ⚠ estimate, giving 0.87 s to 90 % boost at 2000 rpm and 0.39 s at 4500 rpm.
-- Until 4.6, the bridge scales the placeholder drive by the boost-limited torque share, so the lag is felt in the car (DriveSim.Sim.Turbo).
+- Until 4.4, the bridge scaled the placeholder drive by the boost-limited torque share, so the lag was felt in the car (DriveSim.Sim.Turbo).
 - Overboost is built and tested, but nothing switches it on until the drive modes (Phase 12).
 
 ## 4.4 `feat/phys-clutch-gearbox`
@@ -108,6 +108,18 @@ It's solved stably at 2 kHz. Equations go in `Docs/Physics/04-powertrain.md`.
 - The clutch-lock solver shows no chatter over a 60 s idle in gear with the brake held (PDK opens the clutch below creep).
 - Shift time measured from telemetry matches the configured time ±10 ms.
 - A money shift in H-pattern mode sets the over-rev flag; the same request in PDK is refused.
+
+**As built** (Docs/Physics/08-clutch-gearbox.md):
+- The engine now drives the car: engine → clutch → PDK → an even split over the rear wheels (open differential until 4.5, rigid shafts until 4.6). The placeholder drive and the engine bridge are gone; cars without an engine keep the placeholder drive.
+- The clutch coupling is solved in each 2 kHz wheel substep against the driven wheels' linearised response. A locked clutch holds while the torque it needs is within its capacity; a slipping one locks when its slip crosses zero. 60 s idling on the brake: no lock changes.
+- Clutch capacity is a ⚠ estimate (1.6x the peak engine torque, 720 Nm); no plate count or clamp force is published. Heat and fade are ⚠ estimates too.
+- Upshifts: torque phase, then an inertia phase timed to lock at 150 ms (⚠ estimate, Normal mode). Measured 150-152 ms flat out.
+- Downshifts are lifted by a throttle blip; the on-coming clutch may drag the engine only lightly (60 Nm), because a timed drag braked the car at -4.8 m/s^2 on a kick-down. The engine's pull sets their length.
+- Kick-down skips gears but stops one above a gear on the same shaft (not pre-selected). The no-chatter test holds the brake: creep fades out as the brake goes on (gone at 30 %), so a car on the brake has its clutch open.
+- No per-gear speeds are published; each gear's limiter speed matches rpm 2 pi Re / (60 ratio FD) within 2 % (1st to 3rd measured in the car).
+- 0-100 km/h 4.38 s against the published 4.1 s: wheelspin limits the start (no launch control or TCS until Phase 7, open differential until 4.5). 0-200 km/h 14.20 s against 14.1 s.
+- Park lock is in the sim, but no key is bound until the selector arrives in Phase 12. Launch control is Phase 7.
+- Controls until Phase 9: E/Q or the bumpers are the paddles, M toggles automatic and paddles, `ds.gearbox 2` selects the H-pattern (1-8, 0, R, Left Shift for the clutch).
 
 ## 4.5 `feat/phys-differentials`
 Generic `FDSDifferential` with a type enum:

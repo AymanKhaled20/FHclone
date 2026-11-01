@@ -300,6 +300,7 @@ def sim_params(v: dict) -> dict:
         "boost_curve_rpm": [float(x) for x in e["boost_curve"]["x"]] if "boost_curve" in e else [],
         "boost_curve_bar": [to_si(y, e["boost_curve"]["y_unit"]) / 1e5 for y in e["boost_curve"]["y"]] if "boost_curve" in e else [],
         "gear_ratios": [float(x) for x in si(t["gear_ratios"])],
+        "reverse_ratio": si(t["reverse_ratio"]),
         "final_drive": final_drive,
         "driveline_efficiency": eff,
     }

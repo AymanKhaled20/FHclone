@@ -2,7 +2,7 @@
 
 Phase 4.1. Code: `Source/DriveSimPhysics/Public/Sim/Powertrain/DSEngine.h`. Tests: `DriveSim.Unit.Engine.*`.
 
-The engine is a pure function of its state, the driver and ECU inputs, and the crank speed. It returns the net crank torque and its next control state. Nothing drives the car with it yet: the placeholder drive stays until the gearbox (4.4) and the coupled driveline solve (4.6) land. Until then, `StepEngine` integrates the engine on its own, as with an open clutch or on a dyno.
+The engine is a pure function of its state, the driver and ECU inputs, and the crank speed. It returns the net crank torque and its next control state. Since 4.4 it drives the car through the clutch and gearbox: the car evaluates it once per step and the clutch coupling integrates its speed (`08-clutch-gearbox.md`). `StepEngine` integrates it on its own, as with an open clutch or on a dyno.
 
 ## Torque
 

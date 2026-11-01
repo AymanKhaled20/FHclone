@@ -123,14 +123,15 @@ void FDSTyreTransientSpec::Define()
 		ADSVehiclePawn* Car = DS::Test::SpawnCar(TW->Get(), 0.0);
 		Drive(*TW, Car, 2.0, [](const DS::FDSVehicleState&) { return DS::FDSVehicleInputs(); });
 
-		// A gentle speed controller on throttle and brake, like a driver parking.
+		// A gentle speed controller on throttle and brake, like a driver parking. The PDK creeps faster than this,
+		// so the brake holds it back.
 		const double Target = 0.5;
 		Drive(*TW, Car, 20.0, [&](const DS::FDSVehicleState& S)
 		{
 			const double Err = Target - Forward(S, S.Chassis.LinearVelocity);
 			DS::FDSVehicleInputs In;
 			In.Throttle = FMath::Clamp(0.02 + 0.2 * Err, 0.0, 1.0);
-			In.Brake = FMath::Clamp(-0.5 * Err, 0.0, 1.0);
+			In.Brake = FMath::Clamp(-2.0 * Err, 0.0, 1.0);
 			return In;
 		});
 
