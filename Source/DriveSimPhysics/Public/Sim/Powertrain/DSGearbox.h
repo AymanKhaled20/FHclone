@@ -123,13 +123,14 @@ namespace DS
 		FSeconds ManualHold = 0.0;
 		int Locked = -1;             // the clutch locked to the engine (coupling solve), -1 if none
 		FDSClutchState Clutch[2];
-		int ShiftUps = 0, ShiftDowns = 0; // paddle presses already acted on
+		int ShiftUps = 0, ShiftDowns = 0; // paddle presses already acted on (or dropped)
 		bool bParked = false;        // pawl engaged
 		bool bGrinding = false;      // H-pattern: a gear pushed in without the clutch
 		int Grinds = 0;              // grind events so far (audio, Phase 8 wear)
 		int Shifts = 0;              // completed shifts
 		FSeconds LastShiftTime = 0.0; // request to lock of the last completed shift
 		FRadPerSec PrevAxleSpeed = 0.0;
+		bool bHasPrevAxle = false;
 		double AxleAccel = 0.0;      // rad/s^2, filtered
 		EDSGearboxMode Mode = EDSGearboxMode::Auto;
 	};

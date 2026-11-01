@@ -234,7 +234,11 @@ void ADSVehiclePawn::UpdateDriverInputs(float DeltaSeconds)
 
 	// Gearbox: E/Q or the bumpers are the paddles, M toggles automatic and paddles. The H-pattern (ds.gearbox 2)
 	// takes 1-8, 0 for neutral and R on the keyboard, with Left Shift as the clutch pedal.
-	if (PC->WasInputKeyJustPressed(EKeys::M)) { CVarGearbox->Set(CVarGearbox.GetValueOnGameThread() == 1 ? 0 : 1, ECVF_SetByConsole); }
+	// (M leaves the H-pattern alone: a wheel user must not lose the lever to a stray key.)
+	if (PC->WasInputKeyJustPressed(EKeys::M) && CVarGearbox.GetValueOnGameThread() != 2)
+	{
+		CVarGearbox->Set(CVarGearbox.GetValueOnGameThread() == 1 ? 0 : 1, ECVF_SetByConsole);
+	}
 	const int32 Mode = FMath::Clamp(CVarGearbox.GetValueOnGameThread(), 0, 2);
 	if (PC->WasInputKeyJustPressed(EKeys::E) || PC->WasInputKeyJustPressed(EKeys::Gamepad_RightShoulder)) { ++ShiftUps; }
 	if (PC->WasInputKeyJustPressed(EKeys::Q) || PC->WasInputKeyJustPressed(EKeys::Gamepad_LeftShoulder)) { ++ShiftDowns; }

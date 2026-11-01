@@ -36,14 +36,9 @@ namespace DS
 			const double Rk = Links[Locked].Ratio;
 			const double Tj = R.ClutchTorque[j];
 			const double AxleOther = Links[j].Ratio * Tj * Eta(Tj, Efficiency);
-			double Tk = 0.0;
-			for (const double E : { Efficiency, 1.0 / Efficiency })
-			{
-				const double Num = We + H * (Te - Tj) / Ie - Rk * (Axle.Omega0 + Axle.Gain * AxleOther);
-				const double Den = H / Ie + Rk * Rk * Axle.Gain * E;
-				Tk = Num / Den;
-				if ((Tk >= 0.0) == (E == Efficiency)) { break; }
-			}
+			// The denominator is positive, so the torque's sign (and with it the efficiency's direction) is the numerator's.
+			const double Num = We + H * (Te - Tj) / Ie - Rk * (Axle.Omega0 + Axle.Gain * AxleOther);
+			double Tk = Num / (H / Ie + Rk * Rk * Axle.Gain * Eta(Num, Efficiency));
 			if (std::abs(Tk) <= Links[Locked].Capacity) { R.Locked = Locked; }
 			else { Tk = Links[Locked].Capacity * Sign(Tk); }
 			R.ClutchTorque[Locked] = Tk;

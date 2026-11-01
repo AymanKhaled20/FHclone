@@ -35,7 +35,13 @@ namespace DS
 		if (!(P.ReverseRatio > 0.0)) { return "reverse ratio must be positive"; }
 		if (!(P.Efficiency > 0.5 && P.Efficiency <= 1.0)) { return "driveline efficiency must be 0.5-1"; }
 		if (!(P.Clutch.Capacity > 0.0 && P.Clutch.HeatCapacity > 0.0 && P.Clutch.Cooling > 0.0)) { return "clutch capacity, heat capacity and cooling must be positive"; }
-		if (!(P.UpshiftTime > 0.0 && P.DownshiftTime > 0.0 && P.TorquePhaseShare > 0.0 && P.TorquePhaseShare < 1.0)) { return "shift times must be positive"; }
+		if (!(P.UpshiftTime > 0.0 && P.DownshiftTime > 0.0 && P.BlipHorizon > 0.0 && P.MinShiftInterval >= 0.0 && P.ManualHoldTime >= 0.0)) { return "shift times must be positive"; }
+		if (!(P.TorquePhaseShare > 0.0 && P.TorquePhaseShare < 1.0 && P.ReleaseShare > 0.0 && P.ReleaseShare < 1.0 && P.UpshiftSparkCut >= 0.0 && P.UpshiftSparkCut <= 1.0))
+		{
+			return "shift phase shares and the spark cut must be 0-1";
+		}
+		if (!(P.CreepTorque >= 0.0 && P.CreepBrake > 0.0 && P.PullAwayGain > 0.0 && P.DownshiftDrag >= 0.0)) { return "creep brake and pull-away gain must be positive"; }
+		if (!(P.ParkSpeed > 0.0 && P.ParkLockTorque > 0.0)) { return "the park pawl needs a speed and a lock torque"; }
 		if (!(P.BiteStart > P.BiteEnd)) { return "the clutch pedal must bite before it is fully home"; }
 		if (!(P.UpRpmLight > P.DownRpmLight && P.UpRpmFull > P.DownRpmFull)) { return "upshift speeds must be above downshift speeds"; }
 		return "";
@@ -72,21 +78,24 @@ namespace DS
 		const FDSGearboxInputs& In, FSeconds Dt)
 	{
 		const FRadPerSec Wa = In.AxleSpeed;
+		// (The first step has no previous speed: a car spawned moving must not read as a huge acceleration.)
+		if (!S.bHasPrevAxle) { S.PrevAxleSpeed = Wa; S.bHasPrevAxle = true; }
 		S.AxleAccel += ((Wa - S.PrevAxleSpeed) / Dt - S.AxleAccel) * std::min(1.0, Dt / 0.02);
 		S.PrevAxleSpeed = Wa;
 		S.SinceShift += Dt;
 		S.ManualHold = std::max(S.ManualHold - Dt, 0.0);
+		// Paddle presses not yet acted on. A press during a shift waits for it to finish, so a double tap takes two
+		// gears; presses with no gear to shift (park, neutral, reverse, the H-pattern) are dropped.
 		const int Ups = In.ShiftUps - S.ShiftUps;
 		const int Downs = In.ShiftDowns - S.ShiftDowns;
-		S.ShiftUps = In.ShiftUps;
-		S.ShiftDowns = In.ShiftDowns;
+		auto DropPresses = [&] { S.ShiftUps = In.ShiftUps; S.ShiftDowns = In.ShiftDowns; };
 		if (In.Mode != S.Mode)
 		{
 			S.Mode = In.Mode;
 			S.NextGear = 0;
 			S.ManualHold = 0.0;
 		}
-		if (In.Mode == EDSGearboxMode::HPattern) { return StepHPattern(P, S, In); }
+		if (In.Mode == EDSGearboxMode::HPattern) { DropPresses(); return StepHPattern(P, S, In); }
 
 		FDSGearboxCommand C;
 		const int N = NumGears(P);
@@ -100,6 +109,7 @@ namespace DS
 		S.bParked = In.bPark && (S.bParked || std::abs(In.Speed) < P.ParkSpeed);
 		if (In.bPark || In.Selector == 0)
 		{
+			DropPresses();
 			S.Gear = S.NextGear = 0;
 			C.bParkLock = S.bParked;
 			return C;
@@ -118,6 +128,7 @@ namespace DS
 				while (S.Gear < N && RpmIn(P, S.Gear, Wa) > P.DownTargetShare * Up) { ++S.Gear; }
 			}
 		}
+		if (S.Gear <= 0) { DropPresses(); }
 		if (S.Gear == 0) { return C; }
 
 		// A shift is done when the on-coming clutch locks.
@@ -137,10 +148,14 @@ namespace DS
 			int Target = 0;
 			if (Ups > 0 || Downs > 0)
 			{
+				// One press at a time, ups first; the rest wait for this shift to finish.
+				if (Ups > 0) { ++S.ShiftUps; } else { ++S.ShiftDowns; }
 				if (In.Mode == EDSGearboxMode::Auto) { S.ManualHold = P.ManualHoldTime; }
 				const int Want = std::clamp(S.Gear + (Ups > 0 ? 1 : -1), 1, N);
-				// Protection: a downshift that would over-rev the engine is refused.
-				if (Want != S.Gear && RpmIn(P, Want, Wa) <= Limit) { Target = Want; }
+				// Protection: a downshift that would over-rev the engine is refused, and so is an upshift that would
+				// lug it below the anti-lug speed (it would only shift straight back down).
+				const double WantRpm = RpmIn(P, Want, Wa);
+				if (Want != S.Gear && WantRpm <= Limit && (Want < S.Gear || WantRpm >= P.DownRpmLight)) { Target = Want; }
 			}
 			else if (In.Mode == EDSGearboxMode::Auto && S.ManualHold <= 0.0)
 			{
@@ -174,6 +189,9 @@ namespace DS
 		const int K1 = ClutchFor(S.Gear);
 		const double R1 = OverallRatio(P, S.Gear);
 		const FNewtonMetres Te = In.EngineTorque;
+		// Anti-stall: a stopped or stalling engine gets its clutch opened, and a shift in progress is abandoned.
+		const bool bStalling = !In.bEngineRunning || In.EngineSpeed < 0.85 * Idle;
+		if (bStalling) { S.NextGear = 0; }
 		auto Link = [&](int K, double Ratio, FNewtonMetres T) { C.Links[K] = { Ratio, std::clamp(T, 0.0, Cmax) * ClutchFade(P.Clutch, S.Clutch[K]) }; };
 
 		if (S.NextGear == 0)
@@ -183,7 +201,7 @@ namespace DS
 			// on the brake, and open before the engine stalls.
 			const FRadPerSec PullAway = Idle + Clamp(In.Pedal, 0.0, 1.0) * (RpmToRadS(P.PullAwayRpmFull) - Idle);
 			double T = Cmax;
-			if (!In.bEngineRunning || In.EngineSpeed < 0.85 * Idle) { T = 0.0; }
+			if (bStalling) { T = 0.0; }
 			else if (R1 * Wa < PullAway)
 			{
 				// Creep fades out as the brake goes on, so a car held on the brake has its clutch open.

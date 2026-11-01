@@ -8,6 +8,7 @@ namespace DS
 	FDSPowertrainState MakeRunningPowertrain(const FDSEngineParams& Engine)
 	{
 		FDSPowertrainState S;
+		S.bHasEngine = true;
 		S.Engine.Omega = Engine.IdleSpeed;
 		S.Engine.bRunning = true;
 		S.Engine.bRunUp = true;

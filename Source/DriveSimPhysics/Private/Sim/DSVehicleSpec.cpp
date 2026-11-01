@@ -84,8 +84,9 @@ namespace DS
 			E.MaxRpm = S.EngineMaxRpm;
 			P.Engine = MakeEngineParams(E);
 			if (!S.BoostCurveRpm.empty()) { P.Turbo = MakeTurboParams(S.BoostCurveRpm, S.BoostCurveBar); }
+			// (An empty torque curve gives no clutch capacity, which the checks report.)
 			P.Gearbox = MakeGearboxParams(S.GearRatios, S.ReverseRatio, S.FinalDrive, S.DrivelineEfficiency,
-				*std::max_element(S.EngineCurveNm.begin(), S.EngineCurveNm.end()));
+				S.EngineCurveNm.empty() ? 0.0 : *std::max_element(S.EngineCurveNm.begin(), S.EngineCurveNm.end()));
 		}
 		// Estimate: the 992's tank sits under the front luggage floor; no published position, so centred on the front axle
 		// line, 0.30 m above the ground.

@@ -140,9 +140,9 @@ namespace DS
 		}
 
 		// Cars on the placeholder drive have no engine: their total wheel torque is the closest analogue.
-		const bool bEngine = S.Powertrain.Engine.Omega > 0.0 || S.Powertrain.Engine.bRunning;
+		const bool bEngine = S.Powertrain.bHasEngine;
 		Out[E::EngineTorque] = F(bEngine ? S.Powertrain.EngineTorque : DriveTorqueSum);
-		Out[E::ThrottlePos] = F(S.Powertrain.Pedal);
+		Out[E::ThrottlePos] = F(bEngine ? S.Powertrain.Pedal : S.Inputs.Throttle);
 		Out[E::EngineRpm] = F(S.Powertrain.Engine.Omega * 60.0 / (2.0 * 3.14159265358979323846));
 		Out[E::Boost] = F(S.Powertrain.Turbo.Boost);
 		// The clutch carrying the drive: the locked one, else the one slipping hardest.

@@ -20,6 +20,7 @@ namespace DS
 {
 	struct FDSPowertrainState
 	{
+		bool bHasEngine = false;     // false on cars that run the placeholder drive
 		FDSEngineState Engine;
 		FDSTurboState Turbo;
 		FDSGearboxState Gearbox;

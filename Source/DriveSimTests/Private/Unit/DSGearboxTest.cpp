@@ -195,6 +195,61 @@ bool FDSGearboxLogicTest::RunTest(const FString&)
 		StepGearbox(P, E, S, In, Dt);
 		TestEqual(TEXT("allows 4 -> 3"), S.NextGear, 3);
 	}
+	// A double tap on the paddles: the second press waits for the first shift, then takes the next gear.
+	{
+		FDSGearboxInputs In = At(P, 5, 3000.0, 0.0);
+		In.Mode = EDSGearboxMode::Manual;
+		FDSGearboxState S = InGear(5, In);
+		In.ShiftDowns = 1;
+		StepGearbox(P, E, S, In, Dt);
+		In.ShiftDowns = 2;
+		StepGearbox(P, E, S, In, Dt);
+		TestTrue(TEXT("the second press waits while 5 -> 4 runs"), S.NextGear == 4 && S.ShiftDowns == 1);
+		S.Locked = ClutchFor(4);
+		StepGearbox(P, E, S, In, Dt);
+		TestTrue(*FString::Printf(TEXT("then 4 -> 3 starts (gear %d, next %d)"), S.Gear, S.NextGear), S.Gear == 4 && S.NextGear == 3 && S.ShiftDowns == 2);
+	}
+	// Paddle upshift protection: 1st -> 2nd at 1500 rpm would land at 970 rpm, under the anti-lug speed; at 2500 it is fine.
+	{
+		FDSGearboxInputs In = At(P, 1, 1500.0, 0.2);
+		In.Mode = EDSGearboxMode::Manual;
+		FDSGearboxState S = InGear(1, In);
+		In.ShiftUps = 1;
+		StepGearbox(P, E, S, In, Dt);
+		TestTrue(TEXT("refuses an upshift that lugs the engine, and drops the press"), S.NextGear == 0 && S.ShiftUps == 1);
+		In = At(P, 1, 2500.0, 0.2);
+		In.Mode = EDSGearboxMode::Manual;
+		S = InGear(1, In);
+		In.ShiftUps = 1;
+		StepGearbox(P, E, S, In, Dt);
+		TestEqual(TEXT("allows 1 -> 2 at 2500 rpm"), S.NextGear, 2);
+	}
+	// Anti-stall through a shift: an engine that stops mid-shift gets both clutches opened and the shift abandoned.
+	{
+		FDSGearboxInputs In = At(P, 3, 4000.0, 0.5);
+		FDSGearboxState S = InGear(3, In);
+		S.NextGear = 4;
+		S.ShiftClock = 0.05;
+		In.bEngineRunning = false;
+		const FDSGearboxCommand C = StepGearbox(P, E, S, In, Dt);
+		TestTrue(TEXT("a stopped engine abandons the shift with its clutches open"),
+			S.NextGear == 0 && C.Links[0].Capacity == 0.0 && C.Links[1].Capacity == 0.0);
+	}
+	// A gearbox's first step in a moving car reads no acceleration.
+	{
+		const FDSGearboxInputs In = At(P, 3, 4000.0, 0.3);
+		FDSGearboxState S;
+		S.Gear = 3;
+		S.Locked = ClutchFor(3);
+		StepGearbox(P, E, S, In, Dt);
+		TestTrue(*FString::Printf(TEXT("no acceleration on the first step (%.1f rad/s^2)"), S.AxleAccel), std::abs(S.AxleAccel) < 1e-9);
+	}
+	// The data checks catch a zero divisor.
+	{
+		FDSGearboxParams Bad = P;
+		Bad.CreepBrake = 0.0;
+		TestTrue(TEXT("refuses a zero creep brake"), *CheckGearboxParams(Bad) != 0);
+	}
 	// H-pattern: into a gear without the clutch grinds and stays out; with it pressed it goes in.
 	{
 		FDSGearboxInputs In = At(P, 3, 3000.0, 0.0);

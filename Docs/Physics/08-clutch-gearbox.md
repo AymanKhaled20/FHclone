@@ -88,7 +88,8 @@ The engine's own pull sets how long it takes. A kick-down from 77 km/h in 5th to
 ### Paddles
 
 - A paddle in D takes manual control for ⚠ 5 s, then the map takes over again. Paddle mode (`ds.gearbox 1`, or M) holds the gear: no upshift at the limiter, only a downshift near idle to avoid lugging.
-- **Protection** in both modes: a downshift that would put the engine above the redline + 200 rpm is refused. At 120 km/h, 2nd would be 8815 rpm. **Measured:** four pulls from 7th at 125 km/h stop at 3rd, with no over-rev.
+- **Presses queue:** a press during a shift waits for it to finish, so a double tap takes two gears. Presses in neutral, reverse or park are dropped.
+- **Protection** in both modes: a downshift that would put the engine above the redline + 200 rpm is refused, and so is an upshift that would land below the 1100 rpm anti-lug speed (it would only shift straight back). At 120 km/h, 2nd would be 8815 rpm. **Measured:** four pulls from 7th at 125 km/h stop at 3rd, with no over-rev.
 
 ### Pulling away, creep and park
 
@@ -98,7 +99,7 @@ Below the speed the gear can carry, the clutch slips under control:
 |---|---|
 | On the throttle | Capacity = T_e + ⚠ 3 Nm per rad/s of engine speed above a pull-away speed. The pull-away speed rises from idle with the pedal to ⚠ 2500 rpm flat out. The clutch holds the engine there until the car catches up, then locks. A higher pull-away speed only spins the tyres: 0–100 km/h took 4.38 s at 2500 rpm, 4.44 s at 3000 and 4.55 s at 4500. |
 | Off the throttle | ⚠ 40 Nm of creep, fading out as the brake goes on (gone at 30 % brake). It creeps to 6.9 km/h, then locks at idle. On the brake the clutch is open, with nothing to chatter. |
-| Engine below 85 % of idle | Open, so the PDK never stalls. |
+| Engine below 85 % of idle, or stopped | Open, so the PDK never stalls; a shift in progress is abandoned. |
 
 **Park:** the pawl drops in below 2 km/h and locks the driven axle (20 kN·m). The pawl is in the sim, but no key is bound to it yet; the selector comes in Phase 12.
 
