@@ -31,6 +31,13 @@ namespace DS
 		double AddLitres = 0.0;  // then refuels by this much, up to the brim
 	};
 
+	// Swaps a differential: a play-test's A/B now, the tuning menu later.
+	struct FDSDifferentialEdit
+	{
+		int Index = DiffRear; // EDifferential
+		FDSDifferentialParams Differential;
+	};
+
 	class DRIVESIMPHYSICS_API FDSVehicleModel
 	{
 	public:
@@ -52,6 +59,10 @@ namespace DS
 		// Magic Formula tyres only; takes effect from the next Step.
 		void ApplyTyreEdit(const FDSTyreEdit& Edit);
 		void ApplyFuelEdit(const FDSFuelEdit& Edit);
+		void ApplyDifferentialEdit(const FDSDifferentialEdit& Edit)
+		{
+			if (Edit.Index >= 0 && Edit.Index < NumDifferentials) { Params.Differential[Edit.Index] = Edit.Differential; }
+		}
 		const FDSTyreGeometry& GetTyreGeometry(int Wheel) const { return TyreGeometry[Wheel < 2 ? 0 : 1]; }
 
 		// The road surfaces the contact patch's SurfaceId indexes. Not owned: it must outlive every Step that uses it.

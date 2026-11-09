@@ -30,6 +30,10 @@ DS::FDSVehicleSpec UDSVehicleDefinition::ToSpec() const
 	S.ReverseRatio = ReverseRatio;
 	S.FinalDrive = FinalDrive;
 	S.DrivelineEfficiency = DrivelineEfficiency;
+	S.DifferentialType = TCHAR_TO_UTF8(*DifferentialType);
+	S.DifferentialPreload = DifferentialPreload;
+	S.DifferentialLockPower = DifferentialLockPower;
+	S.DifferentialLockCoast = DifferentialLockCoast;
 	S.TyreTirFront = TCHAR_TO_UTF8(*TyreTirFront);
 	S.TyreTirRear = TCHAR_TO_UTF8(*TyreTirRear);
 	return S;

@@ -6,6 +6,7 @@
 // the real, cited values from Data/Vehicles/*.json.
 
 #include "Sim/DSMath.h"
+#include "Sim/Powertrain/DSDifferential.h"
 #include "Sim/Powertrain/DSEngine.h"
 #include "Sim/Powertrain/DSGearbox.h"
 #include "Sim/Powertrain/DSTurbo.h"
@@ -24,6 +25,8 @@ namespace DS
 {
 	inline constexpr int NumWheels = 4;
 	enum EWheel : int { FL = 0, FR = 1, RL = 2, RR = 3 };
+	// The axle differentials share their axle's index (wheels 2a and 2a + 1); the centre one joins two driven axles.
+	enum EDifferential : int { DiffFront = 0, DiffRear = 1, DiffCentre = 2, NumDifferentials = 3 };
 
 	struct FDSChassisParams
 	{
@@ -118,6 +121,15 @@ namespace DS
 		FDSEngineParams Engine;
 		FDSTurboParams Turbo;          // empty boost curve: naturally aspirated
 		FDSGearboxParams Gearbox;
+		// Front axle, rear axle, centre (DSDifferential.h). The centre one only matters with both axles driven; its
+		// output A is the front axle.
+		FDSDifferentialParams Differential[NumDifferentials];
+		std::string DifferentialError;    // a differential type the data named but the sim does not know
+		// Drive reaches an axle's wheels through its differential, so both get it. (CheckVehicleParams reports an
+		// axle with only one wheel marked.)
+		bool IsAxleDriven(int Axle) const { return Wheels[2 * Axle].bDriven || Wheels[2 * Axle + 1].bDriven; }
+		// The axle differential a single readout or command means: the rear one on a car that drives its rear wheels.
+		int MainDifferential() const { return IsAxleDriven(DiffRear) ? DiffRear : DiffFront; }
 		bool HasEngine() const { return !Engine.CurveSpeed.empty() && !Gearbox.GearRatios.empty(); }
 
 		// Box-car stand-in: 2.45 m wheelbase, 1.59/1.56 m track, rear drive.

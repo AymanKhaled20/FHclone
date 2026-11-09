@@ -82,6 +82,8 @@ DS_TEL(Boost, "bar")
 DS_TEL(ThrottlePos, "")
 DS_TEL(ClutchSlip, "rad/s")
 DS_TEL(DiffLockTorque, "N*m")
+DS_TEL(DiffLockTorqueFront, "N*m")
+DS_TEL(DiffLockTorqueCentre, "N*m")
 
 // Brakes
 DS_TEL_WHEEL(BrakePressure, "bar")

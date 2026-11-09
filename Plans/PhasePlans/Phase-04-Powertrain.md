@@ -139,6 +139,15 @@ Generic `FDSDifferential` with a type enum:
 - Coast versus power asymmetry is visible in telemetry on corner entry and exit.
 - Torsen bias ≤ TBR.
 
+**As built** (Docs/Physics/09-differential.md):
+- **The 911 runs an open rear differential.** The base 992.2 Carrera has no lock: Porsche's comes with PTV Plus, which is not offered on every model (⚠ no Porsche document found that names the base car's differential outright; listed as a gap in the reference sheet). The other types are built and tested for the cars that have them.
+- One differential model, used for each driven axle and for the centre: torque split s, and a lock that moves torque from the faster output to the slower one. Open, locked, clutch pack (preload plus a locking value driving and another on the overrun, or from ramp angles), Torsen (from the bias ratio), viscous (rate × Δω^n) and electronic (a commanded capacity: PTV Plus's lock, with nothing commanding it until Phase 7). A centre differential with s = 0 is the on-demand coupling.
+- The lock is solved implicitly each substep against the wheels' response, linearised twice, so it does not chatter: two wheels 5 rad/s apart lock once in 2 s. The clutch coupling's trial torques now sit at the working torque, because a limited-slip differential's lock depends on it.
+- Driving or overrun is decided by the torque's direction, as the ramps are, so reversing under power loads the coast ramps.
+- Left wheels on ice, 3 s flat out: open 10.5 km/h, 22 %/27 % limited-slip 16.2 km/h, locked 40.1 km/h. Half lock at 20 km/h: a 9.1 m circle open, 11.0 m locked. In that turn the limited-slip one carries 60 Nm + 22 % of the input on the throttle and 60 Nm + 27 % on the overrun.
+- Brake-based torque vectoring (the rest of PTV) is Phase 7's. The reference data takes open, locked, clutch-pack and Torsen; a viscous one has no data fields until a car needs it.
+- `ds.diff open | locked | lsd | torsen | viscous` swaps the driven axle's differential on the running car; the tyre panel (`ds.debug.tyres 1`) shows what it is doing.
+
 ## 4.6 `feat/phys-driveline`
 - Chain: engine inertia ↔ clutch ↔ gearbox (reflected inertia per gear) ↔ final drive ↔ diff ↔ **half-shafts** (torsional spring-damper, k ≈ ⚠ 5–10 kNm/rad, c tuned) ↔ wheel and disc inertia ↔ tyre.
 - **Coupled solve per substep:** form the small linear system for the locked/slipping states (clutch, diff), solve for angular velocities implicitly, then update the shaft wind-up. The implementation keeps it at ≤ 6 degrees of freedom so it's cheap.
