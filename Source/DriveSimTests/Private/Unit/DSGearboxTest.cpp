@@ -269,3 +269,68 @@ bool FDSGearboxLogicTest::RunTest(const FString&)
 	}
 	return true;
 }
+
+// The clutch slips under control only to move the car off; a locked clutch stays locked however low the engine pulls from.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDSGearboxPullAwayTest, "DriveSim.Unit.Gearbox.PullAway", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FDSGearboxPullAwayTest::RunTest(const FString&)
+{
+	const FDSGearboxParams P = Pdk();
+	const FDSEngineParams E = Flat6();
+	constexpr double Dt = 0.002;
+	const double Cmax = P.Clutch.Capacity;
+	const auto Capacity = [&](FDSGearboxState& S, const FDSGearboxInputs& In) { return StepGearbox(P, E, S, In, Dt).Links[ClutchFor(S.Gear)].Capacity; };
+
+	// Flat out at 1500 rpm in 3rd on the paddles, locked: it stays clamped. (It used to let go and hold 2500 rpm.)
+	{
+		FDSGearboxInputs In = At(P, 3, 1500.0, 1.0);
+		In.Mode = EDSGearboxMode::Manual;
+		FDSGearboxState S = InGear(3, In);
+		const double C = Capacity(S, In);
+		TestTrue(*FString::Printf(TEXT("3rd at 1500 rpm, flat out: fully clamped (%.0f Nm)"), C), std::abs(C - Cmax) < 1e-6 && !S.bPullingAway);
+		TestEqual(TEXT("and holds the gear"), S.NextGear, 0);
+	}
+	// From rest, flat out: the clutch slips, and keeps slipping past the entry speed until it locks.
+	{
+		FDSGearboxInputs In = At(P, 1, 0.0, 1.0);
+		In.EngineSpeed = RpmToRadS(2500.0);
+		FDSGearboxState S;
+		S.Gear = 1;
+		const double C0 = Capacity(S, In);
+		TestTrue(*FString::Printf(TEXT("from rest: slipping at the engine's torque (%.0f Nm)"), C0), S.bPullingAway && std::abs(C0 - In.EngineTorque) < 1e-6);
+		In.AxleSpeed = RpmToRadS(1800.0) / OverallRatio(P, 1);
+		const double C1 = Capacity(S, In);
+		TestTrue(*FString::Printf(TEXT("still slipping with the gear at 1800 rpm (%.0f Nm)"), C1), S.bPullingAway && C1 < Cmax);
+		S.Locked = ClutchFor(1);
+		const double C2 = Capacity(S, In);
+		TestTrue(*FString::Printf(TEXT("clamped once it locks (%.0f Nm)"), C2), !S.bPullingAway && std::abs(C2 - Cmax) < 1e-6);
+		// Still clamped a step later, though the gear is under the pull-away speed.
+		TestTrue(TEXT("and stays clamped"), std::abs(Capacity(S, In) - Cmax) < 1e-6);
+	}
+	// Creeping, locked at idle, then the pedal: it pulls away again.
+	{
+		FDSGearboxInputs In = At(P, 1, Units::RadSToRpm(E.IdleSpeed), 0.0);
+		FDSGearboxState S = InGear(1, In);
+		Capacity(S, In);
+		In.Pedal = 1.0;
+		In.EngineTorque = 300.0;
+		const double C = Capacity(S, In);
+		TestTrue(*FString::Printf(TEXT("from a creep at idle, flat out: slips to pull away (%.0f Nm)"), C), S.bPullingAway && C < Cmax);
+	}
+	// A shift, neutral or the H-pattern ends it.
+	{
+		FDSGearboxInputs In = At(P, 1, 0.0, 1.0);
+		FDSGearboxState S;
+		S.Gear = 1;
+		Capacity(S, In);
+		In.Selector = 0;
+		StepGearbox(P, E, S, In, Dt);
+		TestTrue(TEXT("neutral ends pulling away"), !S.bPullingAway);
+	}
+	// The data check: slipping must start below the anti-lug speed.
+	{
+		FDSGearboxParams Bad = P;
+		Bad.PullAwayBelowRpm = P.DownRpmLight + 100.0;
+		TestTrue(TEXT("refuses a slip speed above the anti-lug speed"), *CheckGearboxParams(Bad) != 0);
+	}
+	return true;
+}

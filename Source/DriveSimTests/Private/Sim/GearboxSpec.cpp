@@ -144,6 +144,47 @@ void FDSGearboxSpec::Define()
 		}
 	});
 
+	It("pulls from 1500 rpm in 3rd on the paddles with the clutch locked", [this]()
+	{
+		// Into 3rd, then gently down to 1500 rpm.
+		FCar Car;
+		Car.Drive(1.0, Pedals(0.0, 1.0));
+		DS::FDSVehicleInputs In = Pedals(0.4);
+		In.GearboxMode = static_cast<uint8>(DS::EDSGearboxMode::Manual);
+		Car.Drive(3.0, In);
+		for (int32 i = 0; i < 2; ++i)
+		{
+			++In.ShiftUps;
+			Car.Drive(1.5, In);
+		}
+		In.Throttle = 0.0;
+		In.Brake = 0.2;
+		Car.Drive(10.0, [&In](const DS::FDSVehicleState& S)
+		{
+			if (Rpm(S) < 1500.0) { In.Brake = 0.0; In.Throttle = 1.0; }
+			return In;
+		});
+		// (The loop above floors it at 1500 rpm and keeps it there for the rest of its 10 s.)
+		const TArray<DS::FDSVehicleState>& H = Car.Sim->GetHistory();
+		const double Ratio = DS::OverallRatio(Car.Sim->GetParams().Gearbox, 3);
+		int32 Floored = INDEX_NONE;
+		double MaxSlip = 0.0, FlooredRpm = 0.0;
+		bool bLocked = true;
+		for (int32 i = 0; i < H.Num(); ++i)
+		{
+			if (Floored == INDEX_NONE && H[i].Inputs.Throttle < 1.0) { continue; }
+			if (Floored == INDEX_NONE) { Floored = i; FlooredRpm = Rpm(H[i]); }
+			MaxSlip = FMath::Max(MaxSlip, FMath::Abs(DS::Units::RadSToRpm(H[i].Powertrain.Engine.Omega - Ratio * H[i].Driveline.Omega)));
+			bLocked = bLocked && H[i].Powertrain.Gearbox.Locked == DS::ClutchFor(3) && H[i].Powertrain.Gearbox.Gear == 3;
+		}
+		AddInfo(FString::Printf(TEXT("3rd, floored at %.0f rpm: %.0f rpm and %.0f km/h %.1f s later; engine and gear at most %.1f rpm apart"),
+			FlooredRpm, Rpm(Car.State()), Car.Kmh(), Floored == INDEX_NONE ? 0.0 : Car.State().SimTime - H[Floored].SimTime, MaxSlip));
+		TestTrue(TEXT("reached 1500 rpm in 3rd and floored it"), Floored != INDEX_NONE && FlooredRpm < 1520.0 && FlooredRpm > 1400.0);
+		TestTrue(TEXT("stays in 3rd with its clutch locked"), bLocked);
+		TestTrue(*FString::Printf(TEXT("the engine never runs away from the gear (%.1f rpm)"), MaxSlip), MaxSlip < 5.0);
+		TestTrue(*FString::Printf(TEXT("and pulls up through the revs (%.0f rpm)"), Rpm(Car.State())), Rpm(Car.State()) > 4000.0);
+	});
+
 	It("refuses a money shift on the paddles; the H-pattern makes one and grinds without the clutch", [this]()
 	{
 		// Up to 120 km/h in D, then two pulls on the down paddle: the second would over-rev.

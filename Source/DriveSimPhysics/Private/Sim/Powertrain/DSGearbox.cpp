@@ -63,6 +63,8 @@ namespace DS
 			return "shift phase shares and the spark cut must be 0-1";
 		}
 		if (!(P.CreepTorque >= 0.0 && P.CreepBrake > 0.0 && P.PullAwayGain > 0.0 && P.DownshiftDrag >= 0.0)) { return "creep brake and pull-away gain must be positive"; }
+		// A gear that falls to the anti-lug speed shifts down; were the clutch to slip first, it would hold the gear.
+		if (!(P.PullAwayBelowRpm > 0.0 && P.PullAwayBelowRpm <= P.DownRpmLight)) { return "the clutch must start to slip below the anti-lug speed, not above it"; }
 		if (!(P.ParkSpeed > 0.0 && P.ParkLockTorque > 0.0)) { return "the park pawl needs a speed and a lock torque"; }
 		if (!(P.BiteStart > P.BiteEnd)) { return "the clutch pedal must bite before it is fully home"; }
 		if (!(P.UpRpmLight > P.DownRpmLight && P.UpRpmFull > P.DownRpmFull)) { return "upshift speeds must be above downshift speeds"; }
@@ -117,6 +119,9 @@ namespace DS
 			S.NextGear = 0;
 			S.ManualHold = 0.0;
 		}
+		// (Only the in-gear clutch control below keeps this set.)
+		const bool bWasPullingAway = S.bPullingAway;
+		S.bPullingAway = false;
 		if (In.Mode == EDSGearboxMode::HPattern) { DropPresses(); return StepHPattern(P, S, In); }
 
 		FDSGearboxCommand C;
@@ -221,13 +226,17 @@ namespace DS
 
 		if (S.NextGear == 0)
 		{
-			// In gear: full clamp once the gear carries the engine above its pull-away speed. Below that the clutch
-			// slips under control: holding the engine at the pull-away speed on the throttle, creeping off it, open
-			// on the brake, and open before the engine stalls.
+			// In gear: full clamp, except while pulling away. That starts when the gear is too slow to carry the
+			// engine (below idle off the throttle, a little above it on the throttle) and lasts until the clutch
+			// locks or the gear reaches the pull-away speed; a locked clutch above that stays locked however low
+			// the engine pulls from. Pulling away, the clutch slips under control: holding the engine at the
+			// pull-away speed on the throttle, creeping off it, open on the brake. It opens before the engine stalls.
 			const FRadPerSec PullAway = Idle + Clamp(In.Pedal, 0.0, 1.0) * (RpmToRadS(P.PullAwayRpmFull) - Idle);
+			const FRadPerSec SlipsBelow = std::min(PullAway, std::max(Idle, RpmToRadS(P.PullAwayBelowRpm)));
+			S.bPullingAway = R1 * Wa < SlipsBelow || (bWasPullingAway && S.Locked != K1 && R1 * Wa < PullAway);
 			double T = Cmax;
 			if (bStalling) { T = 0.0; }
-			else if (R1 * Wa < PullAway)
+			else if (S.bPullingAway)
 			{
 				// Creep fades out as the brake goes on, so a car held on the brake has its clutch open.
 				if (In.Pedal < 0.02) { T = P.CreepTorque * Clamp(1.0 - In.Brake / P.CreepBrake, 0.0, 1.0); }

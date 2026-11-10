@@ -67,6 +67,7 @@ namespace DS
 		FNewtonMetres CreepTorque = 40.0; // at the crank, pedal off and brake released
 		double CreepBrake = 0.3;          // brake pedal that cancels the creep
 		double PullAwayRpmFull = 2500.0;  // engine speed held while pulling away flat out (no launch control)
+		double PullAwayBelowRpm = 950.0;  // on the throttle the clutch starts to slip only below this speed in gear
 		double PullAwayGain = 3.0;        // Nm of capacity per rad/s of engine speed above the pull-away speed
 
 		// H-pattern clutch pedal (1 = pressed): the clutch starts to bite here and is fully home here.
@@ -145,6 +146,7 @@ namespace DS
 		FSeconds SinceShift = 1e9;
 		FSeconds ManualHold = 0.0;
 		int Locked = -1;             // the clutch locked to the engine (coupling solve), -1 if none
+		bool bPullingAway = false;   // in gear with the clutch slipping under control: moving off, or creeping
 		FDSClutchState Clutch[2];
 		int ShiftUps = 0, ShiftDowns = 0; // paddle presses already acted on (or dropped)
 		bool bParked = false;        // pawl engaged
