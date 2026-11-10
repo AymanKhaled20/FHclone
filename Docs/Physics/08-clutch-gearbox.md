@@ -8,7 +8,7 @@ The engine now drives the car. The placeholder drive and the engine bridge are g
 2. The engine is evaluated once at its current speed (`05-engine.md`), and the turbo steps (`07-turbo.md`).
 3. In each of the four 2 kHz wheel substeps, the coupling solve finds the clutch torques against the driven wheels and integrates the engine's speed with them.
 
-The axle torque reaches the rear wheels through the differential (`09-differential.md`). The half-shafts are rigid until 4.6.
+The axle torque reaches the rear wheels through the output shaft's inertia, the differential (`09-differential.md`) and the half-shafts, which twist (`10-driveline.md`). Each gear has its own efficiency (`10-driveline.md`), carried by its clutch's link.
 
 ## Clutch
 
@@ -42,7 +42,7 @@ T_k = [ω_e + h (T_e − T_other)/I_e − R_k (ω_a0 + G · R_other T_other η)]
 
 **Slipping clutch:** it carries T_cap in the direction of its slip. When the slip changes sign within a substep the clutch locks. This is what keeps it from chattering at 2 kHz: a clutch whose slip crosses zero doesn't bounce between ±T_cap; it locks and stays locked until the torque it must carry exceeds its capacity.
 
-The gearbox's losses: power flowing to the wheels loses (1 − η), with η = 0.88 crank to wheels. Power flowing back (engine braking) loses the same share the other way.
+The gearbox's losses: power flowing to the wheels loses (1 − η), with η the gear's efficiency crank to wheels: 0.862 in 1st to 0.890 in 6th (`10-driveline.md`). Power flowing back (engine braking) loses the same share the other way.
 
 **Measured:**
 - `DriveSim.Unit.Gearbox.Clutch`: 5 rad/s of slip locks in 8 substeps with one change of state in 2 s.

@@ -52,6 +52,7 @@ namespace DS
 	{
 		double Ratio = 0.0;            // crank speed / axle speed through this clutch's gear (reverse < 0)
 		FNewtonMetres Capacity = 0.0;  // 0: open
+		double Efficiency = 1.0;       // crank to wheels through this clutch's gear and the final drive
 	};
 
 	// The axle's speed at the end of the substep for an axle torque Ta: Omega0 + Gain x Ta (linearised).
@@ -69,10 +70,10 @@ namespace DS
 	};
 
 	// Clutch torques for one substep of length H. Engine at We with net torque Te and inertia Ie; the axle at Wa.
-	// Locked: the clutch locked at the start of the substep (-1 if none). Efficiency applies to power flowing to
-	// the wheels; flowing back (engine braking) the gearbox loses the same share the other way.
+	// Locked: the clutch locked at the start of the substep (-1 if none). Each link's efficiency applies to power
+	// flowing to the wheels; flowing back (engine braking) its gear loses the same share the other way.
 	DRIVESIMPHYSICS_API FDSCouplingResult SolveClutchCoupling(const FDSClutchLink Links[2], int Locked, FRadPerSec We, FRadPerSec Wa,
-		FNewtonMetres Te, double Ie, double Efficiency, const FDSAxleResponse& Axle, FSeconds H);
+		FNewtonMetres Te, double Ie, const FDSAxleResponse& Axle, FSeconds H);
 
 	// After the substep: the engine's new speed from the clutch torques, held to the axle by a locked clutch, and a
 	// slipping clutch locked when its slip crossed zero. Returns the clutch locked from now on.

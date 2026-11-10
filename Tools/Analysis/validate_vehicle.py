@@ -49,6 +49,8 @@ UNITS = {
     "1": ("ratio", 1.0), "%": ("ratio", 0.01),
     "count": ("count", 1.0),
     "kg*m2": ("inertia", 1.0),
+    "Nm/rad": ("torsional_stiffness", 1.0), "Nm/deg": ("torsional_stiffness", 180.0 / math.pi),
+    "Nm*s/rad": ("torsional_damping", 1.0),
     "m2": ("area", 1.0),
     "rad": ("angle", 1.0), "deg": ("angle", math.pi / 180.0),
     "Pa": ("pressure", 1.0), "kPa": ("pressure", 1e3), "bar": ("pressure", 1e5), "psi": ("pressure", 6894.757293168),
@@ -57,7 +59,8 @@ UNITS = {
 SI_UNIT = {"length": "m", "mass": "kg", "volume": "m3", "power": "W", "torque": "Nm", "angular_speed": "rad/s",
            "speed": "m/s", "time": "s", "acceleration": "m/s2", "force": "N", "force_per_speed": "N*s/m",
            "force_per_speed2": "N*s2/m2", "ratio": "1", "count": "count", "inertia": "kg*m2", "area": "m2",
-           "angle": "rad", "fuel_consumption": "m3/m", "pressure": "Pa"}
+           "angle": "rad", "fuel_consumption": "m3/m", "pressure": "Pa", "torsional_stiffness": "Nm/rad",
+           "torsional_damping": "Nm*s/rad"}
 
 
 def to_si(value: float, unit: str) -> float:
@@ -315,6 +318,9 @@ def sim_params(v: dict) -> dict:
         "differential_preload": si(t["differential_preload"]) if "differential_preload" in t else 0.0,
         "differential_lock_power": si(t["differential_lock_power"]) if "differential_lock_power" in t else 0.0,
         "differential_lock_coast": si(t["differential_lock_coast"]) if "differential_lock_coast" in t else 0.0,
+        # Each half-shaft with its joints; without a stiffness the shafts are rigid.
+        "half_shaft_stiffness": si(est["half_shaft_stiffness"]) if "half_shaft_stiffness" in est else 0.0,
+        "half_shaft_damping": si(est["half_shaft_damping"]) if "half_shaft_damping" in est else 0.0,
     }
 
 

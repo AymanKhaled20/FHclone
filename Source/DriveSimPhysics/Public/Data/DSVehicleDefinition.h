@@ -123,6 +123,12 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Transmission", meta = (ToolTip = "Locking value on the overrun"))
 	double DifferentialLockCoast = 0.0;
 
+	UPROPERTY(EditAnywhere, Category = "Transmission", meta = (ToolTip = "N*m/rad, each half-shaft with its joints; 0: rigid shafts"))
+	double HalfShaftStiffness = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Transmission", meta = (ToolTip = "N*m*s/rad, each half-shaft"))
+	double HalfShaftDamping = 0.0;
+
 	// Magic Formula tyres: the .tir text is stored in the asset so it cooks into a packaged build.
 	UPROPERTY(EditAnywhere, Category = "Tyres", meta = (ToolTip = "Repo-relative .tir path the text came from"))
 	FString TyreFileFront;

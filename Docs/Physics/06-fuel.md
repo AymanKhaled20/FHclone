@@ -29,13 +29,13 @@ The fuel flow follows the charge, not the torque. That way spark retard (soft li
 - **Brake-specific consumption** comes out of the model rather than being looked up in a separate map. At part load the friction and pumping losses take a bigger share of the work, so BSFC rises:
   - best island: 237 g/kWh at 2000 rpm and 0.9 load (the plan expects about 240);
   - idle: 1.05 l/h at 800 rpm.
-- **Steady cruise** uses the EPA road load, the gear ratios and 88 % driveline efficiency:
+- **Steady cruise** uses the EPA road load, the gear ratios and the top gears' 88.8 % driveline efficiency (`10-driveline.md`):
 
 | Speed | Gear | Engine | l/100 km |
 |---|---|---|---|
-| 77.7 km/h (the EPA highway cycle's average) | 7th | | 6.8 |
-| 100 km/h | 8th | 1535 rpm | 7.5 |
-| 130 km/h | 8th | 1996 rpm | 10.1 |
+| 77.7 km/h (the EPA highway cycle's average) | 7th | | 6.4 |
+| 100 km/h | 8th | 1413 rpm | 7.2 |
+| 130 km/h | 8th | 1836 rpm | 9.7 |
 
 **What the data allows.** Porsche publishes only the combined WLTP figure (10.1–10.7 l/100 km) and the EPA labels. It doesn't publish the per-phase WLTP values the plan asked for (see the reference sheet's gaps). A steady cruise always uses less than a cycle at the same average speed, because the cycle adds acceleration. So the test holds steady cruise below the EPA highway label (9.4 l/100 km). A full drive-cycle check needs the car driving through the powertrain, which comes in 4.6.
 

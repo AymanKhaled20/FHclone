@@ -70,8 +70,7 @@ namespace DS
 	FNewtonMetres SolvePowertrainSubstep(const FDSPowertrainParamsRef& P, FDSPowertrainStep& Step, const FDSPowertrainState& S,
 		FRadPerSec AxleSpeed, const FDSAxleResponse& Axle, FSeconds H)
 	{
-		Step.Coupling = SolveClutchCoupling(Step.Links, S.Gearbox.Locked, S.Engine.Omega, AxleSpeed, Step.Engine.Torque, P.Engine->Inertia,
-			P.Gearbox->Efficiency, Axle, H);
+		Step.Coupling = SolveClutchCoupling(Step.Links, S.Gearbox.Locked, S.Engine.Omega, AxleSpeed, Step.Engine.Torque, P.Engine->Inertia, Axle, H);
 		return Step.Coupling.AxleTorque;
 	}
 

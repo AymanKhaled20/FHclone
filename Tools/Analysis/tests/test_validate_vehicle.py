@@ -76,6 +76,24 @@ class ValidateVehicleTest(unittest.TestCase):
         self.assertAlmostEqual(p["differential_lock_power"], 0.22)
         self.assertAlmostEqual(p["differential_lock_coast"], 0.27)
 
+    def test_half_shaft_estimates_reach_the_sim(self):
+        p = vv.sim_params(self.car)
+        self.assertEqual(p["half_shaft_stiffness"], 8000)
+        self.assertEqual(p["half_shaft_damping"], 30)
+        # Without them the shafts are rigid.
+        v = self.broken()
+        del v["estimates"]["half_shaft_stiffness"]
+        del v["estimates"]["half_shaft_damping"]
+        self.assertEqual(vv.validate(v), [])
+        self.assertEqual(vv.sim_params(v)["half_shaft_stiffness"], 0.0)
+        # A stiffness is a torque per angle, in either unit.
+        v = self.broken()
+        v["estimates"]["half_shaft_stiffness"]["unit"] = "Nm"
+        self.assert_invalid(v, "expected a torsional_stiffness")
+        v["estimates"]["half_shaft_stiffness"].update(value=140, unit="Nm/deg")
+        self.assertEqual(vv.validate(v), [])
+        self.assertAlmostEqual(vv.sim_params(v)["half_shaft_stiffness"], 140 * 180 / math.pi)
+
     def test_unknown_differential_type_is_rejected(self):
         v = self.broken()
         v["transmission"]["differential"]["text"] = "welded"

@@ -76,12 +76,12 @@ An open differential skips the differential solve. The hero car's numbers move o
 - Turning at 0.5 rad/s, the rear wheels run 2.25 rad/s apart open and together locked.
 
 `DriveSim.Sim.Differential`, the 911:
-- **Pulling away with the left wheels on ice**, 3 s flat out: open 10.5 km/h, the wheel on ice running up to 445 rad/s ahead; 22 %/27 % limited-slip 16.2 km/h; locked 40.1 km/h with the rear wheels never more than 0.00002 rad/s apart.
-- **Half lock at 20 km/h:** open, the rear wheels differ by 2.90 rad/s against the turn's 2.82 and the circle is 9.1 m in radius; locked, they turn as one and the car runs wide, at 11.0 m.
-- **Throttle against overrun in that turn**, limited-slip, in 1st: on the throttle the lock carries 610 Nm at 2499 Nm in (60 + 22 %); on the lift, 297 Nm at 877 Nm of engine braking (60 + 27 %). It sends the torque to the inner wheel both times.
+- **Pulling away with the left wheels on ice**, 3 s flat out: open 10.5 km/h, the wheel on ice running up to 441 rad/s ahead; 22 %/27 % limited-slip 16.2 km/h; locked 37.2 km/h. Locked, the differential's outputs part by less than 10⁻¹⁰ rad in the 3 s, while the wheels, on their half-shafts, differ by up to 12 rad/s as the shafts wind and unwind (`10-driveline.md`).
+- **Half lock at 20 km/h:** open, the rear wheels differ by 2.90 rad/s against the turn's 2.81 and the circle is 9.1 m in radius; locked, they turn as one (0.01 rad/s apart) and the car runs wide, at 10.9 m.
+- **Throttle against overrun in that turn**, limited-slip, in 1st: on the throttle the lock carries 586 Nm at 2391 Nm into the differential (60 + 22 %); on the lift, 332 Nm at 1007 Nm of engine braking (60 + 27 %). It sends the torque to the inner wheel both times.
 
 ## Not yet
 
-- The half-shafts are rigid until 4.6.
+- (Since 4.6 the differential's outputs are the half-shafts' inner ends, not the wheels: `10-driveline.md`.)
 - PTV Plus (an electronically controlled lock with brake torque vectoring) belongs with the driver aids in Phase 7. The electronic type is its lock; nothing commands it yet.
 - The reference data takes open, locked, clutch-pack and Torsen differentials. A viscous one has no data fields until a car needs it.

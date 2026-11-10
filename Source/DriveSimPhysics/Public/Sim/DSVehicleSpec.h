@@ -43,6 +43,9 @@ namespace DS
 		FNewtonMetres DifferentialPreload = 0.0;
 		double DifferentialLockPower = 0.0;
 		double DifferentialLockCoast = 0.0;
+		// Each half-shaft with its joints (DSDriveline.h): N*m/rad and N*m*s/rad. No stiffness: rigid shafts.
+		double HalfShaftStiffness = 0.0;
+		double HalfShaftDamping = 0.0;
 		std::string TyreTirFront, TyreTirRear;  // .tir file text; both set selects the Magic Formula tyre
 	};
 

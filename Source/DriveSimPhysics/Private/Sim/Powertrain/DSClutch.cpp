@@ -13,11 +13,11 @@ namespace DS
 	namespace
 	{
 		// Power to the wheels loses (1 - efficiency); power back from them (engine braking) loses it the other way.
-		double Eta(FNewtonMetres T, double Efficiency) { return T >= 0.0 ? Efficiency : 1.0 / Efficiency; }
+		double Eta(FNewtonMetres T, const FDSClutchLink& Link) { return T >= 0.0 ? Link.Efficiency : 1.0 / Link.Efficiency; }
 	}
 
 	FDSCouplingResult SolveClutchCoupling(const FDSClutchLink Links[2], int Locked, FRadPerSec We, FRadPerSec Wa,
-		FNewtonMetres Te, double Ie, double Efficiency, const FDSAxleResponse& Axle, FSeconds H)
+		FNewtonMetres Te, double Ie, const FDSAxleResponse& Axle, FSeconds H)
 	{
 		FDSCouplingResult R;
 		if (Locked >= 0 && !(Links[Locked].Capacity > 0.0)) { Locked = -1; }
@@ -35,10 +35,10 @@ namespace DS
 			const int j = 1 - Locked;
 			const double Rk = Links[Locked].Ratio;
 			const double Tj = R.ClutchTorque[j];
-			const double AxleOther = Links[j].Ratio * Tj * Eta(Tj, Efficiency);
+			const double AxleOther = Links[j].Ratio * Tj * Eta(Tj, Links[j]);
 			// The denominator is positive, so the torque's sign (and with it the efficiency's direction) is the numerator's.
 			const double Num = We + H * (Te - Tj) / Ie - Rk * (Axle.Omega0 + Axle.Gain * AxleOther);
-			double Tk = Num / (H / Ie + Rk * Rk * Axle.Gain * Eta(Num, Efficiency));
+			double Tk = Num / (H / Ie + Rk * Rk * Axle.Gain * Eta(Num, Links[Locked]));
 			if (std::abs(Tk) <= Links[Locked].Capacity) { R.Locked = Locked; }
 			else { Tk = Links[Locked].Capacity * Sign(Tk); }
 			R.ClutchTorque[Locked] = Tk;
@@ -46,7 +46,7 @@ namespace DS
 
 		for (int k = 0; k < 2; ++k)
 		{
-			R.AxleTorque += Links[k].Ratio * R.ClutchTorque[k] * Eta(R.ClutchTorque[k], Efficiency);
+			R.AxleTorque += Links[k].Ratio * R.ClutchTorque[k] * Eta(R.ClutchTorque[k], Links[k]);
 		}
 		return R;
 	}

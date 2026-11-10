@@ -6,7 +6,9 @@
 // the real, cited values from Data/Vehicles/*.json.
 
 #include "Sim/DSMath.h"
+#include "Sim/DSVehicleLayout.h"
 #include "Sim/Powertrain/DSDifferential.h"
+#include "Sim/Powertrain/DSDriveline.h"
 #include "Sim/Powertrain/DSEngine.h"
 #include "Sim/Powertrain/DSGearbox.h"
 #include "Sim/Powertrain/DSTurbo.h"
@@ -23,11 +25,6 @@
 
 namespace DS
 {
-	inline constexpr int NumWheels = 4;
-	enum EWheel : int { FL = 0, FR = 1, RL = 2, RR = 3 };
-	// The axle differentials share their axle's index (wheels 2a and 2a + 1); the centre one joins two driven axles.
-	enum EDifferential : int { DiffFront = 0, DiffRear = 1, DiffCentre = 2, NumDifferentials = 3 };
-
 	struct FDSChassisParams
 	{
 		FKilograms Mass = 1505.0;
@@ -125,6 +122,8 @@ namespace DS
 		// output A is the front axle.
 		FDSDifferentialParams Differential[NumDifferentials];
 		std::string DifferentialError;    // a differential type the data named but the sim does not know
+		// The output shaft's inertia and the half-shafts (DSDriveline.h). The default is rigid shafts and no inertia.
+		FDSDrivelineParams Driveline;
 		// Drive reaches an axle's wheels through its differential, so both get it. (CheckVehicleParams reports an
 		// axle with only one wheel marked.)
 		bool IsAxleDriven(int Axle) const { return Wheels[2 * Axle].bDriven || Wheels[2 * Axle + 1].bDriven; }

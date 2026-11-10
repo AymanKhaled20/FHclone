@@ -86,5 +86,6 @@ namespace DS
 		// wheel (the rear axle for the centre one), and whether it held its outputs at one speed.
 		FNewtonMetres DiffLockTorque[NumDifferentials] = {};
 		bool bDiffLocked[NumDifferentials] = {};
+		FDSDrivelineState Driveline;   // the output shaft's speed and the half-shafts' wind-up
 	};
 }

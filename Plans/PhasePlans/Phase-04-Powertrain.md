@@ -159,6 +159,16 @@ Generic `FDSDifferential` with a type enum:
 - A launch with wheel hop shows ~10–15 Hz oscillation in telemetry when shaft damping is reduced (proves the dynamics exist), and none at the default damping.
 - No instability at 2 kHz across all gears (eigenvalue check in a unit test).
 
+**As built** (Docs/Physics/10-driveline.md):
+- **Half-shafts twist.** Each is a spring and damper, 8000 N·m/rad and 30 N·m·s/rad (⚠ estimates, in the reference data). Solved implicitly: the shaft's give is added to its wheel's response, and the differentials are solved against that as they were against the wheels, so every differential type works with it unchanged. No stiffness in the data means rigid shafts.
+- **Inertia.** The gearbox's output shaft has its own speed and inertia: 0.05 kg·m² plus each engaged input shaft's 0.008 kg·m² through its overall ratio squared (1.86 kg·m² at the axle in 1st; ⚠ estimates). It is folded into the response the clutch coupling solves against.
+- **Efficiency per gear.** The data's figure is the best gear's (6th, the nearest to 1:1; a transaxle has no direct gear). A third of its loss is the final drive's; half of the rest is tooth friction, which grows with the tooth ratio: 0.862 in 1st to 0.890 in 6th. Calibrated on acceleration, since no dyno ratio is published: 0.89 gives 0-200 km/h in 14.11 s against 14.1 s (0-100 km/h 4.38 s, still limited by wheelspin).
+- **The solve** is one backward-Euler step of the coupled system each substep: four speeds and two wind-ups for the 911, six speeds with four-wheel drive. Energy balance with no losses and no tyre slip: -0.003 % (the bound was 0.5 %). Spectral radius at most 1.000000001 over 432 cases (every gear, clutch locked and open, loose to rigid tyres). The step still costs 20 us.
+- **Shunt:** a lift in 2nd swings the shaft torque 61 % of the step past its settled value and rings at 4.5 Hz; 2 % on rigid shafts. **Wheel hop:** with the shaft damping cut to 1 N·m·s/rad a launch hops at 13.75 Hz; none as fitted. **Lift-off tuck-in:** at 0.66 g the line tightens 22 % in gear against 6 % in neutral. Upshifts still lock in 150-156 ms.
+- The 4.5 in-car tests now check a locked differential at its outputs (the shafts' inner ends), which never part; the wheels differ as their shafts wind.
+- `ds.driveline rigid | default | <stiffness> [damping]` swaps the shafts on the running car; the tyre panel shows each rear shaft's wind-up and torque; telemetry has `DrivelineSpeed`.
+- Not built: anti-shunt torque shaping in the engine's management (Phase 7), a dual-mass flywheel and backlash, speed-dependent drag, the PDK's idle shaft.
+
 ## Phase report card (Phase 4 rows)
 | Test | Target (cited) | Tolerance |
 |---|---|---|
