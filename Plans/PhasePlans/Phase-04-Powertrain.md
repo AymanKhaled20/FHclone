@@ -1,6 +1,6 @@
 # Phase 4: Powertrain & fuel
 
-**Status:** 🚧 4.1 engine, 4.2 fuel, 4.3 turbo and 4.4 clutch and gearbox merged (play-tested 2026-10-20, 2026-10-31 and 2026-11-01): the engine now drives the car · **Depends on:** Phases 2, 3 · **Unlocks:** Phases 6, 7, 13
+**Status:** 🚧 4.1 engine, 4.2 fuel, 4.3 turbo, 4.4 clutch and gearbox and 4.5 differentials merged (play-tested 2026-10-20, 2026-10-31, 2026-11-01 and 2026-11-10): the engine drives the car through the differential · **Depends on:** Phases 2, 3 · **Unlocks:** Phases 6, 7, 13
 
 ## Goal
 A physically correct powertrain from crank to contact patch for the 992 Carrera:
