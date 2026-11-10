@@ -36,7 +36,13 @@ namespace DS
 		std::vector<double> GearRatios;   // 1st first
 		double ReverseRatio = 0.0;
 		double FinalDrive = 0.0;
-		double Efficiency = 0.88;         // crank to wheels
+		double Efficiency = 0.88;         // crank to wheels in the most efficient gear (the one nearest 1:1)
+		// Crank to wheels in each gear, final drive included (MakeGearboxParams); empty: Efficiency in every gear.
+		std::vector<double> GearEfficiency;
+		double ReverseEfficiency = 0.0;   // 0: Efficiency
+		// kg*m^2 at crank speed: one input shaft with its clutch plates and gears. The engaged gear reflects it to
+		// the axle by the overall ratio squared (DSPowertrain.h, ReflectedGearboxInertia).
+		double InputShaftInertia = 0.0;
 		FDSClutchParams Clutch;           // each of the PDK's two clutches, or the H-pattern's one
 
 		// Shift times: request to the on-coming clutch locking (Normal mode; drive modes change them in Phase 12).
@@ -70,9 +76,18 @@ namespace DS
 		FNewtonMetres ParkLockTorque = 20000.0; // at the driven axle
 	};
 
-	// The gearbox as the vehicle data gives it; the clutch capacity and shift behaviour are estimates.
+	// The gearbox as the vehicle data gives it; the clutch capacity, the shift behaviour, the split of the losses
+	// over the gears and the input shafts' inertia are estimates. Efficiency: crank to wheels in the best gear.
 	DRIVESIMPHYSICS_API FDSGearboxParams MakeGearboxParams(const std::vector<double>& GearRatios, double ReverseRatio, double FinalDrive,
 		double Efficiency, FNewtonMetres PeakEngineTorque);
+
+	// Tooth friction of a gear pair against a 1:1 pair on the same centres: (1 + u)^2 / 4u, with u the tooth ratio
+	// (the gear ratio, or its inverse for an overdrive). 1 at 1:1, 1.77 at 4.89:1.
+	inline double MeshLossFactor(double Ratio)
+	{
+		const double U = Ratio >= 1.0 ? Ratio : 1.0 / std::max(Ratio, 1e-6);
+		return (1.0 + U) * (1.0 + U) / (4.0 * U);
+	}
 
 	// Empty when usable; otherwise the problem.
 	DRIVESIMPHYSICS_API const char* CheckGearboxParams(const FDSGearboxParams& P);
@@ -84,6 +99,14 @@ namespace DS
 	{
 		if (Gear > 0 && Gear <= NumGears(P)) { return P.GearRatios[Gear - 1] * P.FinalDrive; }
 		return Gear < 0 ? -P.ReverseRatio * P.FinalDrive : 0.0;
+	}
+
+	// Crank to wheels in a gear: -1 reverse, 1..N; 1 in neutral, which carries nothing.
+	inline double GearEfficiency(const FDSGearboxParams& P, int Gear)
+	{
+		if (Gear == 0) { return 1.0; }
+		if (Gear < 0) { return P.ReverseEfficiency > 0.0 ? P.ReverseEfficiency : P.Efficiency; }
+		return Gear <= static_cast<int>(P.GearEfficiency.size()) ? P.GearEfficiency[Gear - 1] : P.Efficiency;
 	}
 
 	// The PDK clutch that drives a gear: 0 for odd gears, 1 for even gears and reverse.
@@ -109,7 +132,7 @@ namespace DS
 		FRadPerSec EngineSpeed = 0.0;
 		FNewtonMetres EngineTorque = 0.0; // net, last step
 		bool bEngineRunning = true;
-		FRadPerSec AxleSpeed = 0.0;  // mean of the driven wheels
+		FRadPerSec AxleSpeed = 0.0;  // the output shaft after the final drive (DSDriveline.h)
 		double Speed = 0.0;          // m/s forward, signed
 		double LateralAccel = 0.0;   // m/s^2
 	};

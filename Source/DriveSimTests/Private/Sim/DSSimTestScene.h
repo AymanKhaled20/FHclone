@@ -2,6 +2,8 @@
 
 // Shared scene setup for physics specs: a flat 4 km ground slab and the default vehicle pawn.
 
+#include "DSTestHelpers.h"
+
 #include "Components/DSVehicleSimComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -36,4 +38,35 @@ namespace DS::Test
 		Car->GetSim()->bRecordHistory = true;
 		return Car;
 	}
+
+	// A car in a test world of its own, driven a frame at a time. Lay the ground first, then Spawn().
+	struct FTestCar
+	{
+		static constexpr double FrameDt = 1.0 / 60.0;
+
+		TUniquePtr<FTestWorld> TW = SpawnTestWorld();
+		ADSVehiclePawn* Pawn = nullptr;
+		UDSVehicleSimComponent* Sim = nullptr;
+
+		void Spawn()
+		{
+			Pawn = SpawnCar(TW->Get(), 0.0);
+			Sim = Pawn->GetSim();
+		}
+
+		const DS::FDSVehicleState& State() const { return Sim->GetState(); }
+		double Kmh() const { return State().Chassis.LinearVelocity.Length() * 3.6; }
+
+		// Fn() gives each frame's inputs.
+		template <typename F>
+		void Drive(double Seconds, F&& Fn)
+		{
+			for (int32 i = 0, N = FMath::CeilToInt32(Seconds / FrameDt); i < N; ++i)
+			{
+				Sim->SetDriverInputs(Fn());
+				TW->Tick(FrameDt);
+			}
+		}
+		void Hold(double Seconds, const DS::FDSVehicleInputs& In) { Drive(Seconds, [&In] { return In; }); }
+	};
 }

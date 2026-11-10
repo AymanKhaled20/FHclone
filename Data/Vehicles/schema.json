@@ -155,6 +155,8 @@
         "inertia_pitch": {"$ref": "#/$defs/quantity", "x-dimension": "inertia", "x-range": [900, 6000]},
         "inertia_yaw": {"$ref": "#/$defs/quantity", "x-dimension": "inertia", "x-range": [900, 6500]},
         "driveline_efficiency": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [0.7, 0.98]},
+        "half_shaft_stiffness": {"$ref": "#/$defs/quantity", "x-dimension": "torsional_stiffness", "x-range": [1000, 50000]},
+        "half_shaft_damping": {"$ref": "#/$defs/quantity", "x-dimension": "torsional_damping", "x-range": [0, 500]},
         "frontal_area": {"$ref": "#/$defs/quantity", "x-dimension": "area", "x-range": [1.5, 3.5]}
       }
     },

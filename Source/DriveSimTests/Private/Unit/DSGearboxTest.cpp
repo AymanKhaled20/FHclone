@@ -86,8 +86,8 @@ bool FDSClutchCouplingTest::RunTest(const FString&)
 
 	// Locked with room to spare: both sides end the substep at the same speed.
 	{
-		const FDSClutchLink L[2] = { { Ratio, 700.0 }, {} };
-		const FDSCouplingResult R = SolveClutchCoupling(L, 0, Ratio * Wa, Wa, 300.0, Ie, 0.9, Axle, H);
+		const FDSClutchLink L[2] = { { Ratio, 700.0, 0.9 }, {} };
+		const FDSCouplingResult R = SolveClutchCoupling(L, 0, Ratio * Wa, Wa, 300.0, Ie, Axle, H);
 		const double WaNew = Axle.Omega0 + Axle.Gain * R.AxleTorque;
 		FRadPerSec WeNew = 0.0;
 		const int Locked = FinishClutchCoupling(L, R, Ratio * Wa, Wa, WaNew, 300.0, Ie, H, WeNew);
@@ -98,13 +98,13 @@ bool FDSClutchCouplingTest::RunTest(const FString&)
 	}
 	// Too little capacity: it slips, carrying its capacity in the slip's direction.
 	{
-		const FDSClutchLink L[2] = { { Ratio, 50.0 }, {} };
-		const FDSCouplingResult R = SolveClutchCoupling(L, 0, Ratio * Wa, Wa, 300.0, Ie, 0.9, Axle, H);
+		const FDSClutchLink L[2] = { { Ratio, 50.0, 0.9 }, {} };
+		const FDSCouplingResult R = SolveClutchCoupling(L, 0, Ratio * Wa, Wa, 300.0, Ie, Axle, H);
 		TestTrue(*FString::Printf(TEXT("slips at capacity (%.1f Nm)"), R.ClutchTorque[0]), R.Locked == -1 && std::abs(R.ClutchTorque[0] - 50.0) < 1e-9);
 	}
 	// Slipping towards lock: it locks on the substep the slip crosses zero, and stays locked (no chatter).
 	{
-		const FDSClutchLink L[2] = { {}, { Ratio, 400.0 } };
+		const FDSClutchLink L[2] = { {}, { Ratio, 400.0, 0.9 } };
 		double We = Ratio * Wa + 5.0, AxleNow = Wa;
 		int Locked = -1, Changes = 0, LockedAt = -1;
 		for (int i = 0; i < 4000; ++i)
@@ -112,7 +112,7 @@ bool FDSClutchCouplingTest::RunTest(const FString&)
 			FDSAxleResponse A;
 			A.Omega0 = AxleNow;
 			A.Gain = Axle.Gain;
-			const FDSCouplingResult R = SolveClutchCoupling(L, Locked, We, AxleNow, 150.0, Ie, 0.9, A, H);
+			const FDSCouplingResult R = SolveClutchCoupling(L, Locked, We, AxleNow, 150.0, Ie, A, H);
 			const double AxleNew = A.Omega0 + A.Gain * R.AxleTorque;
 			FRadPerSec WeNew = 0.0;
 			const int Now = FinishClutchCoupling(L, R, We, AxleNow, AxleNew, 150.0, Ie, H, WeNew);

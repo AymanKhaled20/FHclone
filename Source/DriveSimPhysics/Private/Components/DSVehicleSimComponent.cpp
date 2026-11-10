@@ -122,6 +122,7 @@ struct FDSSimCallbackInput : public Chaos::FSimCallbackInput
 	uint32 TyreEditBatch = 0; // the same input can serve several steps: apply each batch once
 	TArray<FDSFuelEdit> FuelEdits; // applied with the same batch
 	TArray<FDSDifferentialEdit> DifferentialEdits;
+	TArray<FDSDrivelineParams> DrivelineEdits;
 
 	void Reset()
 	{
@@ -132,6 +133,7 @@ struct FDSSimCallbackInput : public Chaos::FSimCallbackInput
 		TyreEdits.Reset();
 		FuelEdits.Reset();
 		DifferentialEdits.Reset();
+		DrivelineEdits.Reset();
 		TyreEditBatch = 0;
 	}
 };
@@ -172,6 +174,7 @@ public:
 				for (const FDSTyreEdit& Edit : In->TyreEdits) { Model.ApplyTyreEdit(Edit); }
 				for (const FDSFuelEdit& Edit : In->FuelEdits) { Model.ApplyFuelEdit(Edit); }
 				for (const FDSDifferentialEdit& Edit : In->DifferentialEdits) { Model.ApplyDifferentialEdit(Edit); }
+				for (const FDSDrivelineParams& Edit : In->DrivelineEdits) { Model.ApplyDrivelineEdit(Edit); }
 				AppliedTyreEditBatch = In->TyreEditBatch;
 			}
 		}
@@ -259,6 +262,19 @@ void UDSVehicleSimComponent::SetDefinition(UDSVehicleDefinition* InDefinition)
 	}
 }
 
+void UDSVehicleSimComponent::SetDriveline(const DS::FDSDrivelineParams& Driveline)
+{
+	if (const char* Problem = DS::CheckDrivelineParams(Driveline); *Problem)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("SetDriveline ignored: %hs"), Problem);
+		return;
+	}
+	// Before play, with nothing swapped yet, Params still holds the car's own.
+	if (!HasBegunPlay() && PendingDrivelineEdits.Num() == 0) { DefaultDriveline = Params.Driveline; }
+	Params.Driveline = Driveline; // this thread's copy: the debug panel and GetParams read it
+	PendingDrivelineEdits.Add(Driveline);
+}
+
 void UDSVehicleSimComponent::BeginPlay()
 {
 	Super::BeginPlay();
@@ -269,6 +285,10 @@ void UDSVehicleSimComponent::BeginPlay()
 		// A differential swapped before play began is still queued for the model: keep this copy in step with it.
 		for (const DS::FDSDifferentialEdit& Edit : PendingDifferentialEdits) { Params.Differential[Edit.Index] = Edit.Differential; }
 	}
+	// The same for a driveline swapped before play began. (Without a definition to rebuild from, SetDriveline
+	// noted the car's own before the swap.)
+	if (Definition || PendingDrivelineEdits.Num() == 0) { DefaultDriveline = Params.Driveline; }
+	if (PendingDrivelineEdits.Num() > 0) { Params.Driveline = PendingDrivelineEdits.Last(); }
 	for (const std::string& Problem : DS::CheckVehicleParams(Params))
 	{
 		UE_LOG(LogTemp, Error, TEXT("DSVehicleSim: %s params (%s): %hs"), *GetNameSafe(GetOwner()),
@@ -379,15 +399,17 @@ void UDSVehicleSimComponent::PushInputs()
 	In->QueryParams.bReturnPhysicalMaterial = true;
 	In->TelemetryRing = TelemetryRing;
 	In->Surfaces = SurfaceLookup;
-	if (PendingTyreEdits.Num() > 0 || PendingFuelEdits.Num() > 0 || PendingDifferentialEdits.Num() > 0)
+	if (PendingTyreEdits.Num() > 0 || PendingFuelEdits.Num() > 0 || PendingDifferentialEdits.Num() > 0 || PendingDrivelineEdits.Num() > 0)
 	{
 		// Appended: a second push in the same frame gets the same input object.
 		In->TyreEdits.Append(PendingTyreEdits);
 		In->FuelEdits.Append(PendingFuelEdits);
 		In->DifferentialEdits.Append(PendingDifferentialEdits);
+		In->DrivelineEdits.Append(PendingDrivelineEdits);
 		PendingTyreEdits.Reset();
 		PendingFuelEdits.Reset();
 		PendingDifferentialEdits.Reset();
+		PendingDrivelineEdits.Reset();
 		In->TyreEditBatch = ++TyreEditBatch;
 	}
 }
@@ -600,6 +622,41 @@ namespace
 				const FString Line = FString::Printf(TEXT("ds.diff: %hs%s"), DifferentialTypeName(D.Type), IsOpenDifferential(D) || D.Type == EDSDifferentialType::Locked ? TEXT("")
 					: *FString::Printf(TEXT(" (preload %.0f Nm, lock %.0f %% driving, %.0f %% coasting, viscous %.0f Nm per rad/s)"),
 						D.Preload, D.PowerLock * 100.0, D.CoastLock * 100.0, D.ViscousRate));
+				UE_LOG(LogTemp, Display, TEXT("%s"), *Line);
+				if (GEngine) { GEngine->AddOnScreenDebugMessage(-1, 8.f, FColor::White, Line); }
+			});
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs CmdDriveline(TEXT("ds.driveline"),
+		TEXT("ds.driveline [rigid | default | <stiffness N*m/rad> [damping N*m*s/rad]]: swap the half-shafts. "
+			"Without a damping the fitted one stays. No argument: log what is fitted."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			ForEachSim(World, [&](UDSVehicleSimComponent& Sim)
+			{
+				FDSDrivelineParams D = Sim.GetParams().Driveline;
+				bool bSet = Args.Num() > 0;
+				if (!bSet) {}
+				else if (Args[0] == TEXT("rigid")) { D.ShaftStiffness = D.ShaftDamping = 0.0; }
+				else if (Args[0] == TEXT("default")) { D = Sim.GetDefaultDriveline(); }
+				else if (Args[0].IsNumeric())
+				{
+					D.ShaftStiffness = FCString::Atod(*Args[0]);
+					// Coming from rigid shafts there is no damping fitted: take the car's own.
+					if (Args.Num() > 1) { D.ShaftDamping = FCString::Atod(*Args[1]); }
+					else if (!(D.ShaftDamping > 0.0)) { D.ShaftDamping = Sim.GetDefaultDriveline().ShaftDamping; }
+					if (!(D.ShaftStiffness > 0.0)) { D.ShaftStiffness = D.ShaftDamping = 0.0; }
+				}
+				else { bSet = false; UE_LOG(LogTemp, Warning, TEXT("ds.driveline: unknown argument '%s'"), *Args[0]); }
+				if (bSet && *CheckDrivelineParams(D))
+				{
+					UE_LOG(LogTemp, Warning, TEXT("ds.driveline: %hs"), CheckDrivelineParams(D));
+					return;
+				}
+				if (bSet) { Sim.SetDriveline(D); }
+				const FString Line = HasCompliantShafts(D)
+					? FString::Printf(TEXT("ds.driveline: half-shafts %.0f N*m/rad, damping %.1f N*m*s/rad"), D.ShaftStiffness, D.ShaftDamping)
+					: FString(TEXT("ds.driveline: rigid half-shafts"));
 				UE_LOG(LogTemp, Display, TEXT("%s"), *Line);
 				if (GEngine) { GEngine->AddOnScreenDebugMessage(-1, 8.f, FColor::White, Line); }
 			});

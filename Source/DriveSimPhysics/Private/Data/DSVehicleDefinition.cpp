@@ -34,6 +34,8 @@ DS::FDSVehicleSpec UDSVehicleDefinition::ToSpec() const
 	S.DifferentialPreload = DifferentialPreload;
 	S.DifferentialLockPower = DifferentialLockPower;
 	S.DifferentialLockCoast = DifferentialLockCoast;
+	S.HalfShaftStiffness = HalfShaftStiffness;
+	S.HalfShaftDamping = HalfShaftDamping;
 	S.TyreTirFront = TCHAR_TO_UTF8(*TyreTirFront);
 	S.TyreTirRear = TCHAR_TO_UTF8(*TyreTirRear);
 	return S;

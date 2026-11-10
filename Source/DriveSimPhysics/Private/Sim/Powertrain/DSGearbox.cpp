@@ -19,6 +19,24 @@ namespace DS
 		P.ReverseRatio = ReverseRatio;
 		P.FinalDrive = FinalDrive;
 		P.Efficiency = Efficiency;
+		// Estimates. A third of the best gear's loss is the final drive's (a hypoid pair and the differential's
+		// bearings: 4 % of a 12 % total). Of the gearbox's own loss in that gear, half is tooth friction, which
+		// grows with the gear pair's tooth ratio (MeshLossFactor); the other half (bearings, seals, oil churning,
+		// the clutches' pump) is taken as the same in every gear.
+		constexpr double FinalDriveLossShare = 1.0 / 3.0;
+		constexpr double MeshLossShare = 0.5;
+		const double FinalDriveEfficiency = 1.0 - FinalDriveLossShare * (1.0 - Efficiency);
+		const double BestLoss = 1.0 - Efficiency / FinalDriveEfficiency;
+		double BestMesh = 1e9;
+		for (double R : GearRatios) { BestMesh = std::min(BestMesh, MeshLossFactor(R)); }
+		auto Overall = [&](double Ratio)
+		{
+			return (1.0 - BestLoss * (1.0 - MeshLossShare + MeshLossShare * MeshLossFactor(Ratio) / BestMesh)) * FinalDriveEfficiency;
+		};
+		for (double R : GearRatios) { P.GearEfficiency.push_back(Overall(R)); }
+		if (!GearRatios.empty()) { P.ReverseEfficiency = Overall(ReverseRatio); }
+		// Estimate: an input shaft with its clutch's inner plates and its gears.
+		P.InputShaftInertia = 0.008;
 		// Estimate: each wet clutch holds 1.6x the engine's peak torque, so it never slips once locked and the
 		// shift control, not the clutch, sets the shift's feel.
 		P.Clutch.Capacity = 1.6 * PeakEngineTorque;
@@ -34,6 +52,10 @@ namespace DS
 		}
 		if (!(P.ReverseRatio > 0.0)) { return "reverse ratio must be positive"; }
 		if (!(P.Efficiency > 0.5 && P.Efficiency <= 1.0)) { return "driveline efficiency must be 0.5-1"; }
+		if (!P.GearEfficiency.empty() && P.GearEfficiency.size() != P.GearRatios.size()) { return "each gear needs its efficiency"; }
+		for (double E : P.GearEfficiency) { if (!(E > 0.5 && E <= 1.0)) { return "each gear's efficiency must be 0.5-1"; } }
+		if (!(P.ReverseEfficiency == 0.0 || (P.ReverseEfficiency > 0.5 && P.ReverseEfficiency <= 1.0))) { return "reverse's efficiency must be 0.5-1"; }
+		if (!(P.InputShaftInertia >= 0.0)) { return "the input shafts' inertia cannot be negative"; }
 		if (!(P.Clutch.Capacity > 0.0 && P.Clutch.HeatCapacity > 0.0 && P.Clutch.Cooling > 0.0)) { return "clutch capacity, heat capacity and cooling must be positive"; }
 		if (!(P.UpshiftTime > 0.0 && P.DownshiftTime > 0.0 && P.BlipHorizon > 0.0 && P.MinShiftInterval >= 0.0 && P.ManualHoldTime >= 0.0)) { return "shift times must be positive"; }
 		if (!(P.TorquePhaseShare > 0.0 && P.TorquePhaseShare < 1.0 && P.ReleaseShare > 0.0 && P.ReleaseShare < 1.0 && P.UpshiftSparkCut >= 0.0 && P.UpshiftSparkCut <= 1.0))
@@ -69,7 +91,7 @@ namespace DS
 			}
 			else { S.bGrinding = false; }
 			const double Engage = Clamp((P.BiteStart - In.ClutchPedal) / (P.BiteStart - P.BiteEnd), 0.0, 1.0);
-			if (S.Gear != 0) { C.Links[0] = { OverallRatio(P, S.Gear), ClutchCapacity(P.Clutch, S.Clutch[0], Engage * Engage) }; }
+			if (S.Gear != 0) { C.Links[0] = { OverallRatio(P, S.Gear), ClutchCapacity(P.Clutch, S.Clutch[0], Engage * Engage), GearEfficiency(P, S.Gear) }; }
 			return C;
 		}
 	}
@@ -192,7 +214,10 @@ namespace DS
 		// Anti-stall: a stopped or stalling engine gets its clutch opened, and a shift in progress is abandoned.
 		const bool bStalling = !In.bEngineRunning || In.EngineSpeed < 0.85 * Idle;
 		if (bStalling) { S.NextGear = 0; }
-		auto Link = [&](int K, double Ratio, FNewtonMetres T) { C.Links[K] = { Ratio, std::clamp(T, 0.0, Cmax) * ClutchFade(P.Clutch, S.Clutch[K]) }; };
+		auto Link = [&](int K, int Gear, FNewtonMetres T)
+		{
+			C.Links[K] = { OverallRatio(P, Gear), std::clamp(T, 0.0, Cmax) * ClutchFade(P.Clutch, S.Clutch[K]), GearEfficiency(P, Gear) };
+		};
 
 		if (S.NextGear == 0)
 		{
@@ -208,7 +233,7 @@ namespace DS
 				if (In.Pedal < 0.02) { T = P.CreepTorque * Clamp(1.0 - In.Brake / P.CreepBrake, 0.0, 1.0); }
 				else { T = Te + P.PullAwayGain * (In.EngineSpeed - PullAway); }
 			}
-			Link(K1, R1, T);
+			Link(K1, S.Gear, T);
 			return C;
 		}
 
@@ -255,8 +280,8 @@ namespace DS
 		}
 		// At (or past) the new speed, or very late: clamp it so it locks.
 		if (bSynced || T0 > Time + 0.6) { T2 = Cmax; }
-		Link(K1, R1, T1);
-		Link(K2, R2, T2);
+		Link(K1, S.Gear, T1);
+		Link(K2, S.NextGear, T2);
 		return C;
 	}
 }

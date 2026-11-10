@@ -22,7 +22,7 @@ namespace
 	// The 992.2 from Docs/Reference/911-carrera-992-2.md: EPA road-load coefficients (Carrera Cabriolet proxy), the
 	// PDK's 8th gear and axle ratio, the rear tyre's radius and the estimated driveline efficiency.
 	constexpr double RoadA = 170.411, RoadB = 4.36325, RoadC = 0.403322; // N, N s/m, N s^2/m^2
-	constexpr double Gear8 = 0.61, Gear7 = 0.76, Axle = 3.39 * 0.92, RearRadius = 0.35725, Driveline = 0.88; // axle x constant ratio
+	constexpr double Gear8 = 0.61, Gear7 = 0.76, Axle = 3.39 * 0.92, RearRadius = 0.35725, Driveline = 0.888; // axle x constant ratio; crank to wheels in 7th and 8th (10-driveline.md)
 	constexpr double EpaHighway = 9.40858; // l/100 km, the label value
 
 	bool LoadEngine(FAutomationTestBase& Test, FDSEngineParams& Out)

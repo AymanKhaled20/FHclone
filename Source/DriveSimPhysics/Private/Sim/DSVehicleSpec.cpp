@@ -87,7 +87,10 @@ namespace DS
 			// (An empty torque curve gives no clutch capacity, which the checks report.)
 			P.Gearbox = MakeGearboxParams(S.GearRatios, S.ReverseRatio, S.FinalDrive, S.DrivelineEfficiency,
 				S.EngineCurveNm.empty() ? 0.0 : *std::max_element(S.EngineCurveNm.begin(), S.EngineCurveNm.end()));
+			P.Driveline.OutputInertia = TypicalOutputInertia;
 		}
+		P.Driveline.ShaftStiffness = S.HalfShaftStiffness;
+		P.Driveline.ShaftDamping = S.HalfShaftDamping;
 		{
 			FDSDifferentialParams D;
 			if (!MakeDifferentialParams(S.DifferentialType, S.DifferentialPreload, S.DifferentialLockPower, S.DifferentialLockCoast, D))
@@ -185,6 +188,7 @@ namespace DS
 			if (const char* Diff = CheckDifferentialParams(P.Differential[d]); *Diff) { Fail(E, "%s differential: %s", DiffName[d], Diff); }
 		}
 		if (!P.DifferentialError.empty()) { Fail(E, P.DifferentialError.c_str()); }
+		if (const char* Driveline = CheckDrivelineParams(P.Driveline); *Driveline) { Fail(E, "driveline: %s", Driveline); }
 		if (!P.Engine.CurveSpeed.empty())
 		{
 			if (const char* Engine = CheckEngineParams(P.Engine); *Engine) { Fail(E, "engine: %s", Engine); }

@@ -66,6 +66,10 @@ public:
 
 	// Swaps a differential (DS::EDifferential), before play or on the running car; sent with the next inputs.
 	void SetDifferential(int32 Index, const DS::FDSDifferentialParams& Differential);
+	// Swaps the half-shafts and the output inertia, before play or on the running car; sent with the next inputs.
+	void SetDriveline(const DS::FDSDrivelineParams& Driveline);
+	// The driveline the car's data gives it, whatever has been swapped in since.
+	const DS::FDSDrivelineParams& GetDefaultDriveline() const { return DefaultDriveline; }
 	// Distance the fuel left lasts at the recent average consumption, km (the cluster's range, Phase 12).
 	double GetRangeEstimateKm() const { return DS::RangeEstimate(Params.Fuel, LatestState.Fuel) * 1e-3; }
 	bool IsFuelLow() const { return LatestState.Fuel.Litres < Params.Fuel.LowFuelLitres; }
@@ -123,5 +127,7 @@ private:
 	TArray<DS::FDSTyreEdit> PendingTyreEdits;
 	TArray<DS::FDSFuelEdit> PendingFuelEdits;
 	TArray<DS::FDSDifferentialEdit> PendingDifferentialEdits;
+	TArray<DS::FDSDrivelineParams> PendingDrivelineEdits;
+	DS::FDSDrivelineParams DefaultDriveline;
 	uint32 TyreEditBatch = 0;
 };

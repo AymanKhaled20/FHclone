@@ -156,6 +156,8 @@ namespace DS
 		Out[E::DiffLockTorque] = F(S.DiffLockTorque[DiffRear]);
 		Out[E::DiffLockTorqueFront] = F(S.DiffLockTorque[DiffFront]);
 		Out[E::DiffLockTorqueCentre] = F(S.DiffLockTorque[DiffCentre]);
+		// The gearbox's output after the final drive: against the driven wheels' speeds it shows the half-shafts winding up.
+		Out[E::DrivelineSpeed] = F(S.Driveline.Omega);
 
 		Out[E::AeroDrag] = F(S.AeroForce.Length());
 		Out[E::FuelMass] = F(S.FuelMassKg);

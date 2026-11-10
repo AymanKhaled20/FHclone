@@ -18,16 +18,11 @@ namespace
 
 	constexpr double FrameDt = 1.0 / 60.0;
 
-	struct FDiffCar
+	struct FDiffCar : DS::Test::FTestCar
 	{
-		TUniquePtr<DS::Test::FTestWorld> TW;
-		ADSVehiclePawn* Pawn = nullptr;
-		UDSVehicleSimComponent* Sim = nullptr;
-
 		// On dry asphalt; with bIceLeft the road's left half (under the left wheels) is ice.
 		FDiffCar(const FDSDifferentialParams& Rear, bool bIceLeft)
 		{
-			TW = DS::Test::SpawnTestWorld();
 			UWorld* World = TW->Get();
 			if (bIceLeft)
 			{
@@ -38,26 +33,33 @@ namespace
 				Ice->SetPhysMaterialOverride(M);
 			}
 			else { DS::Test::SpawnGround(World); }
-			Pawn = DS::Test::SpawnCar(World, 0.0);
-			Sim = Pawn->GetSim();
+			Spawn();
 			Sim->SetDifferential(DiffRear, Rear);
 		}
 
-		const FDSVehicleState& State() const { return Sim->GetState(); }
 		FVec3d Forward() const { return State().Chassis.Rotation.Rotate({ 1.0, 0.0, 0.0 }); }
 		double Speed() const { return Dot(State().Chassis.LinearVelocity, Forward()); }
 		double Heading() const { const FVec3d F = Forward(); return std::atan2(F.Y, F.X); } // + to the right
-
-		template <typename F>
-		void Drive(double Seconds, F&& Fn)
-		{
-			for (int32 i = 0, N = FMath::CeilToInt32(Seconds / FrameDt); i < N; ++i)
-			{
-				Sim->SetDriverInputs(Fn());
-				TW->Tick(FrameDt);
-			}
-		}
 	};
+
+	// How far the rear differential's two outputs turn apart over a stretch of history, rad. Its outputs are the
+	// half-shafts' inner ends: the wheel's angle plus its shaft's wind-up. A locked differential allows none, while
+	// the wheels themselves part by whatever their shafts wind up.
+	double OutputsPart(const TArray<FDSVehicleState>& H, int32 From)
+	{
+		auto Gap = [&H](int32 i)
+		{
+			return (H[i].Wheels[RL].SpinAngle + H[i].Driveline.ShaftTwist[RL]) - (H[i].Wheels[RR].SpinAngle + H[i].Driveline.ShaftTwist[RR]);
+		};
+		double Sum = 0.0, Lo = 0.0, Hi = 0.0;
+		for (int32 i = From + 1; i < H.Num(); ++i)
+		{
+			Sum += std::remainder(Gap(i) - Gap(i - 1), 2.0 * UE_DOUBLE_PI); // the spin angles wrap
+			Lo = FMath::Min(Lo, Sum);
+			Hi = FMath::Max(Hi, Sum);
+		}
+		return Hi - Lo;
+	}
 
 	struct FLaunch
 	{
@@ -66,6 +68,8 @@ namespace
 		double LockTorque = 0.0;   // N*m at the end, + towards the right wheel
 		double AxleTorque = 0.0;   // N*m into the differential at the end
 		double MaxTorqueGap = 0.0; // N*m, largest difference between the rear wheels' drive torques
+		double OutputsPart = 0.0;  // rad, how far the differential's outputs turned apart
+		double RmsWheelGap = 0.0;  // rad/s, over the last second
 		bool bLocked = false;      // at the end
 	};
 
@@ -88,14 +92,20 @@ namespace
 		FLaunch L;
 		L.Kmh = Car.Speed() * 3.6;
 		L.LockTorque = Car.State().DiffLockTorque[DiffRear];
-		L.AxleTorque = Car.State().Powertrain.AxleTorque;
+		// (What the output shaft's own inertia takes of the gearbox's torque does not reach the differential.)
+		L.AxleTorque = Car.State().Driveline.InputTorque;
 		L.bLocked = Car.State().bDiffLocked[DiffRear];
 		const TArray<FDSVehicleState>& H = Car.Sim->GetHistory();
+		int32 Late = 0;
 		for (int32 i = From; i < H.Num(); ++i)
 		{
-			L.MaxWheelGap = FMath::Max(L.MaxWheelGap, FMath::Abs(H[i].Wheels[RL].Omega - H[i].Wheels[RR].Omega));
+			const double Gap = H[i].Wheels[RL].Omega - H[i].Wheels[RR].Omega;
+			L.MaxWheelGap = FMath::Max(L.MaxWheelGap, FMath::Abs(Gap));
 			L.MaxTorqueGap = FMath::Max(L.MaxTorqueGap, FMath::Abs(H[i].Wheels[RL].DriveTorque - H[i].Wheels[RR].DriveTorque));
+			if (H.Last().SimTime - H[i].SimTime < 1.0) { L.RmsWheelGap += Gap * Gap; ++Late; }
 		}
+		L.RmsWheelGap = std::sqrt(L.RmsWheelGap / FMath::Max(Late, 1));
+		L.OutputsPart = OutputsPart(H, From);
 		return L;
 	}
 
@@ -105,6 +115,7 @@ namespace
 		double WheelGap = 0.0;   // rad/s, outer rear wheel minus inner
 		double Geometric = 0.0;  // rad/s, what the turn asks of a free-rolling axle
 		double Kmh = 0.0;
+		double OutputsPart = 0.0; // rad, how far the differential's outputs turned apart
 	};
 
 	// Half lock to the right at about 20 km/h: the mean over the last 3 s of 10.
@@ -136,6 +147,7 @@ namespace
 			C.Geometric += Yaw * Track / S.Wheels[RL].RollingRadius / N;
 			C.Kmh += V * 3.6 / N;
 		}
+		C.OutputsPart = OutputsPart(H, From);
 		return C;
 	}
 
@@ -153,8 +165,10 @@ void FDSDifferentialSpec::Define()
 		const FLaunch Open = SplitLaunch(MakeOpenDifferential());
 		const FLaunch Slip = SplitLaunch(Lsd());
 		const FLaunch Locked = SplitLaunch(MakeLockedDifferential());
-		AddInfo(FString::Printf(TEXT("3 s flat out, left wheels on ice: open %.1f km/h (rear wheels up to %.0f rad/s apart); limited-slip %.1f km/h (%.0f rad/s, %.0f Nm to the right wheel); locked %.1f km/h (%.2g rad/s, %.0f Nm)"),
-			Open.Kmh, Open.MaxWheelGap, Slip.Kmh, Slip.MaxWheelGap, Slip.LockTorque, Locked.Kmh, Locked.MaxWheelGap, Locked.LockTorque));
+		AddInfo(FString::Printf(TEXT("3 s flat out, left wheels on ice: open %.1f km/h (rear wheels up to %.0f rad/s apart); limited-slip %.1f km/h (%.0f rad/s, %.0f Nm to the right wheel); locked %.1f km/h (%.0f Nm)"),
+			Open.Kmh, Open.MaxWheelGap, Slip.Kmh, Slip.MaxWheelGap, Slip.LockTorque, Locked.Kmh, Locked.LockTorque));
+		AddInfo(FString::Printf(TEXT("locked: its outputs part by %.2g rad in 3 s; the wheels, on their shafts, by up to %.1f rad/s (rms %.2f rad/s over the last second)"),
+			Locked.OutputsPart, Locked.MaxWheelGap, Locked.RmsWheelGap));
 		TestTrue(TEXT("open: the wheel on ice runs away from the other"), Open.MaxWheelGap > 30.0);
 		TestTrue(TEXT("open: the wheel with grip never gets more torque than the one on ice"), Open.LockTorque == 0.0 && Open.MaxTorqueGap == 0.0);
 		const double Capacity = 60.0 + (Slip.AxleTorque >= 0.0 ? 0.22 : 0.27) * FMath::Abs(Slip.AxleTorque);
@@ -163,7 +177,9 @@ void FDSDifferentialSpec::Define()
 		TestTrue(*FString::Printf(TEXT("limited-slip is at least a quarter quicker than open (%.1f vs %.1f km/h)"), Slip.Kmh, Open.Kmh), Slip.Kmh > 1.25 * Open.Kmh);
 		TestTrue(TEXT("limited-slip sends torque to the wheel with grip"), Slip.LockTorque > 60.0);
 		TestTrue(*FString::Printf(TEXT("locked is at least half again quicker than limited-slip (%.1f vs %.1f km/h)"), Locked.Kmh, Slip.Kmh), Locked.Kmh > 1.5 * Slip.Kmh);
-		TestTrue(*FString::Printf(TEXT("locked: the rear wheels never part (%.2g rad/s)"), Locked.MaxWheelGap), Locked.MaxWheelGap < 0.01);
+		TestTrue(*FString::Printf(TEXT("locked: the differential's outputs never part (%.2g rad)"), Locked.OutputsPart), Locked.OutputsPart < 1e-3);
+		TestTrue(*FString::Printf(TEXT("locked: the wheels differ only as their shafts wind (%.1f against %.0f rad/s open)"), Locked.MaxWheelGap, Open.MaxWheelGap),
+			Locked.MaxWheelGap < 0.1 * Open.MaxWheelGap);
 	});
 
 	It("turns a tight circle: open lets the rear wheels differ as the turn asks, locked drags them and runs wide", [this]()
@@ -174,7 +190,8 @@ void FDSDifferentialSpec::Define()
 			1.0 / Open.Curvature, Open.Kmh, Open.WheelGap, Open.Geometric, 1.0 / Locked.Curvature, Locked.Kmh, Locked.WheelGap));
 		TestTrue(*FString::Printf(TEXT("open: the wheels differ by the turn's geometry, within 10 %% (%.2f vs %.2f rad/s)"), Open.WheelGap, Open.Geometric),
 			std::abs(Open.WheelGap / Open.Geometric - 1.0) < 0.10);
-		TestTrue(*FString::Printf(TEXT("locked: one speed (%.2g rad/s apart)"), Locked.WheelGap), std::abs(Locked.WheelGap) < 1e-3);
+		TestTrue(*FString::Printf(TEXT("locked: its outputs turn as one (%.2g rad apart in 3 s), the wheels with them (%.2g rad/s)"), Locked.OutputsPart, Locked.WheelGap),
+			Locked.OutputsPart < 1e-3 && std::abs(Locked.WheelGap) < 0.05);
 		TestTrue(*FString::Printf(TEXT("locked runs at least 10 %% wider (%.1f vs %.1f m)"), 1.0 / Locked.Curvature, 1.0 / Open.Curvature), Locked.Curvature < 0.9 * Open.Curvature);
 	});
 
@@ -200,7 +217,7 @@ void FDSDifferentialSpec::Define()
 		for (int32 i = From; i < H.Num(); ++i)
 		{
 			const FDSVehicleState& S = H[i];
-			const double In = S.Powertrain.AxleTorque;
+			const double In = S.Driveline.InputTorque; // into the differential
 			if (S.bDiffLocked[DiffRear] || FMath::Abs(In) < 100.0) { continue; }
 			const double Lock = FMath::Abs(S.DiffLockTorque[DiffRear]);
 			WorstError = FMath::Max(WorstError, FMath::Abs(Lock - (60.0 + (In >= 0.0 ? 0.22 : 0.27) * FMath::Abs(In))));
@@ -237,7 +254,8 @@ void FDSDifferentialSpec::Define()
 		const FDSVehicleState& S = Sim->GetState();
 		AddInfo(FString::Printf(TEXT("after 4 s turning: rear wheels %.2g rad/s apart at %.1f km/h"), S.Wheels[RL].Omega - S.Wheels[RR].Omega, S.Chassis.LinearVelocity.Length() * 3.6));
 		TestTrue(TEXT("the component reports the locked differential"), Sim->GetParams().Differential[DiffRear].Type == EDSDifferentialType::Locked);
-		TestTrue(TEXT("and the model runs it"), S.bDiffLocked[DiffRear] && std::abs(S.Wheels[RL].Omega - S.Wheels[RR].Omega) < 1e-6 && S.Chassis.LinearVelocity.Length() > 2.0);
+		// (The wheels differ by what their shafts are winding up; an open differential would leave them rad/s apart.)
+		TestTrue(TEXT("and the model runs it"), S.bDiffLocked[DiffRear] && std::abs(S.Wheels[RL].Omega - S.Wheels[RR].Omega) < 0.1 && S.Chassis.LinearVelocity.Length() > 2.0);
 	});
 
 	It("fits the 911 Carrera with an open rear differential, as Porsche does", [this]()

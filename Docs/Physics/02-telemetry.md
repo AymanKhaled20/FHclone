@@ -1,6 +1,6 @@
 # Telemetry
 
-Every physics step (500 Hz) can be recorded as one frame of 127 float channels. The channel list lives in one place, `Source/DriveSimPhysics/Public/Sim/DSTelemetryChannels.def`, and the C++ enum, the names, the units and the file header are all generated from it.
+Every physics step (500 Hz) can be recorded as one frame of 128 float channels. The channel list lives in one place, `Source/DriveSimPhysics/Public/Sim/DSTelemetryChannels.def`, and the C++ enum, the names, the units and the file header are all generated from it.
 
 ## Recording
 - **In game:** open the console (`~`) and type `ds.telemetry start <tag> [seconds]`. Stop it with `ds.telemetry stop`. With no seconds, it records until you stop it.

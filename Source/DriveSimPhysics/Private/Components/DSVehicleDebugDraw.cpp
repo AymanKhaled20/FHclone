@@ -202,7 +202,7 @@ namespace DS::Debug
 		const float CellW = 210.f, CellH = 116.f, Pad = 8.f;
 		const float X0 = Canvas->ClipX - 2.f * CellW - 3.f * Pad - 16.f, Y0 = 120.f;
 
-		FCanvasTileItem Bg(FVector2D(X0, Y0 - 22.f), FVector2D(2.f * CellW + 3.f * Pad, 2.f * CellH + 3.f * Pad + 22.f + 124.f), Panel);
+		FCanvasTileItem Bg(FVector2D(X0, Y0 - 22.f), FVector2D(2.f * CellW + 3.f * Pad, 2.f * CellH + 3.f * Pad + 22.f + 144.f), Panel);
 		Bg.BlendMode = SE_BLEND_Translucent;
 		Canvas->DrawItem(Bg);
 		Canvas->SetDrawColor(Ink.ToFColor(true));
@@ -274,6 +274,11 @@ namespace DS::Debug
 			Canvas->DrawText(Font, IsOpenDifferential(D) ? FString(TEXT("Differential: open"))
 				: FString::Printf(TEXT("Differential: %hs, %s   %.0f Nm to the %s"), DifferentialTypeName(D.Type),
 					S.bDiffLocked[Axle] ? TEXT("locked") : TEXT("slipping"), FMath::Abs(Lock), Lock >= 0.0 ? TEXT("right") : TEXT("left")), X0 + Pad, YF + 100.f);
+			// The driven axle's half-shafts: how far each is wound up, and the torque it carries.
+			const int L = 2 * Axle, R = L + 1;
+			Canvas->DrawText(Font, !HasCompliantShafts(P.Driveline) ? FString(TEXT("Half-shafts: rigid"))
+				: FString::Printf(TEXT("Half-shafts: wound %+.1f / %+.1f deg   %+.0f / %+.0f Nm"), FMath::RadiansToDegrees(S.Driveline.ShaftTwist[L]),
+					FMath::RadiansToDegrees(S.Driveline.ShaftTwist[R]), S.Wheels[L].DriveTorque, S.Wheels[R].DriveTorque), X0 + Pad, YF + 120.f);
 		}
 	}
 }
