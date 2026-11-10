@@ -18,16 +18,11 @@ namespace
 
 	constexpr double FrameDt = 1.0 / 60.0;
 
-	struct FDiffCar
+	struct FDiffCar : DS::Test::FTestCar
 	{
-		TUniquePtr<DS::Test::FTestWorld> TW;
-		ADSVehiclePawn* Pawn = nullptr;
-		UDSVehicleSimComponent* Sim = nullptr;
-
 		// On dry asphalt; with bIceLeft the road's left half (under the left wheels) is ice.
 		FDiffCar(const FDSDifferentialParams& Rear, bool bIceLeft)
 		{
-			TW = DS::Test::SpawnTestWorld();
 			UWorld* World = TW->Get();
 			if (bIceLeft)
 			{
@@ -38,25 +33,13 @@ namespace
 				Ice->SetPhysMaterialOverride(M);
 			}
 			else { DS::Test::SpawnGround(World); }
-			Pawn = DS::Test::SpawnCar(World, 0.0);
-			Sim = Pawn->GetSim();
+			Spawn();
 			Sim->SetDifferential(DiffRear, Rear);
 		}
 
-		const FDSVehicleState& State() const { return Sim->GetState(); }
 		FVec3d Forward() const { return State().Chassis.Rotation.Rotate({ 1.0, 0.0, 0.0 }); }
 		double Speed() const { return Dot(State().Chassis.LinearVelocity, Forward()); }
 		double Heading() const { const FVec3d F = Forward(); return std::atan2(F.Y, F.X); } // + to the right
-
-		template <typename F>
-		void Drive(double Seconds, F&& Fn)
-		{
-			for (int32 i = 0, N = FMath::CeilToInt32(Seconds / FrameDt); i < N; ++i)
-			{
-				Sim->SetDriverInputs(Fn());
-				TW->Tick(FrameDt);
-			}
-		}
 	};
 
 	// How far the rear differential's two outputs turn apart over a stretch of history, rad. Its outputs are the

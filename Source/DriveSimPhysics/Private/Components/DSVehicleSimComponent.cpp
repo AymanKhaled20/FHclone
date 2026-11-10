@@ -264,6 +264,13 @@ void UDSVehicleSimComponent::SetDefinition(UDSVehicleDefinition* InDefinition)
 
 void UDSVehicleSimComponent::SetDriveline(const DS::FDSDrivelineParams& Driveline)
 {
+	if (const char* Problem = DS::CheckDrivelineParams(Driveline); *Problem)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("SetDriveline ignored: %hs"), Problem);
+		return;
+	}
+	// Before play, with nothing swapped yet, Params still holds the car's own.
+	if (!HasBegunPlay() && PendingDrivelineEdits.Num() == 0) { DefaultDriveline = Params.Driveline; }
 	Params.Driveline = Driveline; // this thread's copy: the debug panel and GetParams read it
 	PendingDrivelineEdits.Add(Driveline);
 }
@@ -278,8 +285,9 @@ void UDSVehicleSimComponent::BeginPlay()
 		// A differential swapped before play began is still queued for the model: keep this copy in step with it.
 		for (const DS::FDSDifferentialEdit& Edit : PendingDifferentialEdits) { Params.Differential[Edit.Index] = Edit.Differential; }
 	}
-	DefaultDriveline = Params.Driveline;
-	// The same for a driveline swapped before play began.
+	// The same for a driveline swapped before play began. (Without a definition to rebuild from, SetDriveline
+	// noted the car's own before the swap.)
+	if (Definition || PendingDrivelineEdits.Num() == 0) { DefaultDriveline = Params.Driveline; }
 	if (PendingDrivelineEdits.Num() > 0) { Params.Driveline = PendingDrivelineEdits.Last(); }
 	for (const std::string& Problem : DS::CheckVehicleParams(Params))
 	{

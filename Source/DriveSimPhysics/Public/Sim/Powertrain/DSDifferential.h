@@ -150,7 +150,8 @@ namespace DS
 		const FDSAxleResponse& A, const FDSAxleResponse& B);
 
 	// The same against the real outputs: AfterA(T) and AfterB(T) give each output's speed after the substep for a
-	// torque T (a wheel through its integrator, or an axle through its own differential). Their responses have
+	// torque T (a half-shaft's inner end, its wheel's integrator behind it, or an axle through its own
+	// differential). Their responses have
 	// kinks (a brake holding a wheel, a tyre saturating), so the solve is linearised twice: at the open split, then
 	// at its own answer. Each trial torque goes the way the lock moves that output's torque (away from the faster
 	// output, towards the slower), so a wheel at the edge of its brake's hold is measured on the side it will be on.

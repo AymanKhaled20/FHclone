@@ -15,22 +15,15 @@ namespace
 {
 	using namespace DS;
 
-	constexpr double FrameDt = 1.0 / 60.0;
 	constexpr double TwoPi = 6.283185307179586;
 
-	struct FDrivelineCar
+	struct FDrivelineCar : DS::Test::FTestCar
 	{
-		TUniquePtr<DS::Test::FTestWorld> TW;
-		ADSVehiclePawn* Pawn = nullptr;
-		UDSVehicleSimComponent* Sim = nullptr;
-
 		// On an 8 km strip, 400 m wide.
 		FDrivelineCar()
 		{
-			TW = DS::Test::SpawnTestWorld();
 			DS::Test::SpawnGround(TW->Get(), 3000.0, 0.0, 8000.0, 400.0);
-			Pawn = DS::Test::SpawnCar(TW->Get(), 0.0);
-			Sim = Pawn->GetSim();
+			Spawn();
 		}
 
 		// The car's own shafts with another damping, or rigid ones (no stiffness).
@@ -42,20 +35,7 @@ namespace
 			Sim->SetDriveline(D);
 		}
 
-		const FDSVehicleState& State() const { return Sim->GetState(); }
-		double Kmh() const { return State().Chassis.LinearVelocity.Length() * 3.6; }
 		int32 Mark() const { return Sim->GetHistory().Num(); }
-
-		template <typename F>
-		void Drive(double Seconds, F&& Fn)
-		{
-			for (int32 i = 0, N = FMath::CeilToInt32(Seconds / FrameDt); i < N; ++i)
-			{
-				Sim->SetDriverInputs(Fn());
-				TW->Tick(FrameDt);
-			}
-		}
-		void Hold(double Seconds, const FDSVehicleInputs& In) { Drive(Seconds, [&] { return In; }); }
 	};
 
 	FDSVehicleInputs Pedals(double Throttle, double Brake = 0.0, bool bPaddles = false)
@@ -271,6 +251,39 @@ void FDSDrivelineSpec::Define()
 			FMath::RadiansToDegrees(S.Driveline.ShaftTwist[RL]), FMath::RadiansToDegrees(Expected)));
 		TestTrue(TEXT("wound up by T / k"), S.Wheels[RL].DriveTorque > 50.0 && FMath::Abs(S.Driveline.ShaftTwist[RL] / Expected - 1.0) < 0.1);
 		TestTrue(TEXT("the front shafts carry nothing"), S.Driveline.ShaftTwist[FL] == 0.0 && S.Wheels[FL].DriveTorque == 0.0);
+	});
+
+	It("keeps half-shafts swapped before play begins, remembers the car's own, and refuses ones that cannot run", [this]()
+	{
+		TUniquePtr<DS::Test::FTestWorld> TW = DS::Test::SpawnTestWorld();
+		UWorld* World = TW->Get();
+		DS::Test::SpawnGround(World);
+		const FDSDrivelineParams Own = GetDefault<ADSVehiclePawn>()->GetSim()->GetParams().Driveline;
+		const FTransform Spawn(FVector(0.0, 0.0, DS::Units::MToCm(DS::Test::FullExtensionHeight(GetDefault<ADSVehiclePawn>()->GetSim()->GetParams()))));
+		ADSVehiclePawn* Car = World->SpawnActorDeferred<ADSVehiclePawn>(ADSVehiclePawn::StaticClass(), Spawn);
+		Car->bKeyboardDriving = false;
+		FDSDrivelineParams Rigid = Own;
+		Rigid.ShaftStiffness = Rigid.ShaftDamping = 0.0;
+		Car->GetSim()->SetDriveline(Rigid);
+		FDSDrivelineParams Bad = Own;
+		Bad.ShaftStiffness = -1.0;
+		AddExpectedError(TEXT("SetDriveline ignored"), EAutomationExpectedErrorFlags::Contains, 1);
+		Car->GetSim()->SetDriveline(Bad);
+		Car->FinishSpawning(Spawn);
+		UDSVehicleSimComponent* Sim = Car->GetSim();
+		FDSVehicleInputs In;
+		In.Throttle = 0.3;
+		for (int32 i = 0; i < FMath::CeilToInt32(2.0 / DS::Test::FTestCar::FrameDt); ++i)
+		{
+			Sim->SetDriverInputs(In);
+			TW->Tick(DS::Test::FTestCar::FrameDt);
+		}
+		const FDSVehicleState& S = Sim->GetState();
+		TestTrue(TEXT("the component reports the rigid shafts, not the refused ones"), !HasCompliantShafts(Sim->GetParams().Driveline));
+		TestTrue(*FString::Printf(TEXT("and the model runs them: %.0f Nm a shaft and nothing wound up"), S.Wheels[RL].DriveTorque),
+			S.Wheels[RL].DriveTorque > 50.0 && S.Driveline.ShaftTwist[RL] == 0.0);
+		TestTrue(TEXT("the car's own shafts are remembered"), Own.ShaftStiffness > 0.0 && Sim->GetDefaultDriveline().ShaftStiffness == Own.ShaftStiffness
+			&& Sim->GetDefaultDriveline().ShaftDamping == Own.ShaftDamping);
 	});
 
 	It("shunts when the pedal comes up in 2nd, and not on rigid shafts", [this]()

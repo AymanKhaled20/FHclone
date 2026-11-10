@@ -1,6 +1,10 @@
 #include "Misc/AutomationTest.h"
 
+#include "Sim/DSContact.h"
+#include "Sim/DSForceAccumulator.h"
 #include "Sim/DSUnits.h"
+#include "Sim/DSVehicleModel.h"
+#include "Sim/DSVehicleSpec.h"
 #include "Sim/Powertrain/DSClutch.h"
 #include "Sim/Powertrain/DSDriveline.h"
 #include "Sim/Powertrain/DSGearbox.h"
@@ -100,7 +104,7 @@ namespace
 				return IntegrateWheelSpin(Wheel[i], WheelInertia, H, T, TyreRate * (Wheel[i] - RoadSpeed), TyreRate, 0.0);
 			};
 			const double TwistBefore[2] = { S.ShaftTwist[RL], S.ShaftTwist[RR] };
-			Last = StepDriveline(P, Diffs, bDriven, Inertia(), S, H, Spin, GearboxTorque);
+			Last = StepDriveline(P, Diffs, bDriven, Inertia() - P.OutputInertia, S, H, Spin, GearboxTorque);
 			for (int i = RL; i <= RR; ++i)
 			{
 				Wheel[i] = Last.Result[i].Omega;
@@ -378,5 +382,91 @@ bool FDSDrivelineStabilityTest::RunTest(const FString&)
 	}
 	AddInfo(FString::Printf(TEXT("%d cases; largest spectral radius %.9f (%s)"), Cases, Worst, *WorstCase));
 	TestTrue(*FString::Printf(TEXT("no eigenvalue outside the unit circle (%.9f)"), Worst), Worst <= 1.0 + 1e-7);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FDSDrivelineModelTest, "DriveSim.Unit.Driveline.Model", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FDSDrivelineModelTest::RunTest(const FString&)
+{
+	// The box car with all four wheels driven, at 10 m/s on half throttle with the chassis held: only the driveline moves.
+	auto Advance = [](FDSVehicleModel& Car, int Steps)
+	{
+		const FDSVehicleParams& P = Car.GetParams();
+		const FDSFlatGround Flat(0.0);
+		FDSForceAccumulator Acc;
+		FDSChassisState Ch;
+		Ch.Position = { 0.0, 0.0, -StaticGroundZ(P) };
+		Ch.CoGPosition = Ch.Position + P.Chassis.CoGOffset;
+		Ch.LinearVelocity = { 10.0, 0.0, 0.0 };
+		FDSVehicleInputs In;
+		In.Throttle = 0.5;
+		for (int i = 0; i < Steps; ++i)
+		{
+			Car.SetChassisState(Ch);
+			Car.Step(0.002, In, Flat, Acc);
+		}
+	};
+	FDSVehicleParams Rigid = FDSVehicleParams::MakeBoxCar();
+	for (FDSWheelParams& W : Rigid.Wheels) { W.bDriven = true; }
+	FDSVehicleParams Soft = Rigid;
+	Soft.Driveline.ShaftStiffness = 8000.0;
+	Soft.Driveline.ShaftDamping = 30.0;
+	Soft.Driveline.OutputInertia = 0.05;
+	TestTrue(TEXT("the four-wheel-drive box car on compliant shafts passes its checks"), CheckVehicleParams(Soft).empty());
+
+	// Settled, compliant shafts carry what rigid ones do, each wound up by its torque; open and with the centre locked.
+	for (bool bLockedCentre : { false, true })
+	{
+		if (bLockedCentre) { Rigid.Differential[DiffCentre] = Soft.Differential[DiffCentre] = MakeLockedDifferential(); }
+		FDSVehicleModel A(Rigid), B(Soft);
+		Advance(A, 1000);
+		Advance(B, 1000);
+		const FDSVehicleState& Sa = A.GetState();
+		const FDSVehicleState& Sb = B.GetState();
+		double WorstTorque = 0.0, WorstTwist = 0.0, WorstSpeed = 0.0;
+		for (int i = 0; i < NumWheels; ++i)
+		{
+			WorstTorque = FMath::Max(WorstTorque, FMath::Abs(Sb.Wheels[i].DriveTorque / Sa.Wheels[i].DriveTorque - 1.0));
+			WorstTwist = FMath::Max(WorstTwist, FMath::Abs(Sb.Driveline.ShaftTwist[i] * 8000.0 / Sb.Wheels[i].DriveTorque - 1.0));
+			WorstSpeed = FMath::Max(WorstSpeed, FMath::Abs(Sb.Wheels[i].Omega / Sa.Wheels[i].Omega - 1.0));
+		}
+		const TCHAR* Name = bLockedCentre ? TEXT("locked centre") : TEXT("all open");
+		AddInfo(FString::Printf(TEXT("%s: front %.1f Nm a wheel wound %.2f deg, rear %.1f Nm wound %.2f deg; output shaft %.2f rad/s"), Name, Sb.Wheels[FL].DriveTorque,
+			FMath::RadiansToDegrees(Sb.Driveline.ShaftTwist[FL]), Sb.Wheels[RL].DriveTorque, FMath::RadiansToDegrees(Sb.Driveline.ShaftTwist[RL]), Sb.Driveline.Omega));
+		// (Locked, the centre drags the smaller front wheels back to the rear axle's speed: their torque is negative.)
+		TestTrue(*FString::Printf(TEXT("%s: every shaft carries torque"), Name), FMath::Abs(Sa.Wheels[FL].DriveTorque) > 50.0 && Sa.Wheels[RL].DriveTorque > 50.0);
+		TestTrue(*FString::Printf(TEXT("%s: the torques of rigid shafts (%.2e off)"), Name, WorstTorque), WorstTorque < 0.01);
+		TestTrue(*FString::Printf(TEXT("%s: the wheel speeds of rigid shafts (%.2e off)"), Name, WorstSpeed), WorstSpeed < 0.005);
+		TestTrue(*FString::Printf(TEXT("%s: each shaft wound up by T / k (%.2e off)"), Name, WorstTwist), WorstTwist < 0.01);
+		if (bLockedCentre)
+		{
+			const double Front = 0.5 * (Sb.Wheels[FL].Omega + Sb.Wheels[FR].Omega), Rear = 0.5 * (Sb.Wheels[RL].Omega + Sb.Wheels[RR].Omega);
+			TestTrue(*FString::Printf(TEXT("locked centre: both axles at the output shaft's speed (%.4f, %.4f, %.4f rad/s)"), Front, Rear, Sb.Driveline.Omega),
+				FMath::Abs(Front - Rear) < 1e-3 && FMath::Abs(Front - Sb.Driveline.Omega) < 1e-3);
+		}
+	}
+
+	// Swapping the shafts under load keeps the torque they carry: stiffer, then rigid, then compliant again.
+	{
+		Soft.Differential[DiffCentre] = FDSDifferentialParams();
+		FDSVehicleModel Car(Soft);
+		Advance(Car, 1000);
+		const double Before = Car.GetState().Wheels[RL].DriveTorque;
+		FDSDrivelineParams Stiff = Soft.Driveline;
+		Stiff.ShaftStiffness = 20000.0;
+		Car.ApplyDrivelineEdit(Stiff);
+		Advance(Car, 1);
+		const double Stiffer = Car.GetState().Wheels[RL].DriveTorque;
+		TestTrue(*FString::Printf(TEXT("2.5 times stiffer: %.1f Nm, as before (%.1f Nm)"), Stiffer, Before), FMath::Abs(Stiffer / Before - 1.0) < 0.02);
+		TestTrue(TEXT("and wound up by T / k at the new stiffness"), FMath::Abs(Car.GetState().Driveline.ShaftTwist[RL] * 20000.0 / Stiffer - 1.0) < 0.02);
+		Car.ApplyDrivelineEdit(FDSDrivelineParams());
+		Advance(Car, 1);
+		const double OnRigid = Car.GetState().Wheels[RL].DriveTorque;
+		TestTrue(*FString::Printf(TEXT("rigid: %.1f Nm and nothing wound up"), OnRigid), FMath::Abs(OnRigid / Before - 1.0) < 0.02 && Car.GetState().Driveline.ShaftTwist[RL] == 0.0);
+		Car.ApplyDrivelineEdit(Soft.Driveline);
+		Advance(Car, 1);
+		const double Again = Car.GetState().Wheels[RL].DriveTorque;
+		TestTrue(*FString::Printf(TEXT("compliant again: %.1f Nm, with no dip"), Again), FMath::Abs(Again / Before - 1.0) < 0.02);
+	}
 	return true;
 }

@@ -63,8 +63,9 @@ namespace DS
 		{
 			if (Edit.Index >= 0 && Edit.Index < NumDifferentials) { Params.Differential[Edit.Index] = Edit.Differential; }
 		}
-		// Swaps the half-shafts and the output inertia: a play-test's A/B (rigid shafts, less damping).
-		void ApplyDrivelineEdit(const FDSDrivelineParams& Driveline) { Params.Driveline = Driveline; }
+		// Swaps the half-shafts and the output inertia: a play-test's A/B (rigid shafts, less damping). The shafts
+		// keep the torque they carry: each is wound to it at the new stiffness.
+		void ApplyDrivelineEdit(const FDSDrivelineParams& Driveline);
 		const FDSTyreGeometry& GetTyreGeometry(int Wheel) const { return TyreGeometry[Wheel < 2 ? 0 : 1]; }
 
 		// The road surfaces the contact patch's SurfaceId indexes. Not owned: it must outlive every Step that uses it.

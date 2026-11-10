@@ -174,6 +174,17 @@ namespace DS
 		State.FuelMassKg = FuelMassKg(Params.Fuel, State.Fuel);
 	}
 
+	void FDSVehicleModel::ApplyDrivelineEdit(const FDSDrivelineParams& Driveline)
+	{
+		Params.Driveline = Driveline;
+		// Left as it was, the wind-up would make the torque jump with the stiffness, or start from nothing after
+		// rigid shafts. (Rigid shafts hold none.)
+		for (int i = 0; i < NumWheels; ++i)
+		{
+			State.Driveline.ShaftTwist[i] = HasCompliantShafts(Driveline) ? State.Wheels[i].DriveTorque / Driveline.ShaftStiffness : 0.0;
+		}
+	}
+
 	void FDSVehicleModel::ApplyTyreEdit(const FDSTyreEdit& Edit)
 	{
 		if (Edit.Wheel < 0 || Edit.Wheel >= NumWheels || !UsesTyreThermal(Params)) { return; }
@@ -295,8 +306,8 @@ namespace DS
 			State.FuelFlow = PTStep.Engine.FuelFlow;
 		}
 		else if (NumDriven > 0) { AxleTorque = EvalPlaceholderDriveTorque(Params.Drive, Inputs, Shafts.Omega); }
-		// What turns with that shaft: the crown wheel and differential, and the gearbox's shafts through their gears.
-		const double OutputInertia = NumDriven == 0 ? 0.0 : Params.Driveline.OutputInertia + (bPowertrain ? ReflectedGearboxInertia(PT, PTStep) : 0.0);
+		// What turns with that shaft besides the crown wheel and differential: the gearbox's shafts through their gears.
+		const double GearboxInertia = bPowertrain ? ReflectedGearboxInertia(PT, PTStep) : 0.0;
 
 		// 7. Brake torque requests (Phase 7 aids will modulate these per wheel).
 		FWheelFrame Frames[NumWheels];
@@ -354,14 +365,15 @@ namespace DS
 			// clutches see them, with the output shaft's inertia in front, as one response to the gearbox's torque.
 			const FRadPerSec OutputBefore = Shafts.Omega;
 			Driveline = FDSDrivelineResult();
-			if (NumDriven > 0)
+			if (bPowertrain)
 			{
-				Driveline = StepDriveline(Params.Driveline, Diffs, bAxleDriven, OutputInertia, Shafts, SubDt, Spin, [&](const FDSAxleResponse& Output)
+				Driveline = StepDriveline(Params.Driveline, Diffs, bAxleDriven, GearboxInertia, Shafts, SubDt, Spin, [&](const FDSAxleResponse& Output)
 				{
-					if (bPowertrain) { AxleTorque = SolvePowertrainSubstep(PT, PTStep, State.Powertrain, OutputBefore, Output, SubDt); }
+					AxleTorque = SolvePowertrainSubstep(PT, PTStep, State.Powertrain, OutputBefore, Output, SubDt);
 					return AxleTorque;
 				});
 			}
+			else if (NumDriven > 0) { Driveline = StepDrivelineAtTorque(Params.Driveline, Diffs, bAxleDriven, Shafts, SubDt, Spin, AxleTorque); }
 			for (int i = 0; i < NumWheels; ++i)
 			{
 				FDSWheelState& W = State.Wheels[i];

@@ -15,34 +15,23 @@ namespace
 {
 	constexpr double FrameDt = 1.0 / 60.0;
 
-	struct FCar
+	struct FCar : DS::Test::FTestCar
 	{
-		TUniquePtr<DS::Test::FTestWorld> TW;
-		ADSVehiclePawn* Pawn = nullptr;
-		UDSVehicleSimComponent* Sim = nullptr;
-
 		// On an 8 km strip.
 		FCar()
 		{
-			TW = DS::Test::SpawnTestWorld();
 			DS::Test::SpawnGround(TW->Get(), 3000.0, 0.0, 8000.0, 400.0);
-			Pawn = DS::Test::SpawnCar(TW->Get(), 0.0);
-			Sim = Pawn->GetSim();
+			Spawn();
 		}
 
+		// The inputs each frame from the car's state, or held.
 		void Drive(double Seconds, const std::function<DS::FDSVehicleInputs(const DS::FDSVehicleState&)>& Inputs)
 		{
-			for (int32 i = 0; i < FMath::CeilToInt32(Seconds / FrameDt); ++i)
-			{
-				Sim->SetDriverInputs(Inputs(Sim->GetState()));
-				TW->Tick(FrameDt);
-			}
+			FTestCar::Drive(Seconds, [&] { return Inputs(Sim->GetState()); });
 		}
-		void Drive(double Seconds, const DS::FDSVehicleInputs& In) { Drive(Seconds, [&In](const DS::FDSVehicleState&) { return In; }); }
+		void Drive(double Seconds, const DS::FDSVehicleInputs& In) { Hold(Seconds, In); }
 
-		const DS::FDSVehicleState& State() const { return Sim->GetState(); }
 		const DS::FDSGearboxState& Gearbox() const { return State().Powertrain.Gearbox; }
-		double Kmh() const { return State().Chassis.LinearVelocity.Length() * 3.6; }
 	};
 
 	DS::FDSVehicleInputs Pedals(double Throttle, double Brake = 0.0)

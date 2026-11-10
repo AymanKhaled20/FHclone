@@ -112,11 +112,13 @@ Backward Euler cannot go unstable, and it pays for that with damping of its own:
 
 `DriveSim.Unit.Driveline.Stability`: one substep is a linear map of (shaft speed, two wheel speeds, two wind-ups). Its spectral radius was computed for 432 cases: every gear and reverse, clutch locked and open, tyres from free to rigid on the road, shaft damping 0 to 300 N·m·s/rad, stiffness 8 and 80 kN·m/rad. The largest is 1.000000001: the rigid rotation of the whole driveline, which nothing damps.
 
+`DriveSim.Unit.Driveline.Model`, the box car with all four wheels driven: settled, compliant shafts carry the torques of rigid ones within 1 % (300 N·m a wheel, wound up 2.15°), open and with the centre locked. Locked, the centre drags the smaller front wheels back (−559 N·m a wheel against 1159 N·m at the rear) and both axles turn at the output shaft's speed. Swapping to shafts 2.5 times stiffer, to rigid ones and back under load leaves the shaft torque within 2 %.
+
 `DriveSim.Unit.Driveline.Efficiency`: the table above, and each clutch's torque reaching the axle through its own gear's figure, driving and braking.
 
 ## Trying it
 
-`ds.driveline rigid | default | <stiffness> [damping]` swaps the half-shafts on the running car. `ds.driveline 8000 1` gives the hop on a launch. The tyre panel (`ds.debug.tyres 1`) shows each rear shaft's wind-up and torque. Telemetry has `DrivelineSpeed`, the output shaft's speed; against the wheel speeds it shows the shafts winding.
+`ds.driveline rigid | default | <stiffness> [damping]` swaps the half-shafts on the running car. A swap keeps the torque the shafts carry (each is wound to it at the new stiffness), so it does not kick the car. `ds.driveline 8000 1` gives the hop on a launch. The tyre panel (`ds.debug.tyres 1`) shows each rear shaft's wind-up and torque. Telemetry has `DrivelineSpeed`, the output shaft's speed; against the wheel speeds it shows the shafts winding.
 
 ## Not yet
 

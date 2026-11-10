@@ -86,6 +86,10 @@ class ValidateVehicleTest(unittest.TestCase):
         del v["estimates"]["half_shaft_damping"]
         self.assertEqual(vv.validate(v), [])
         self.assertEqual(vv.sim_params(v)["half_shaft_stiffness"], 0.0)
+        # Damping alone is rejected, as the sim rejects it.
+        v = self.broken()
+        del v["estimates"]["half_shaft_stiffness"]
+        self.assert_invalid(v, "half_shaft_damping needs half_shaft_stiffness")
         # A stiffness is a torque per angle, in either unit.
         v = self.broken()
         v["estimates"]["half_shaft_stiffness"]["unit"] = "Nm"

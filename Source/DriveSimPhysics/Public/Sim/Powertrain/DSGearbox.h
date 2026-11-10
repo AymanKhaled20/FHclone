@@ -132,7 +132,7 @@ namespace DS
 		FRadPerSec EngineSpeed = 0.0;
 		FNewtonMetres EngineTorque = 0.0; // net, last step
 		bool bEngineRunning = true;
-		FRadPerSec AxleSpeed = 0.0;  // mean of the driven wheels
+		FRadPerSec AxleSpeed = 0.0;  // the output shaft after the final drive (DSDriveline.h)
 		double Speed = 0.0;          // m/s forward, signed
 		double LateralAccel = 0.0;   // m/s^2
 	};

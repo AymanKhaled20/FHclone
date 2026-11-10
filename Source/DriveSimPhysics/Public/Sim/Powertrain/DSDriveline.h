@@ -163,25 +163,46 @@ namespace DS
 		return (T - Inertia * (R.Omega0 - Omega) / H) / (1.0 + Inertia * R.Gain / H);
 	}
 
-	// One substep of the whole driveline, S advanced to its end. Inertia: everything that turns with the output
-	// shaft. GearboxTorque(Response) returns the torque the gearbox puts on that shaft, given how the shaft's speed
-	// after the substep answers to it (the clutch coupling solves against that; a fixed torque ignores it).
+	namespace DrivelineDetail
+	{
+		// The solve for a torque into the differential, with S advanced to the substep's end.
+		template <typename FSpin>
+		FDSDrivelineResult Advance(const TDSDrivelineSubstep<FSpin>& Solve, const bool* bAxleDriven, FDSDrivelineState& S, FNewtonMetres InputTorque)
+		{
+			FDSDrivelineResult Out;
+			S.InputTorque = InputTorque;
+			S.Omega = Solve.InputAfter(InputTorque, &Out);
+			for (int i = 0; i < NumWheels; ++i)
+			{
+				if (bAxleDriven[i / 2]) { S.ShaftTwist[i] = Out.Twist[i]; }
+			}
+			return Out;
+		}
+	}
+
+	// One substep of the whole driveline, S advanced to its end. GearboxInertia: what the gearbox adds to
+	// P.OutputInertia on the output shaft. GearboxTorque(Response) returns the torque the gearbox puts on that
+	// shaft, given how the shaft's speed after the substep answers to it: the clutch coupling solves against that.
 	template <typename FSpin, typename FGearboxTorque>
-	FDSDrivelineResult StepDriveline(const FDSDrivelineParams& P, const FDSDifferentialParams* Diffs, const bool* bAxleDriven, double Inertia,
+	FDSDrivelineResult StepDriveline(const FDSDrivelineParams& P, const FDSDifferentialParams* Diffs, const bool* bAxleDriven, double GearboxInertia,
 		FDSDrivelineState& S, FSeconds H, const FSpin& Spin, FGearboxTorque&& GearboxTorque)
 	{
 		const TDSDrivelineSubstep<FSpin> Solve(P, Diffs, bAxleDriven, S, H, Spin);
+		const double Inertia = P.OutputInertia + GearboxInertia;
 		const FRadPerSec Before = S.Omega;
 		const FDSAxleResponse Input = Solve.LineariseInput();
 		const FNewtonMetres Torque = GearboxTorque(AddOutputInertia(Input, Inertia, Before, H));
-		FDSDrivelineResult Out;
 		// What the shaft's own inertia does not take goes on into the differential.
-		S.InputTorque = TorquePastOutputInertia(Input, Inertia, Before, H, Torque);
-		S.Omega = Solve.InputAfter(S.InputTorque, &Out);
-		for (int i = 0; i < NumWheels; ++i)
-		{
-			if (bAxleDriven[i / 2]) { S.ShaftTwist[i] = Out.Twist[i]; }
-		}
-		return Out;
+		return DrivelineDetail::Advance(Solve, bAxleDriven, S, TorquePastOutputInertia(Input, Inertia, Before, H, Torque));
+	}
+
+	// The same with the torque on the output shaft given (a drive with no clutch to solve). With no inertia on the
+	// shaft the torque goes straight into the differential and nothing needs linearising.
+	template <typename FSpin>
+	FDSDrivelineResult StepDrivelineAtTorque(const FDSDrivelineParams& P, const FDSDifferentialParams* Diffs, const bool* bAxleDriven,
+		FDSDrivelineState& S, FSeconds H, const FSpin& Spin, FNewtonMetres Torque)
+	{
+		if (P.OutputInertia > 0.0) { return StepDriveline(P, Diffs, bAxleDriven, 0.0, S, H, Spin, [Torque](const FDSAxleResponse&) { return Torque; }); }
+		return DrivelineDetail::Advance(TDSDrivelineSubstep<FSpin>(P, Diffs, bAxleDriven, S, H, Spin), bAxleDriven, S, Torque);
 	}
 }

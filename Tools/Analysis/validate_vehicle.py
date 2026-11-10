@@ -227,6 +227,10 @@ def validate(data, schema=None) -> list[str]:
         for key in ("differential_lock_power", "differential_lock_coast"):
             if key not in t:
                 v.err("transmission", f"a {kind} differential needs {key}")
+    # A shaft that only damps is not a shaft: the sim rejects it.
+    est = data.get("estimates", {}) if isinstance(data, dict) else {}
+    if isinstance(est, dict) and "half_shaft_damping" in est and "half_shaft_stiffness" not in est:
+        v.err("estimates", "half_shaft_damping needs half_shaft_stiffness")
     return v.errors
 
 
