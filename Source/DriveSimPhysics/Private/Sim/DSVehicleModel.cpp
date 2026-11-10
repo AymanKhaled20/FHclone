@@ -29,6 +29,15 @@ namespace DS
 			double Vy = 0.0;
 		};
 
+		// What one substep's driveline solve gives each driven wheel and how each differential ended up.
+		struct FDrivelineTorques
+		{
+			FNewtonMetres Wheel[NumWheels] = {};
+			FDSWheelSpinResult Result[NumWheels]; // each driven wheel after the substep at that torque
+			FNewtonMetres Lock[NumDifferentials] = {};
+			bool bLocked[NumDifferentials] = {};
+		};
+
 		const FDSMagicFormulaParams& AxleTyre(const FDSVehicleParams& P, int Wheel) { return P.TyreMF[Wheel < 2 ? 0 : 1]; }
 
 		bool UsesTransientTyre(const FDSVehicleParams& P, int Wheel)
@@ -265,13 +274,19 @@ namespace DS
 		const FVec3d V = Chassis.LinearVelocity;
 		State.AeroForce = V * (-0.5 * Params.Aero.AirDensity * Params.Aero.DragArea * V.Length());
 
-		// 6. Powertrain torque -> driven wheels.
-		int NumDriven = 0;
-		double DrivenOmega = 0.0;
-		for (int i = 0; i < NumWheels; ++i)
+		// 6. Powertrain torque -> driven wheels, through the differentials (DSDifferential.h): one per driven axle,
+		// and the centre one between them when both are driven.
+		const FDSDifferentialParams* Diffs = Params.Differential;
+		const bool bAxleDriven[2] = { Params.IsAxleDriven(0), Params.IsAxleDriven(1) };
+		const bool bCentre = bAxleDriven[0] && bAxleDriven[1];
+		const int NumDriven = 2 * ((bAxleDriven[0] ? 1 : 0) + (bAxleDriven[1] ? 1 : 0));
+		auto AxleSpeed = [&](int a) { return DifferentialInputSpeed(Diffs[a], State.Wheels[2 * a].Omega, State.Wheels[2 * a + 1].Omega); };
+		// The speed of the shaft the gearbox drives (after the final drive).
+		auto DrivelineSpeed = [&]()
 		{
-			if (Params.Wheels[i].bDriven) { ++NumDriven; DrivenOmega += State.Wheels[i].Omega; }
-		}
+			if (bCentre) { return DifferentialInputSpeed(Diffs[DiffCentre], AxleSpeed(0), AxleSpeed(1)); }
+			return NumDriven > 0 ? AxleSpeed(bAxleDriven[0] ? 0 : 1) : 0.0;
+		};
 		// The engine and gearbox (DSPowertrain.h): the gearbox's decisions and the engine's torque for this step; the
 		// clutches couple it to the driven wheels in the substeps. Cars without an engine use the placeholder drive.
 		const bool bPowertrain = Params.HasEngine() && NumDriven > 0;
@@ -282,11 +297,11 @@ namespace DS
 		if (bPowertrain)
 		{
 			const FVec3d BodyRight = Chassis.Rotation.Rotate({ 0.0, 1.0, 0.0 });
-			PTStep = BeginPowertrainStep(PT, State.Powertrain, Inputs, DrivenOmega / NumDriven, Dot(Chassis.LinearVelocity, BodyForward),
+			PTStep = BeginPowertrainStep(PT, State.Powertrain, Inputs, DrivelineSpeed(), Dot(Chassis.LinearVelocity, BodyForward),
 				Dot(State.ChassisAcceleration, BodyRight), State.FuelSupply, Dt);
 			State.FuelFlow = PTStep.Engine.FuelFlow;
 		}
-		else if (NumDriven > 0) { AxleTorque = EvalPlaceholderDriveTorque(Params.Drive, Inputs, DrivenOmega / NumDriven); }
+		else if (NumDriven > 0) { AxleTorque = EvalPlaceholderDriveTorque(Params.Drive, Inputs, DrivelineSpeed()); }
 
 		// 7. Brake torque requests (Phase 7 aids will modulate these per wheel).
 		FWheelFrame Frames[NumWheels];
@@ -294,10 +309,10 @@ namespace DS
 		{
 			const FDSWheelParams& WP = Params.Wheels[i];
 			FDSWheelState& W = State.Wheels[i];
-			W.DriveTorque = WP.bDriven ? AxleTorque / NumDriven : 0.0;
+			W.DriveTorque = 0.0; // the substeps' driveline solve sets the driven wheels'
 			W.BrakeTorque = EvalPlaceholderBrakeTorque(Params.Brakes, WP, i < 2, Inputs);
 			// The park pawl locks the driven axle.
-			if (PTStep.bParkLock && WP.bDriven) { W.BrakeTorque += Params.Gearbox.ParkLockTorque / NumDriven; }
+			if (PTStep.bParkLock && bAxleDriven[i / 2]) { W.BrakeTorque += Params.Gearbox.ParkLockTorque / NumDriven; }
 
 			const FVec3d Heading = FQuatd::FromAxisAngle(Up, W.SteerAngle).Rotate(BodyForward);
 			FWheelFrame& F = Frames[i];
@@ -321,6 +336,7 @@ namespace DS
 		double SumMz[NumWheels] = {};
 		double SumSlipPower[NumWheels] = {};
 		double SumRollingPower[NumWheels] = {};
+		FDrivelineTorques Driveline;
 		for (int Sub = 0; Sub < NumSubsteps; ++Sub)
 		{
 			// Tyre torques at the substep's start, then the wheels' spin for a drive torque.
@@ -339,35 +355,64 @@ namespace DS
 			{
 				return IntegrateWheelSpin(State.Wheels[i].Omega, Params.Wheels[i].Inertia, SubDt, Drive, Arm[i] * T0[i].Fx, Arm[i] * T0[i].DFxDOmega, Resist[i]);
 			};
-			// The clutches against the driven wheels: their mean speed after the substep for an axle torque, split
-			// evenly (open differential), linearised from two trial torques.
-			double AxleBefore = 0.0;
+			// The driveline for a torque T at the gearbox's output shaft: each differential splits it over its
+			// outputs against their response through the wheel integrator, tyres and brakes included. Returns the
+			// shaft's speed after the substep; Out receives the wheels' torques.
+			auto AxleAfter = [&](int a, FNewtonMetres T, FDrivelineTorques* Out)
+			{
+				const int L = 2 * a, R = L + 1;
+				const FDSDifferentialResult D = SolveDifferentialNode(Diffs[a], T, T >= 0.0,
+					[&](FNewtonMetres Tw) { return Spin(L, Tw).Omega; }, [&](FNewtonMetres Tw) { return Spin(R, Tw).Omega; });
+				const FDSWheelSpinResult Left = Spin(L, D.TorqueA), Right = Spin(R, D.TorqueB);
+				if (Out)
+				{
+					Out->Wheel[L] = D.TorqueA;
+					Out->Wheel[R] = D.TorqueB;
+					Out->Result[L] = Left;
+					Out->Result[R] = Right;
+					Out->Lock[a] = D.LockTorque;
+					Out->bLocked[a] = D.bLocked;
+				}
+				return DifferentialInputSpeed(Diffs[a], Left.Omega, Right.Omega);
+			};
+			auto DrivelineAfter = [&](FNewtonMetres T, FDrivelineTorques* Out)
+			{
+				if (!bCentre) { return AxleAfter(bAxleDriven[0] ? 0 : 1, T, Out); }
+				const FDSDifferentialResult C = SolveDifferentialNode(Diffs[DiffCentre], T, T >= 0.0,
+					[&](FNewtonMetres Ta) { return AxleAfter(0, Ta, nullptr); }, [&](FNewtonMetres Ta) { return AxleAfter(1, Ta, nullptr); });
+				if (Out)
+				{
+					Out->Lock[DiffCentre] = C.LockTorque;
+					Out->bLocked[DiffCentre] = C.bLocked;
+				}
+				return DifferentialInputSpeed(Diffs[DiffCentre], AxleAfter(0, C.TorqueA, Out), AxleAfter(1, C.TorqueB, Out));
+			};
+			// The clutches against the driveline: its speed after the substep for an axle torque, linearised from
+			// two trial torques. They sit at the last substep's torque and a little beyond it, because a
+			// limited-slip differential's lock depends on the torque through it: trials near zero would find it
+			// slipping when at the working torque it is locked.
+			const double AxleBefore = DrivelineSpeed();
 			if (bPowertrain)
 			{
-				auto AxleAfter = [&](FNewtonMetres Ta)
-				{
-					double Sum = 0.0;
-					for (int i = 0; i < NumWheels; ++i) { if (Params.Wheels[i].bDriven) { Sum += Spin(i, Ta / NumDriven).Omega; } }
-					return Sum / NumDriven;
-				};
-				for (int i = 0; i < NumWheels; ++i) { if (Params.Wheels[i].bDriven) { AxleBefore += State.Wheels[i].Omega / NumDriven; } }
-				constexpr double Probe = 100.0;
+				const double Last = State.Powertrain.AxleTorque;
+				const double Probe = Last < 0.0 ? -100.0 : 100.0;
+				const double AtLast = DrivelineAfter(Last, nullptr);
 				FDSAxleResponse Axle;
-				Axle.Omega0 = AxleAfter(0.0);
-				Axle.Gain = (AxleAfter(Probe) - Axle.Omega0) / Probe;
+				Axle.Gain = (DrivelineAfter(Last + Probe, nullptr) - AtLast) / Probe;
+				Axle.Omega0 = AtLast - Axle.Gain * Last;
 				AxleTorque = SolvePowertrainSubstep(PT, PTStep, State.Powertrain, AxleBefore, Axle, SubDt);
 			}
-			double AxleNew = 0.0;
+			Driveline = FDrivelineTorques();
+			if (NumDriven > 0) { DrivelineAfter(AxleTorque, &Driveline); }
 			for (int i = 0; i < NumWheels; ++i)
 			{
 				FDSWheelState& W = State.Wheels[i];
-				if (Params.Wheels[i].bDriven) { W.DriveTorque = AxleTorque / NumDriven; }
-				const FDSWheelSpinResult Result = Spin(i, W.DriveTorque);
+				if (bAxleDriven[i / 2]) { W.DriveTorque = Driveline.Wheel[i]; }
+				const FDSWheelSpinResult Result = bAxleDriven[i / 2] ? Driveline.Result[i] : Spin(i, 0.0);
 				W.Omega = Result.Omega;
 				W.bLocked = Result.bLocked;
-				if (Params.Wheels[i].bDriven) { AxleNew += W.Omega / NumDriven; }
 			}
-			if (bPowertrain) { FinishPowertrainSubstep(PT, PTStep, State.Powertrain, AxleBefore, AxleNew, SubDt); }
+			if (bPowertrain) { FinishPowertrainSubstep(PT, PTStep, State.Powertrain, AxleBefore, DrivelineSpeed(), SubDt); }
 
 			for (int i = 0; i < NumWheels; ++i)
 			{
@@ -391,6 +436,11 @@ namespace DS
 		}
 
 		if (bPowertrain) { EndPowertrainStep(PT, PTStep, State.Powertrain, Dt); }
+		for (int d = 0; d < NumDifferentials; ++d)
+		{
+			State.DiffLockTorque[d] = Driveline.Lock[d];
+			State.bDiffLocked[d] = Driveline.bLocked[d];
+		}
 
 		// 9. Sum forces at the contact points plus aero, and 10. write the accumulator.
 		for (int i = 0; i < NumWheels; ++i)

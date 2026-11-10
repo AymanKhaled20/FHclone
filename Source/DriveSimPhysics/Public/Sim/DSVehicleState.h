@@ -82,5 +82,9 @@ namespace DS
 		FDSFuelSupply FuelSupply;   // what the tank gives the engine next step
 		double FuelFlow = 0.0;      // kg/s drawn this step
 		FDSPowertrainState Powertrain; // engine, turbo, clutches and gearbox
+		// Each differential's last substep (EDifferential): the torque difference its lock adds, + towards the right
+		// wheel (the rear axle for the centre one), and whether it held its outputs at one speed.
+		FNewtonMetres DiffLockTorque[NumDifferentials] = {};
+		bool bDiffLocked[NumDifferentials] = {};
 	};
 }

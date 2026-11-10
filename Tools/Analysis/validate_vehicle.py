@@ -217,6 +217,13 @@ def validate(data, schema=None) -> list[str]:
     """Returns a list of problems; empty when the vehicle data is valid."""
     v = _Validator(schema or load_schema(), data)
     v.check(v.schema, data)
+    # A limited-slip differential with no locking values would run as an open one.
+    t = data.get("transmission", {}) if isinstance(data, dict) else {}
+    kind = t.get("differential", {}).get("text") if isinstance(t.get("differential"), dict) else None
+    if kind in ("clutch_pack", "torsen"):
+        for key in ("differential_lock_power", "differential_lock_coast"):
+            if key not in t:
+                v.err("transmission", f"a {kind} differential needs {key}")
     return v.errors
 
 
@@ -303,6 +310,11 @@ def sim_params(v: dict) -> dict:
         "reverse_ratio": si(t["reverse_ratio"]),
         "final_drive": final_drive,
         "driveline_efficiency": eff,
+        # The driven axle's differential: its type, and a limited-slip one's preload and locking values.
+        "differential_type": t["differential"]["text"] if "differential" in t else "open",
+        "differential_preload": si(t["differential_preload"]) if "differential_preload" in t else 0.0,
+        "differential_lock_power": si(t["differential_lock_power"]) if "differential_lock_power" in t else 0.0,
+        "differential_lock_coast": si(t["differential_lock_coast"]) if "differential_lock_coast" in t else 0.0,
     }
 
 

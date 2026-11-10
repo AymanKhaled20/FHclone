@@ -151,6 +151,11 @@ namespace DS
 			const int K = PT.Gearbox.Locked >= 0 ? PT.Gearbox.Locked : (std::abs(PT.ClutchTorque[0]) >= std::abs(PT.ClutchTorque[1]) ? 0 : 1);
 			Out[E::ClutchSlip] = F(PT.Gearbox.Locked >= 0 ? 0.0 : PT.ClutchSlip[K]);
 		}
+		// The torque difference each differential's lock adds: the rear one's, + towards the right wheel, then the
+		// front one's and the centre one's (+ towards the rear axle).
+		Out[E::DiffLockTorque] = F(S.DiffLockTorque[DiffRear]);
+		Out[E::DiffLockTorqueFront] = F(S.DiffLockTorque[DiffFront]);
+		Out[E::DiffLockTorqueCentre] = F(S.DiffLockTorque[DiffCentre]);
 
 		Out[E::AeroDrag] = F(S.AeroForce.Length());
 		Out[E::FuelMass] = F(S.FuelMassKg);

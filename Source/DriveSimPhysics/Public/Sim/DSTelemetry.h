@@ -84,6 +84,6 @@ namespace DS
 
 	// .dstl header bytes: "DSTL", u32 version, u32 header bytes, u32 channels, f32 rate (Hz),
 	// then u16-length UTF-8 strings: tag, and name + unit per channel. Little-endian.
-	inline constexpr std::uint32_t TelemetryFileVersion = 1;
+	inline constexpr std::uint32_t TelemetryFileVersion = 2;
 	DRIVESIMPHYSICS_API std::vector<std::uint8_t> MakeTelemetryHeader(const std::string& Tag, float RateHz);
 }

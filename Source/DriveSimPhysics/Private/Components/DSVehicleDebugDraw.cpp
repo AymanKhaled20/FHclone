@@ -202,7 +202,7 @@ namespace DS::Debug
 		const float CellW = 210.f, CellH = 116.f, Pad = 8.f;
 		const float X0 = Canvas->ClipX - 2.f * CellW - 3.f * Pad - 16.f, Y0 = 120.f;
 
-		FCanvasTileItem Bg(FVector2D(X0, Y0 - 22.f), FVector2D(2.f * CellW + 3.f * Pad, 2.f * CellH + 3.f * Pad + 22.f + 104.f), Panel);
+		FCanvasTileItem Bg(FVector2D(X0, Y0 - 22.f), FVector2D(2.f * CellW + 3.f * Pad, 2.f * CellH + 3.f * Pad + 22.f + 124.f), Panel);
 		Bg.BlendMode = SE_BLEND_Translucent;
 		Canvas->DrawItem(Bg);
 		Canvas->SetDrawColor(Ink.ToFColor(true));
@@ -264,6 +264,16 @@ namespace DS::Debug
 				Canvas->DrawText(Font, FString::Printf(TEXT("Boost %.2f bar  (target %.2f)%s"), PT.Turbo.Boost, PT.BoostTarget,
 					PT.Turbo.bVenting ? TEXT("   BLOW-OFF") : TEXT("")), X0 + Pad, YF + 80.f);
 			}
+		}
+		// The driven axle's differential: what it is doing and the torque its lock moves across.
+		{
+			const int Axle = P.MainDifferential();
+			const FDSDifferentialParams& D = P.Differential[Axle];
+			const double Lock = S.DiffLockTorque[Axle];
+			Canvas->SetDrawColor(Ink2.ToFColor(true));
+			Canvas->DrawText(Font, IsOpenDifferential(D) ? FString(TEXT("Differential: open"))
+				: FString::Printf(TEXT("Differential: %hs, %s   %.0f Nm to the %s"), DifferentialTypeName(D.Type),
+					S.bDiffLocked[Axle] ? TEXT("locked") : TEXT("slipping"), FMath::Abs(Lock), Lock >= 0.0 ? TEXT("right") : TEXT("left")), X0 + Pad, YF + 100.f);
 		}
 	}
 }

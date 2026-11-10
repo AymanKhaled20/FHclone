@@ -6,8 +6,8 @@
 // Each physics step: the gearbox decides the gear and the clutches' capacities, the engine is evaluated once at its
 // current speed (with the gearbox's ignition cut or blip, and the turbo's boost), and the turbo steps. Then in each
 // wheel substep the coupling solve finds the clutch torques against the driven wheels' response, and the engine's
-// speed is integrated with them. The axle torque is split evenly over the driven wheels (an open differential,
-// until 4.5); the half-shafts are rigid until 4.6.
+// speed is integrated with them. The axle torque reaches the driven wheels through the differentials
+// (DSDifferential.h); the half-shafts are rigid until 4.6.
 
 #include "Sim/DSVehicleInputs.h"
 #include "Sim/Powertrain/DSClutch.h"

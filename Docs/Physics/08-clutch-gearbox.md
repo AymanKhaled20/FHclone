@@ -8,7 +8,7 @@ The engine now drives the car. The placeholder drive and the engine bridge are g
 2. The engine is evaluated once at its current speed (`05-engine.md`), and the turbo steps (`07-turbo.md`).
 3. In each of the four 2 kHz wheel substeps, the coupling solve finds the clutch torques against the driven wheels and integrates the engine's speed with them.
 
-The axle torque is split evenly between the rear wheels, as an open differential does, until 4.5. The half-shafts are rigid until 4.6.
+The axle torque reaches the rear wheels through the differential (`09-differential.md`). The half-shafts are rigid until 4.6.
 
 ## Clutch
 
@@ -57,7 +57,7 @@ The gearbox's losses: power flowing to the wheels loses (1 − η), with η = 0.
 
 Odd gears are on clutch 0. Even gears and reverse are on clutch 1. The next gear is always pre-selected on the idle shaft.
 
-Each gear's speed at the 7500 rpm redline is rpm·2π·R_e / (60 · ratio · final drive): 66, 102, 151, 207, 274, 344, 426 and 531 km/h. Top speed is drag-limited, in 6th or 7th. Porsche publishes no per-gear speeds. **Measured** at the limiter on the paddles: 64.4, 99.4 and 146.7 km/h in 1st to 3rd, within 2 % of the formula (the tyres' rolling radius under load).
+Each gear's speed at the 7500 rpm redline is rpm·2π·R_e / (60 · ratio · final drive): 66, 102, 151, 207, 274, 344, 426 and 531 km/h. Top speed is drag-limited, in 6th or 7th. Porsche publishes no per-gear speeds. **Measured** at the limiter on the paddles: 64.4, 99.5 and 146.7 km/h in 1st to 3rd, within 2 % of the formula (the tyres' rolling radius under load).
 
 ### Upshift: torque phase, then inertia phase
 
@@ -119,7 +119,7 @@ For wheel users, with a clutch pedal and no protection.
 
 ## Results in the car
 
-- **0–100 km/h:** 4.38 s, against the published 4.1 s (7 % slow). Wheelspin limits the start: there's no launch control or traction control yet (Phase 7) and the differential is still open (4.5).
+- **0–100 km/h:** 4.38 s, against the published 4.1 s (7 % slow). Wheelspin limits the start: there's no launch control or traction control yet (Phase 7), and the 911's differential is open (`09-differential.md`).
 - **0–200 km/h:** 14.20 s, against the published 14.1 s (1 %).
 - **Coasting from 120 km/h to a stop** on light brake: 8 downshifts, back in 1st at idle, and no shift ever pushes the car forward (the largest speed rise in a step was 0.7 mm/s).
 - **Turbo lag:** now felt through the real drive. Flooring it from a 77 km/h cruise in 5th, held on the paddles, pulls 0.27 m/s² at once and 2.35 m/s² a second later (`07-turbo.md`).

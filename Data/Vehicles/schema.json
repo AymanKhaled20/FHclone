@@ -72,7 +72,11 @@
         "axle_ratio": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [2.0, 6.0]},
         "constant_ratio": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [0.5, 1.5]},
         "overall_axle_ratio_epa": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [2.0, 6.0]},
-        "clutch_diameters": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [0.1, 0.35]}
+        "clutch_diameters": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [0.1, 0.35]},
+        "differential": {"$ref": "#/$defs/text", "x-pattern": "^(open|locked|clutch_pack|torsen)$"},
+        "differential_preload": {"$ref": "#/$defs/quantity", "x-dimension": "torque", "x-range": [0, 500]},
+        "differential_lock_power": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [0, 1]},
+        "differential_lock_coast": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [0, 1]}
       }
     },
     "tyres": {

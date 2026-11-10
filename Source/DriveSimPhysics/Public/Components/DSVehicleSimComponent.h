@@ -63,6 +63,9 @@ public:
 	void Refuel(double Litres) { DS::FDSFuelEdit E; E.AddLitres = Litres; PendingFuelEdits.Add(E); }
 	void SetFuelLitres(double Litres) { DS::FDSFuelEdit E; E.SetLitres = Litres; PendingFuelEdits.Add(E); }
 	double GetFuelLitres() const { return LatestState.Fuel.Litres; }
+
+	// Swaps a differential (DS::EDifferential), before play or on the running car; sent with the next inputs.
+	void SetDifferential(int32 Index, const DS::FDSDifferentialParams& Differential);
 	// Distance the fuel left lasts at the recent average consumption, km (the cluster's range, Phase 12).
 	double GetRangeEstimateKm() const { return DS::RangeEstimate(Params.Fuel, LatestState.Fuel) * 1e-3; }
 	bool IsFuelLow() const { return LatestState.Fuel.Litres < Params.Fuel.LowFuelLitres; }
@@ -119,5 +122,6 @@ private:
 	TSharedPtr<DS::Debug::FTyrePanel> TyrePanel;
 	TArray<DS::FDSTyreEdit> PendingTyreEdits;
 	TArray<DS::FDSFuelEdit> PendingFuelEdits;
+	TArray<DS::FDSDifferentialEdit> PendingDifferentialEdits;
 	uint32 TyreEditBatch = 0;
 };

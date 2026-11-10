@@ -73,6 +73,15 @@
       "kind": "press",
       "note": "992.1 spoiler logic. The 992.2 press kit only says the spoiler position depends mainly on speed and charge-air temperature."
     },
+    "PAG-13-2024": {
+      "title": "13 things you need to know about the new Porsche 911 (992.2)",
+      "publisher": "Dr. Ing. h.c. F. Porsche AG",
+      "url": "https://www.porsche.com/stories/mobility/all-about-the-new-911/",
+      "date": "2024-05-28",
+      "accessed": "2026-11-09",
+      "kind": "manufacturer",
+      "note": "Says PTV Plus, with its rear differential lock, is not available for all 992.2 models. It does not name the base Carrera."
+    },
     "US-CD": {
       "title": "Porsche 911 Coupe (992.2) Carrera PDK specs",
       "publisher": "Ultimate Specs",
@@ -150,7 +159,8 @@
     "axle_ratio": {"value": 3.39, "unit": "1", "source": "PCNA-TD-2025"},
     "constant_ratio": {"value": 0.92, "unit": "1", "source": "PCNA-TD-2025", "note": "Rear constant transaxle ratio; overall final drive = 3.39 x 0.92."},
     "overall_axle_ratio_epa": {"value": 3.12, "unit": "1", "source": "EPA-TCL-2025", "note": "Matches 3.39 x 0.92 = 3.119."},
-    "clutch_diameters": {"values": [8.7, 6.6], "unit": "in", "source": "PCNA-TD-2025"}
+    "clutch_diameters": {"values": [8.7, 6.6], "unit": "in", "source": "PCNA-TD-2025"},
+    "differential": {"text": "open", "source": "PAG-13-2024", "note": "No rear differential lock on the base Carrera: the lock comes with PTV Plus, which Porsche says is not available for all models. See Gaps."}
   },
   "tyres": {
     "front": {
@@ -224,6 +234,7 @@
     {"field": "performance.braking_100_0", "note": "No instrumented 100-0 km/h test of the 992.2 Carrera found. The 60-0 mph figure is from the Carrera T."},
     {"field": "performance.slalom", "note": "No published slalom or ISO lane-change result for the 992.2 Carrera."},
     {"field": "aero.lift", "note": "Front and rear lift coefficients are not published."},
+    {"field": "transmission.differential", "note": "No Porsche document found that names the base 992.2 Carrera's rear differential outright. It is taken as open: third-party listings show PTV Plus (the electronically controlled lock) from the Carrera S up."},
     {"field": "crash", "note": "Neither Euro NCAP nor NHTSA has crash-tested the 992. A comparable-mass proxy is chosen in Phase 8."},
     {"field": "suspension", "note": "Spring rates, damper curves, roll centres and anti-roll bar rates are not published; Phase 5 estimates them."}
   ]

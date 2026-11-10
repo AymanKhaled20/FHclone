@@ -88,6 +88,14 @@ namespace DS
 			P.Gearbox = MakeGearboxParams(S.GearRatios, S.ReverseRatio, S.FinalDrive, S.DrivelineEfficiency,
 				S.EngineCurveNm.empty() ? 0.0 : *std::max_element(S.EngineCurveNm.begin(), S.EngineCurveNm.end()));
 		}
+		{
+			FDSDifferentialParams D;
+			if (!MakeDifferentialParams(S.DifferentialType, S.DifferentialPreload, S.DifferentialLockPower, S.DifferentialLockCoast, D))
+			{
+				P.DifferentialError = "unknown differential type '" + S.DifferentialType + "'";
+			}
+			for (int a = 0; a < 2; ++a) { if (P.IsAxleDriven(a)) { P.Differential[a] = D; } }
+		}
 		// Estimate: the 992's tank sits under the front luggage floor; no published position, so centred on the front axle
 		// line, 0.30 m above the ground.
 		P.Fuel.TankPosition = { FrontAxleX(P), 0.0, StaticGroundZ(P) + 0.30 };
@@ -127,6 +135,7 @@ namespace DS
 			if (!(L.Hardpoint.Y < 0.0 && R.Hardpoint.Y > 0.0)) { Fail(E, "axle %d: left wheel must be at -Y and right at +Y", Axle); }
 			if (std::abs(L.Hardpoint.Y + R.Hardpoint.Y) > 1e-6 || std::abs(L.Hardpoint.X - R.Hardpoint.X) > 1e-6) { Fail(E, "axle %d is not symmetric", Axle); }
 			if (std::abs(L.BrakeShare + R.BrakeShare - 1.0) > 1e-6) { Fail(E, "axle %d brake shares sum to %.3f, not 1", Axle, L.BrakeShare + R.BrakeShare); }
+			if (L.bDriven != R.bDriven) { Fail(E, "axle %d: drive goes to both wheels or neither", Axle); }
 		}
 
 		int Driven = 0, Steered = 0;
@@ -170,6 +179,12 @@ namespace DS
 			}
 		}
 		if (const char* Fuel = CheckFuelParams(P.Fuel); *Fuel) { Fail(E, "fuel: %s", Fuel); }
+		static const char* const DiffName[NumDifferentials] = { "front", "rear", "centre" };
+		for (int d = 0; d < NumDifferentials; ++d)
+		{
+			if (const char* Diff = CheckDifferentialParams(P.Differential[d]); *Diff) { Fail(E, "%s differential: %s", DiffName[d], Diff); }
+		}
+		if (!P.DifferentialError.empty()) { Fail(E, P.DifferentialError.c_str()); }
 		if (!P.Engine.CurveSpeed.empty())
 		{
 			if (const char* Engine = CheckEngineParams(P.Engine); *Engine) { Fail(E, "engine: %s", Engine); }

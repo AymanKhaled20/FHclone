@@ -121,6 +121,7 @@ struct FDSSimCallbackInput : public Chaos::FSimCallbackInput
 	TArray<FDSTyreEdit> TyreEdits;
 	uint32 TyreEditBatch = 0; // the same input can serve several steps: apply each batch once
 	TArray<FDSFuelEdit> FuelEdits; // applied with the same batch
+	TArray<FDSDifferentialEdit> DifferentialEdits;
 
 	void Reset()
 	{
@@ -130,6 +131,7 @@ struct FDSSimCallbackInput : public Chaos::FSimCallbackInput
 		Surfaces.reset();
 		TyreEdits.Reset();
 		FuelEdits.Reset();
+		DifferentialEdits.Reset();
 		TyreEditBatch = 0;
 	}
 };
@@ -169,6 +171,7 @@ public:
 			{
 				for (const FDSTyreEdit& Edit : In->TyreEdits) { Model.ApplyTyreEdit(Edit); }
 				for (const FDSFuelEdit& Edit : In->FuelEdits) { Model.ApplyFuelEdit(Edit); }
+				for (const FDSDifferentialEdit& Edit : In->DifferentialEdits) { Model.ApplyDifferentialEdit(Edit); }
 				AppliedTyreEditBatch = In->TyreEditBatch;
 			}
 		}
@@ -263,6 +266,8 @@ void UDSVehicleSimComponent::BeginPlay()
 	if (Definition)
 	{
 		Params = Definition->BuildParams();
+		// A differential swapped before play began is still queued for the model: keep this copy in step with it.
+		for (const DS::FDSDifferentialEdit& Edit : PendingDifferentialEdits) { Params.Differential[Edit.Index] = Edit.Differential; }
 	}
 	for (const std::string& Problem : DS::CheckVehicleParams(Params))
 	{
@@ -374,13 +379,15 @@ void UDSVehicleSimComponent::PushInputs()
 	In->QueryParams.bReturnPhysicalMaterial = true;
 	In->TelemetryRing = TelemetryRing;
 	In->Surfaces = SurfaceLookup;
-	if (PendingTyreEdits.Num() > 0 || PendingFuelEdits.Num() > 0)
+	if (PendingTyreEdits.Num() > 0 || PendingFuelEdits.Num() > 0 || PendingDifferentialEdits.Num() > 0)
 	{
 		// Appended: a second push in the same frame gets the same input object.
 		In->TyreEdits.Append(PendingTyreEdits);
 		In->FuelEdits.Append(PendingFuelEdits);
+		In->DifferentialEdits.Append(PendingDifferentialEdits);
 		PendingTyreEdits.Reset();
 		PendingFuelEdits.Reset();
+		PendingDifferentialEdits.Reset();
 		In->TyreEditBatch = ++TyreEditBatch;
 	}
 }
@@ -449,6 +456,16 @@ const DS::FDSSurfaceTable& UDSVehicleSimComponent::GetSurfaceTable() const
 {
 	static const DS::FDSSurfaceTable Empty;
 	return SurfaceLookup ? SurfaceLookup->Table : Empty;
+}
+
+void UDSVehicleSimComponent::SetDifferential(int32 Index, const DS::FDSDifferentialParams& Differential)
+{
+	if (Index < 0 || Index >= DS::NumDifferentials) { return; }
+	Params.Differential[Index] = Differential; // this thread's copy: the debug panel and GetParams read it
+	DS::FDSDifferentialEdit Edit;
+	Edit.Index = Index;
+	Edit.Differential = Differential;
+	PendingDifferentialEdits.Add(Edit);
 }
 
 float UDSVehicleSimComponent::GetSpeedKmh() const
@@ -549,6 +566,42 @@ namespace
 					E.TreadDepth = P.TyreWear.NewTreadDepth;
 					Sim.EditTyre(E);
 				}
+			});
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs CmdDiff(TEXT("ds.diff"),
+		TEXT("ds.diff [open | locked | lsd [preload Nm] [power lock] [coast lock] | torsen [power TBR] [coast TBR] | viscous [Nm per rad/s] [exponent]]: "
+			"swap the driven axle's differential. lsd defaults to 60 Nm, 0.22, 0.27. No argument: log the one fitted."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			auto Arg = [&](int32 i, double Default) { return Args.Num() > i ? FCString::Atod(*Args[i]) : Default; };
+			ForEachSim(World, [&](UDSVehicleSimComponent& Sim)
+			{
+				const FDSVehicleParams& P = Sim.GetParams();
+				const int32 Axle = P.MainDifferential();
+				FDSDifferentialParams D = P.Differential[Axle];
+				bool bSet = true;
+				if (Args.Num() == 0) { bSet = false; }
+				else if (Args[0] == TEXT("open")) { D = MakeOpenDifferential(); }
+				else if (Args[0] == TEXT("locked")) { D = MakeLockedDifferential(); }
+				else if (Args[0] == TEXT("lsd")) { D = MakeClutchPackDifferential(Arg(1, 60.0), Arg(2, 0.22), Arg(3, 0.27)); }
+				else if (Args[0] == TEXT("torsen")) { D = MakeTorsenDifferential(Arg(1, 2.5), Arg(2, 2.0)); }
+				else if (Args[0] == TEXT("viscous")) { D = MakeViscousDifferential(Arg(1, 100.0), Arg(2, 1.0)); }
+				else { bSet = false; UE_LOG(LogTemp, Warning, TEXT("ds.diff: unknown type '%s'"), *Args[0]); }
+				if (bSet && *CheckDifferentialParams(D))
+				{
+					UE_LOG(LogTemp, Warning, TEXT("ds.diff: %hs"), CheckDifferentialParams(D));
+					return;
+				}
+				if (bSet)
+				{
+					for (int32 a = 0; a < 2; ++a) { if (P.IsAxleDriven(a)) { Sim.SetDifferential(a, D); } }
+				}
+				const FString Line = FString::Printf(TEXT("ds.diff: %hs%s"), DifferentialTypeName(D.Type), IsOpenDifferential(D) || D.Type == EDSDifferentialType::Locked ? TEXT("")
+					: *FString::Printf(TEXT(" (preload %.0f Nm, lock %.0f %% driving, %.0f %% coasting, viscous %.0f Nm per rad/s)"),
+						D.Preload, D.PowerLock * 100.0, D.CoastLock * 100.0, D.ViscousRate));
+				UE_LOG(LogTemp, Display, TEXT("%s"), *Line);
+				if (GEngine) { GEngine->AddOnScreenDebugMessage(-1, 8.f, FColor::White, Line); }
 			});
 		}));
 }

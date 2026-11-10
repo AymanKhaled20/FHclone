@@ -64,6 +64,23 @@ class ValidateVehicleTest(unittest.TestCase):
         del v["estimates"]["cog_height"]["estimate"]
         self.assert_invalid(v, "estimate")
 
+    def test_limited_slip_differential_needs_locking_values(self):
+        v = self.broken()
+        v["transmission"]["differential"]["text"] = "clutch_pack"
+        self.assert_invalid(v, "differential_lock_power")
+        v["transmission"]["differential_lock_power"] = {"value": 22, "unit": "%", "source": "PCNA-TD-2025"}
+        v["transmission"]["differential_lock_coast"] = {"value": 27, "unit": "%", "source": "PCNA-TD-2025"}
+        self.assertEqual(vv.validate(v), [])
+        p = vv.sim_params(v)
+        self.assertEqual(p["differential_type"], "clutch_pack")
+        self.assertAlmostEqual(p["differential_lock_power"], 0.22)
+        self.assertAlmostEqual(p["differential_lock_coast"], 0.27)
+
+    def test_unknown_differential_type_is_rejected(self):
+        v = self.broken()
+        v["transmission"]["differential"]["text"] = "welded"
+        self.assert_invalid(v, "does not match")
+
     def test_missing_required_section_is_rejected(self):
         v = self.broken()
         del v["road_load"]

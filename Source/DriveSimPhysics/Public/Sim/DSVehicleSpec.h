@@ -37,6 +37,12 @@ namespace DS
 		double ReverseRatio = 0.0;
 		double FinalDrive = 0.0;
 		double DrivelineEfficiency = 0.0;
+		// The driven axle's differential (DSDifferential.h, MakeDifferentialParams): its type, and for the
+		// limited-slip ones the preload and the locking values driving and on the overrun.
+		std::string DifferentialType;
+		FNewtonMetres DifferentialPreload = 0.0;
+		double DifferentialLockPower = 0.0;
+		double DifferentialLockCoast = 0.0;
 		std::string TyreTirFront, TyreTirRear;  // .tir file text; both set selects the Magic Formula tyre
 	};
 

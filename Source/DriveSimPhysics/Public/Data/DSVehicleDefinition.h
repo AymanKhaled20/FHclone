@@ -111,6 +111,18 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Transmission", meta = (ToolTip = "crank to wheels"))
 	double DrivelineEfficiency = 0.0;
 
+	UPROPERTY(EditAnywhere, Category = "Transmission", meta = (ToolTip = "The driven axle's: open, locked, clutch_pack or torsen"))
+	FString DifferentialType;
+
+	UPROPERTY(EditAnywhere, Category = "Transmission", meta = (ToolTip = "N*m of torque difference the differential holds with no input torque"))
+	double DifferentialPreload = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Transmission", meta = (ToolTip = "Locking value driving: torque difference per N*m of input torque"))
+	double DifferentialLockPower = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Transmission", meta = (ToolTip = "Locking value on the overrun"))
+	double DifferentialLockCoast = 0.0;
+
 	// Magic Formula tyres: the .tir text is stored in the asset so it cooks into a packaged build.
 	UPROPERTY(EditAnywhere, Category = "Tyres", meta = (ToolTip = "Repo-relative .tir path the text came from"))
 	FString TyreFileFront;
