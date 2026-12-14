@@ -100,5 +100,21 @@ A locked wheel puts no heat in its disc: its energy goes into the tyre. The hand
 **Knock-on.** The robot's curved stop phases (`Tools/Tests/make_manoeuvres.py`) use half the pedal they did: the same pedal now gives about twice the torque, which locked the fronts mid-curve. The fuel test's cruise holds speed with half the brake gain, for the same reason.
 
 ### Not built yet
-- The 4-channel modulator (5.5) between the pedal and each caliper, which ABS, EBD, ESC and TCS act through (Phase 7).
 - An electronic parking brake as the default, pad wear and brake dust; the glowing-disc material (Phase 11) reads `DiscTemperature`.
+
+## 5.5 Brake modulator
+
+Code: `Source/DriveSimPhysics/Public/Sim/Chassis/DSBrakeModulator.h`, between the pedal and each caliper in `DSVehicleModel.cpp`. Tests: `DriveSim.Unit.BrakeModulator.*`.
+
+One channel per wheel, as in an ESC hydraulic unit: an inlet valve from the master cylinder, an outlet valve to the low-pressure accumulator, and a return pump. The pedal sets the master cylinder's pressure, `p_mc = pedal · p_max`; each channel sets its caliper's.
+
+| Valve state | Caliper pressure | Used by |
+|---|---|---|
+| Apply | → `p_mc` (or an aid's lower target), first order, τ = 0.03 s | the driver; an aid's reapply |
+| Hold | kept | ABS, EBD |
+| Dump | → 0 (or a target), first order, τ = 0.012 s | ABS |
+| Boost | + 150 bar/s to a target, at most the 100 bar relief valve | TCS, ESC, brake assist |
+
+The inlet's check valve returns fluid to the master cylinder whenever the caliper is above it, so lifting the pedal releases the brakes in Apply, Hold and Dump; only Boost shuts the master cylinder out. Because the rates are finite, an ABS cycle's frequency comes from the hydraulics rather than a timer. ⚠ The rates are typical ESC-unit figures, not Porsche data.
+
+**Arbitration.** Aids call `FDSVehicleModel::GetBrakeRequests().RequestChannel(wheel, client, valve, target)` before every step they want a channel; each step clears the requests. The highest active client wins: ESC > ABS > EBD > TCS > the driver. The wheel state records the winner and its valve (`BrakeClient`, `BrakeValve`) for the ABS pedal pulse and the lamps (Phases 9 and 12). With no request the channel is the 5.4 line exactly, so no result above moved.

@@ -6,6 +6,7 @@
 #include "Sim/DSMath.h"
 #include "Sim/DSVehicleInputs.h"
 #include "Sim/DSVehicleParams.h"
+#include "Sim/Chassis/DSBrakeModulator.h"
 #include "Sim/Powertrain/DSPowertrain.h"
 
 #include <cstdint>
@@ -70,6 +71,8 @@ namespace DS
 		FNewtonMetres BrakeTorque = 0.0;
 		double BrakePressure = 0.0;              // line pressure at the caliper, Pa (Sim/Chassis/DSBrakes.h)
 		double DiscTemperature = 273.15 + 20.0;  // K
+		EDSBrakeClient BrakeClient = EDSBrakeClient::Driver; // who held the modulator's channel this step
+		EDSBrakeValve BrakeValve = EDSBrakeValve::Apply;
 	};
 
 	struct FDSVehicleState

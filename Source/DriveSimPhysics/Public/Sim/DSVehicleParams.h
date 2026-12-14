@@ -97,7 +97,11 @@ namespace DS
 		double CoolingArea[2] = { 0.0, 0.0 };      // m^2: both faces and the vanes
 		double MaxLinePressure = 0.0;              // Pa at full pedal, the booster's gain included
 		double PadMu = 0.4;                        // pad friction in its operating window
-		FSeconds PressureLag = 0.03;               // the line pressure's first-order rise
+		FSeconds PressureLag = 0.03;               // the line pressure's first-order rise (through the modulator's inlet)
+		// The modulator (Sim/Chassis/DSBrakeModulator.h): the outlet valve's fall and the return pump's build.
+		FSeconds DumpLag = 0.012;
+		double BoostRate = 150e5;                  // Pa/s
+		double MaxBoostPressure = 100e5;           // Pa: the pump's relief valve
 		// A road pad's friction against disc temperature, as a share of PadMu: lower cold, flat in its window, fading
 		// above it (typical of road-car organic and low-metallic pads).
 		std::vector<double> PadCurveC = { 20.0, 150.0, 500.0, 600.0, 700.0, 850.0 };
