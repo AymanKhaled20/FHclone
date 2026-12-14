@@ -99,3 +99,8 @@ DS_TEL(FuelRate, "g/s")
 DS_TEL(AbsActive, "")
 DS_TEL(TcsActive, "")
 DS_TEL(EscActive, "")
+
+// Aids' estimator (what the ECU believes)
+DS_TEL(RefSpeed, "km/h")
+DS_TEL(MuEstimate, "")
+DS_TEL_WHEEL(SlipEstimate, "")

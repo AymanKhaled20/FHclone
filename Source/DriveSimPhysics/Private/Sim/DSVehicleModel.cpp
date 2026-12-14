@@ -5,6 +5,7 @@
 #include "Sim/Subsystems/DSPlaceholderDrive.h"
 #include "Sim/Chassis/DSBrakes.h"
 #include "Sim/Chassis/DSBrakeModulator.h"
+#include "Sim/Aids/DSEstimator.h"
 #include "Sim/Chassis/DSSuspension.h"
 #include "Sim/Subsystems/DSPlaceholderTyre.h"
 #include "Sim/Subsystems/DSWheelIntegrator.h"
@@ -141,6 +142,15 @@ namespace DS
 		: Params(InParams)
 	{
 		for (int a = 0; a < 2; ++a) { TyreGeometry[a] = MakeTyreGeometry(Params.TyreMF[a]); }
+		// The wheel-speed sensors' calibration: each tyre's rolling radius under the car's static load.
+		const double FrontX = Params.Wheels[FL].Hardpoint.X, RearX = Params.Wheels[RL].Hardpoint.X;
+		const double FrontShare = FrontX > RearX ? Clamp((Params.Chassis.CoGOffset.X - RearX) / (FrontX - RearX), 0.0, 1.0) : 0.5;
+		for (int i = 0; i < NumWheels; ++i)
+		{
+			const double Fz = 0.5 * Params.Chassis.Mass * Units::StandardGravity * (i < 2 ? FrontShare : 1.0 - FrontShare);
+			const double Stiffness = std::max(Params.TyreVertical.Stiffness, 1.0);
+			SensorRadius[i] = EffectiveRollingRadius(Params.TyreVertical, Params.Wheels[i].Radius, Fz / Stiffness);
+		}
 		Reset();
 	}
 
@@ -227,6 +237,25 @@ namespace DS
 		bHasPrevVelocity = true;
 		const FVec3d Up = Chassis.Rotation.Rotate({ 0.0, 0.0, 1.0 });
 		const FVec3d BodyForward = Chassis.Rotation.Rotate({ 1.0, 0.0, 0.0 });
+
+		// The aids' ECU samples its sensors: the wheels as the last step left them, the accelerometers' specific force.
+		{
+			const FVec3d BodyRight = Chassis.Rotation.Rotate({ 0.0, 1.0, 0.0 });
+			const FVec3d SpecificForce = State.ChassisAcceleration + FVec3d{ 0.0, 0.0, Units::StandardGravity };
+			FDSSensorReadings S;
+			for (int i = 0; i < NumWheels; ++i)
+			{
+				S.WheelSpeed[i] = State.Wheels[i].Omega * SensorRadius[i];
+				S.bDriven[i] = Params.Wheels[i].bDriven;
+			}
+			S.LongAccel = Dot(SpecificForce, BodyForward);
+			S.LatAccel = Dot(SpecificForce, BodyRight);
+			S.YawRate = Dot(Chassis.AngularVelocity, Up);
+			S.Steer = Inputs.Steer;
+			S.Brake = Inputs.Brake;
+			S.Throttle = Inputs.Throttle;
+			StepEstimator(Params.Estimator, S, Dt, State.Estimate);
+		}
 
 		// The tyres as their temperature, pressure and wear left them after the last step.
 		FWheelTyre Tyres[NumWheels];

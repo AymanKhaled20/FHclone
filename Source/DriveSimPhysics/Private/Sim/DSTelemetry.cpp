@@ -164,6 +164,9 @@ namespace DS
 		Out[E::AeroDrag] = F(S.AeroForce.Length());
 		Out[E::FuelMass] = F(S.FuelMassKg);
 		Out[E::FuelRate] = F(S.FuelFlow * 1e3);
+		Out[E::RefSpeed] = F(Units::MsToKmh(S.Estimate.RefSpeed));
+		Out[E::MuEstimate] = F(S.Estimate.Mu);
+		for (int w = 0; w < NumWheels; ++w) { Out[TelWheel(E::SlipEstimate_FL, w)] = F(S.Estimate.Slip[w]); }
 	}
 
 	FDSTelemetryRing::FDSTelemetryRing(std::size_t Capacity)

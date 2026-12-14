@@ -18,6 +18,9 @@ namespace DS
 		int ShiftUps = 0;        // paddle presses so far: a step acts on the presses since the last
 		int ShiftDowns = 0;
 		std::uint8_t GearboxMode = 0; // EDSGearboxMode: 0 auto, 1 paddles, 2 H-pattern
+		// The driver aids' switches (Aids/): ABS on or off; traction control 0 off, 1 on, 2 sport.
+		bool bABS = true;
+		std::uint8_t TCSMode = 1;
 
 		// Physics step this input was produced for; recorded inputs replay by step index.
 		std::int64_t StepIndex = 0;
