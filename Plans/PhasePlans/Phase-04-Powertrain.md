@@ -118,6 +118,7 @@ It's solved stably at 2 kHz. Equations go in `Docs/Physics/04-powertrain.md`.
 - Kick-down skips gears but stops one above a gear on the same shaft (not pre-selected). The no-chatter test holds the brake: creep fades out as the brake goes on (gone at 30 %), so a car on the brake has its clutch open.
 - No per-gear speeds are published; each gear's limiter speed matches rpm 2 pi Re / (60 ratio FD) within 2 % (1st to 3rd measured in the car).
 - 0-100 km/h 4.38 s against the published 4.1 s: wheelspin limits the start (no launch control or TCS until Phase 7, open differential until 4.5). 0-200 km/h 14.20 s against 14.1 s.
+- Fixed later (`fix/pdk-pull-away-latch`, found by the Phase 4 wheel dyno): the clutch slipped whenever the gear ran under the pedal's pull-away speed, so flat out below 2500 rpm on the paddles it let go and held the engine at 2500 rpm. It now slips only to move the car off (below 950 rpm in gear), and a locked clutch stays locked. The standing start is unchanged.
 - Park lock is in the sim, but no key is bound until the selector arrives in Phase 12. Launch control is Phase 7.
 - Controls until Phase 9: E/Q or the bumpers are the paddles, M toggles automatic and paddles, `ds.gearbox 2` selects the H-pattern (1-8, 0, R, Left Shift for the clutch).
 

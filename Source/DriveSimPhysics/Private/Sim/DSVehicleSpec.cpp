@@ -1,4 +1,5 @@
 #include "Sim/DSVehicleSpec.h"
+#include "Sim/DSUnits.h"
 
 #include <algorithm>
 
@@ -194,6 +195,8 @@ namespace DS
 			if (const char* Engine = CheckEngineParams(P.Engine); *Engine) { Fail(E, "engine: %s", Engine); }
 			if (const char* Turbo = CheckTurboParams(P.Turbo); *Turbo) { Fail(E, "turbo: %s", Turbo); }
 			if (const char* Gearbox = CheckGearboxParams(P.Gearbox); *Gearbox) { Fail(E, "gearbox: %s", Gearbox); }
+			// (The clutch starts to slip below idle at the latest; a gear must shift down before that.)
+			if (!(Units::RadSToRpm(P.Engine.IdleSpeed) < P.Gearbox.DownRpmLight)) { Fail(E, "gearbox: the anti-lug speed (%.0f rpm) must be above the engine's idle", P.Gearbox.DownRpmLight); }
 		}
 		return E;
 	}
