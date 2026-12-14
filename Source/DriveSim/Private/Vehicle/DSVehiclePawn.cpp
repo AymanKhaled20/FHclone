@@ -7,6 +7,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Data/DSVehicleDefinition.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInterface.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "DrawDebugHelpers.h"
@@ -14,6 +15,7 @@
 #include "InputCoreTypes.h"
 #include "Vehicle/DSPadMapping.h"
 #include "Sim/DSUnits.h"
+#include "Sim/DSVehicleSpec.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -39,6 +41,9 @@ ADSVehiclePawn::ADSVehiclePawn()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	// Hero car reference data (Tools/Editor/scripts/import_vehicle_json.py); the box car is the fallback.
 	static ConstructorHelpers::FObjectFinder<UDSVehicleDefinition> HeroCar(TEXT("/Game/DriveSim/Vehicles/DA_Porsche911Carrera992_2.DA_Porsche911Carrera992_2"));
+	// Its placeholder body and tyres (Tools/Editor/scripts/import_car_placeholder.py) until Phase 11's real car.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HeroBody(TEXT("/Game/DriveSim/Vehicles/Meshes/SM_911_Placeholder.SM_911_Placeholder"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TyreMaterial(TEXT("/Game/DriveSim/Vehicles/Materials/MI_Car_Tyre.MI_Car_Tyre"));
 
 	const DS::FDSVehicleParams Params = DS::FDSVehicleParams::MakeBoxCar();
 	const DS::FVec3d& Half = Params.Chassis.CollisionHalfExtent;
@@ -68,6 +73,7 @@ ADSVehiclePawn::ADSVehiclePawn()
 		UStaticMeshComponent* Wheel = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Wheel%d"), i));
 		Wheel->SetupAttachment(VisualRoot);
 		Wheel->SetStaticMesh(CylinderMesh.Object);
+		if (TyreMaterial.Succeeded()) { Wheel->SetMaterial(0, TyreMaterial.Object); }
 		Wheel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		WheelMeshes[i] = Wheel;
 	}
@@ -76,6 +82,13 @@ ADSVehiclePawn::ADSVehiclePawn()
 	if (HeroCar.Succeeded())
 	{
 		Sim->SetDefinition(HeroCar.Object);
+		if (HeroBody.Succeeded())
+		{
+			// Modelled in the body frame with the ground at z = 0: BeginPlay drops it to the sim's static ground.
+			Body->SetStaticMesh(HeroBody.Object);
+			Body->SetRelativeScale3D(FVector::OneVector);
+			bShapedBody = true;
+		}
 	}
 	else
 	{
@@ -113,6 +126,7 @@ void ADSVehiclePawn::BeginPlay()
 	CameraArm->PrimaryComponentTick.AddPrerequisite(this, PrimaryActorTick);
 	AddTickPrerequisiteComponent(Sim);
 	VisualRoot->SetWorldTransform(Chassis->GetComponentTransform());
+	if (bShapedBody) { Body->SetRelativeLocation(FVector(0.0, 0.0, DS::StaticGroundZ(Sim->GetParams()) * CmPerM)); }
 }
 
 void ADSVehiclePawn::UpdateChaseCamera(float DeltaSeconds)

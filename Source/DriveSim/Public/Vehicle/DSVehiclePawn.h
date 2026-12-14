@@ -53,6 +53,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
 	TObjectPtr<UStaticMeshComponent> WheelMeshes[DS::NumWheels];
 
+	// The body is the hero car's shaped placeholder, not the box (placed at the static ground height in BeginPlay).
+	bool bShapedBody = false;
+
 	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
 	TObjectPtr<UDSVehicleSimComponent> Sim;
 
