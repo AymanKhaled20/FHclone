@@ -55,14 +55,22 @@ namespace DS
 		double LowSpeedBlend = 2.0;    // m/s: slip denominators never drop below this
 	};
 
-	// Placeholder linear spring-damper (replaced in Phase 5).
+	// One axle's suspension (Sim/Chassis/DSSuspension.h). Rates are at the wheel: a spring's own rate times its
+	// motion ratio squared. The defaults are the box car's: linear, one damping rate, no bar, a massless wheel.
 	struct FDSSuspensionParams
 	{
-		double SpringRate = 35000.0;   // N/m
-		double Damping = 3000.0;       // N*s/m
-		FMetres RestLength = 0.25;     // hardpoint to wheel centre at full extension
-		FMetres MaxCompression = 0.20;
-		double BumpStopRate = 400000.0; // N/m beyond MaxCompression
+		double SpringRate = 35000.0;    // N/m, the wheel rate
+		double BumpSlow = 3000.0;       // N*s/m compressing below the knee
+		double BumpFast = 3000.0;       // N*s/m of the speed above it
+		double ReboundSlow = 3000.0;    // N*s/m extending below the knee
+		double ReboundFast = 3000.0;
+		double DamperKnee = 0.1;        // m/s
+		FMetres RestLength = 0.25;      // hardpoint to wheel centre at full extension
+		FMetres MaxCompression = 0.20;  // the bump stop's gap, from full extension
+		double BumpStopRate = 400000.0; // N/m beyond the gap
+		double BumpStopCubic = 0.0;     // N/m^3: a progressive stop, F = rate * x + cubic * x^3
+		double AntiRollRate = 0.0;      // N/m at each wheel: F = rate * (this wheel's compression - the other's)
+		FKilograms UnsprungMass = 0.0;  // per corner: wheel, tyre, hub, brake and half the links; 0 is a massless wheel
 	};
 
 	// Placeholder drive for cars without an engine: constant torque, power-limited.
@@ -108,7 +116,7 @@ namespace DS
 		std::string TyreError;            // why the .tir text did not load; CheckVehicleParams reports it
 		FDSTyreVerticalParams TyreVertical;
 		FDSContactParams Contact;
-		FDSSuspensionParams Suspension;
+		FDSSuspensionParams Suspension[2]; // front, rear axle
 		FDSDriveParams Drive;
 		FDSBrakeParams Brakes;
 		FDSSteeringParams Steering;

@@ -322,11 +322,13 @@ void FDSDrivelineSpec::Define()
 		Describe(TEXT("1 N*m*s/rad"), Soft);
 		Describe(TEXT("rigid shafts"), Rigid);
 		TestTrue(TEXT("the launch spins the rear wheels"), Fitted.MaxSlip > 0.1);
-		// A spinning wheel on its shaft: sqrt(k / I) is 13 Hz.
-		TestTrue(*FString::Printf(TEXT("reduced damping: the wheels hop at 10-15 Hz (%.2f Hz, %.1f rad/s)"), Soft.Line.Hz, Soft.Line.Amplitude),
-			Soft.Line.Hz >= 10.0 && Soft.Line.Hz <= 15.0 && Soft.Line.Amplitude > 3.0);
+		// A spinning wheel on its shaft: sqrt(k / I) is 13 Hz. Since Phase 5.1 the wheel also moves up and down on
+		// its own mass, between the suspension's damper and the tyre: that mode takes part of the hop's energy and
+		// pulls it lower, to about 10 Hz (13.75 Hz and 3+ rad/s on the massless wheel of Phase 4).
+		TestTrue(*FString::Printf(TEXT("reduced damping: the wheels hop at 8-15 Hz (%.2f Hz, %.2f rad/s)"), Soft.Line.Hz, Soft.Line.Amplitude),
+			Soft.Line.Hz >= 8.0 && Soft.Line.Hz <= 15.0 && Soft.Line.Amplitude > 0.5 && Soft.Rms > 2.0 * Fitted.Rms);
 		TestTrue(*FString::Printf(TEXT("as fitted: no hop (%.3f rad/s at its strongest line, rms %.3f rad/s)"), Fitted.Line.Amplitude, Fitted.Rms),
-			Fitted.Line.Amplitude < 0.1 * Soft.Line.Amplitude && Fitted.Rms < 1.5);
+			Fitted.Line.Amplitude < 0.4 * Soft.Line.Amplitude && Fitted.Rms < 1.5);
 		TestTrue(TEXT("rigid shafts cannot wind up"), Rigid.Rms == 0.0);
 		TestTrue(*FString::Printf(TEXT("the shafts cost the launch nothing (%.1f against %.1f km/h)"), Fitted.Kmh, Rigid.Kmh), FMath::Abs(Fitted.Kmh / Rigid.Kmh - 1.0) < 0.02);
 	});

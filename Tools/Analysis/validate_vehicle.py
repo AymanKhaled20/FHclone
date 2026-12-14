@@ -45,6 +45,7 @@ UNITS = {
     "m/s2": ("acceleration", 1.0), "g": ("acceleration", G0),
     "N": ("force", 1.0), "lbf": ("force", LBF),
     "N*s/m": ("force_per_speed", 1.0), "lbf/mph": ("force_per_speed", LBF / MPH),
+    "N/m": ("stiffness", 1.0), "N/mm": ("stiffness", 1e3), "lbf/in": ("stiffness", LBF / 0.0254),
     "N*s2/m2": ("force_per_speed2", 1.0), "lbf/mph2": ("force_per_speed2", LBF / MPH ** 2),
     "1": ("ratio", 1.0), "%": ("ratio", 0.01),
     "count": ("count", 1.0),
@@ -60,7 +61,7 @@ SI_UNIT = {"length": "m", "mass": "kg", "volume": "m3", "power": "W", "torque": 
            "speed": "m/s", "time": "s", "acceleration": "m/s2", "force": "N", "force_per_speed": "N*s/m",
            "force_per_speed2": "N*s2/m2", "ratio": "1", "count": "count", "inertia": "kg*m2", "area": "m2",
            "angle": "rad", "fuel_consumption": "m3/m", "pressure": "Pa", "torsional_stiffness": "Nm/rad",
-           "torsional_damping": "Nm*s/rad"}
+           "torsional_damping": "Nm*s/rad", "stiffness": "N/m"}
 
 
 def to_si(value: float, unit: str) -> float:
@@ -231,6 +232,13 @@ def validate(data, schema=None) -> list[str]:
     est = data.get("estimates", {}) if isinstance(data, dict) else {}
     if isinstance(est, dict) and "half_shaft_damping" in est and "half_shaft_stiffness" not in est:
         v.err("estimates", "half_shaft_damping needs half_shaft_stiffness")
+    # The suspension comes whole or not at all: each axle value for both axles, once any is given.
+    if isinstance(est, dict):
+        axle_keys = [f"{k}_{a}" for k in ("wheel_rate", "unsprung_mass", "damper_bump", "damper_rebound", "bump_stop_gap", "anti_roll_rate")
+                     for a in ("front", "rear")]
+        given = [k for k in axle_keys if k in est]
+        if given and len(given) != len(axle_keys):
+            v.err("estimates", "suspension estimates incomplete: missing " + ", ".join(k for k in axle_keys if k not in est))
     return v.errors
 
 
@@ -325,7 +333,25 @@ def sim_params(v: dict) -> dict:
         # Each half-shaft with its joints; without a stiffness the shafts are rigid.
         "half_shaft_stiffness": si(est["half_shaft_stiffness"]) if "half_shaft_stiffness" in est else 0.0,
         "half_shaft_damping": si(est["half_shaft_damping"]) if "half_shaft_damping" in est else 0.0,
+        # The suspension, [front, rear], rates at the wheel. Without a wheel rate the sim keeps the box car's.
+        **suspension_params(est),
     }
+
+
+SUSPENSION_AXLE = {"wheel_rate": "wheel_rate", "unsprung_mass": "unsprung_mass", "damper_bump": "damper_bump",
+                   "damper_rebound": "damper_rebound", "bump_stop_gap": "bump_stop_gap", "anti_roll_rate": "anti_roll_rate"}
+SUSPENSION_SHARED = {"damper_high_speed_ratio": 1.0, "damper_knee": 0.1, "bump_stop_rate": 0.0, "bump_stop_progression": 0.0}
+
+
+def suspension_params(est: dict) -> dict:
+    """Per-axle suspension estimates as [front, rear] lists, plus the shared ones; empty lists without data."""
+    out = {}
+    for key in SUSPENSION_AXLE:
+        f, r = est.get(f"{key}_front"), est.get(f"{key}_rear")
+        out[key] = [si(f), si(r)] if f is not None and r is not None else []
+    for key, default in SUSPENSION_SHARED.items():
+        out[key] = si(est[key]) if key in est else default
+    return out
 
 
 def predicted_top_speed(p: dict, air_density=1.225) -> float:

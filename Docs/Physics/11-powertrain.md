@@ -25,17 +25,17 @@ fuel tank -> fuel flow (BSFC x power) -> starvation cuts the engine
 
 | Row | Target | Result | How |
 |---|---|---|---|
-| Wheel torque in 3rd, worst of 6 points (1500 to 6500 rpm) | curve × ratio × efficiency, ±3 % | **−0.12 %** | Flat out against the brakes, which hold each speed (a brake dyno) |
-| 0–100 km/h | 4.1 s ±5 % [PAG-PK-2024] | **4.18 s** | Flat out from rest in D, timed from the first movement |
-| 0–160 km/h | 9.2 s ±5 % [PAT-TD] | **8.94 s** | Same run |
-| 0–200 km/h | 14.1 s ±5 % [PAT-TD] | **13.91 s** | Same run |
-| Quarter mile | 12.3 s ±5 % [PCNA-TD-2025] | **12.32 s** | Same run |
+| Wheel torque in 3rd, worst of 6 points (1500 to 6500 rpm) | curve × ratio × efficiency, ±3 % | **−0.11 %** | Flat out against the brakes, which hold each speed (a brake dyno) |
+| 0–100 km/h | 4.1 s ±5 % [PAG-PK-2024] | **4.20 s** | Flat out from rest in D, timed from the first movement |
+| 0–160 km/h | 9.2 s ±5 % [PAT-TD] | **8.96 s** | Same run |
+| 0–200 km/h | 14.1 s ±5 % [PAT-TD] | **13.93 s** | Same run |
+| Quarter mile | 12.3 s ±5 % [PCNA-TD-2025] | **12.34 s** | Same run |
 | Quarter-mile trap speed | 188.6 km/h ±3 % [EDM-C-2025] | **189.5 km/h** | Same run |
-| Speed on the limiter against the ratios, worst of gears 1–5 | ±2 % | **−1.56 %** (1st, tyre slip) | Flat out on the paddles, one second on the limiter in each gear |
-| Engine speed held on the limiter, worst of gears 1–5 | redline 7500 rpm, ±3 % | **−1.75 %** | Same run |
-| WLTC class 3b consumption | WLTP combined 10.1 l/100 km ±10 % [PAG-PK-2024] | **9.98 l/100 km** | The cycle's 1800 s speed trace, inside the WLTP's ±2 km/h / ±1 s band throughout |
+| Driven wheels' speed on the limiter against the ratios, worst of gears 1–5 | ±2 % | **+1.38 %** (1st) | Flat out on the paddles, one second on the limiter in each gear; the road speed is lower by the tyres' slip (3.3 % in 1st, under 1 % above) |
+| Engine speed held on the limiter, worst of gears 1–5 | redline 7500 rpm, ±3 % | **−1.92 %** | Same run |
+| WLTC class 3b consumption | WLTP combined 10.1 l/100 km ±10 % [PAG-PK-2024] | **10.00 l/100 km** | The cycle's 1800 s speed trace, inside the WLTP's ±2 km/h / ±1 s band throughout |
 
-**Provisional.** Acceleration and top-speed rows run on drag-only aero with the placeholder suspension; they are final after Phase 6 (aero) and Phase 5 (load transfer under acceleration).
+**Provisional.** Acceleration and top-speed rows run on drag-only aero; they are final after Phase 6 (aero). The figures are re-measured on the Phase 5.1 suspension.
 
 **Notes from the runs**
 - The car moves 0.20 s after the pedal: the PDK's clutch fills and bites. Timing starts at the first movement, as timing gear does.

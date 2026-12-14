@@ -265,8 +265,9 @@ void FDSPowertrainReportSpec::Define()
 
 		// The gears whose redline speed is below the published top speed: the others run out of power first.
 		// The limiter holds the engine a little under the redline (the soft cut starts 100 rpm before it, and the
-		// hard cut bounces), so two rows: the road speed against the ratios at the speed the engine holds, which is
-		// the gearing and the rolling radius; and how close to the redline the limiter holds it.
+		// hard cut bounces), so two rows: the driven wheels' rolling speed against the ratios at the speed the engine
+		// holds, which is the gearing, the shafts and the rolling radius; and how close to the redline the limiter
+		// holds it. The road speed is lower by the tyres' slip, which the limiter's torque pulses raise in 1st.
 		double WorstSpeed = 0.0, WorstHold = 0.0;
 		int32 Gears = 0;
 		for (int32 Gear = 1; Gear <= NumGears(P.Gearbox); ++Gear)
@@ -287,31 +288,33 @@ void FDSPowertrainReportSpec::Define()
 			}
 			const TArray<FDSVehicleState>& H = Car.Sim->GetHistory();
 			const int32 Window = FMath::Min(H.Num(), FMath::RoundToInt32(1.0 / FrameDt));
-			double Kmh = 0.0, Rpm = 0.0, MinRpm = 1e9, MaxRpm = 0.0;
+			double Kmh = 0.0, WheelKmh = 0.0, Rpm = 0.0, MinRpm = 1e9, MaxRpm = 0.0;
 			for (int32 i = H.Num() - Window; i < H.Num(); ++i)
 			{
 				const double Now = RadSToRpm(H[i].Powertrain.Engine.Omega);
 				Kmh += H[i].Chassis.LinearVelocity.Length() * 3.6;
+				WheelKmh += 0.5 * (H[i].Wheels[RL].Omega * H[i].Wheels[RL].RollingRadius + H[i].Wheels[RR].Omega * H[i].Wheels[RR].RollingRadius) * 3.6;
 				Rpm += Now;
 				MinRpm = FMath::Min(MinRpm, Now);
 				MaxRpm = FMath::Max(MaxRpm, Now);
 			}
 			Kmh /= Window;
+			WheelKmh /= Window;
 			Rpm /= Window;
 			const double Expected = GearSpeed(P.Gearbox, Gear, RpmToRadS(Rpm), Car.RearRadius()) * 3.6;
-			const double Off = 100.0 * (Kmh / Expected - 1.0), Hold = 100.0 * (Rpm / Redline - 1.0);
+			const double Off = 100.0 * (WheelKmh / Expected - 1.0), Hold = 100.0 * (Rpm / Redline - 1.0);
 			if (FMath::Abs(Off) > FMath::Abs(WorstSpeed)) { WorstSpeed = Off; }
 			if (FMath::Abs(Hold) > FMath::Abs(WorstHold)) { WorstHold = Hold; }
 			++Gears;
-			AddInfo(FString::Printf(TEXT("gear %d: on the limiter after %.1f s at %.0f rpm (%.0f-%.0f, %+.2f %% of the redline): %.1f km/h, ratios give %.1f km/h there (%+.2f %%)"),
-				Gear, Elapsed - OnLimiter, Rpm, MinRpm, MaxRpm, Hold, Kmh, Expected, Off));
+			AddInfo(FString::Printf(TEXT("gear %d: on the limiter after %.1f s at %.0f rpm (%.0f-%.0f, %+.2f %% of the redline): wheels %.1f km/h, ratios give %.1f km/h there (%+.2f %%); road %.1f km/h (slip %.2f %%)"),
+				Gear, Elapsed - OnLimiter, Rpm, MinRpm, MaxRpm, Hold, WheelKmh, Expected, Off, Kmh, 100.0 * (1.0 - Kmh / WheelKmh)));
 			TestEqual(*FString::Printf(TEXT("held gear %d"), Gear), Car.State().Powertrain.Gearbox.Gear, Gear);
 			TestTrue(*FString::Printf(TEXT("gear %d reached the limiter"), Gear), OnLimiter >= 1.0);
 			++In.ShiftUps;
 		}
 		TestTrue(TEXT("at least five gears reach the redline"), Gears >= 5);
 		DS::Test::FReportRow Speed;
-		Speed.Test = FString::Printf(TEXT("Speed on the limiter against the cited ratios, worst of gears 1-%d"), Gears);
+		Speed.Test = FString::Printf(TEXT("Driven wheels' speed on the limiter against the cited ratios, worst of gears 1-%d"), Gears);
 		Speed.Result = WorstSpeed;
 		Speed.Tolerance = 2.0;
 		Speed.Unit = TEXT("%");
@@ -351,7 +354,7 @@ void FDSPowertrainReportSpec::Define()
 
 		const double X0 = Car.State().Chassis.CoGPosition.X, Litres0 = Car.Sim->GetFuelLitres();
 		double PhaseX = X0, PhaseLitres = Litres0;
-		double Integral = 0.0, SumSq = 0.0, MaxErr = 0.0;
+		double Integral = 0.0, SumSq = 0.0, MaxErr = 0.0, WorstAt = 0.0, FirstOut = -1.0, LastOut = -1.0;
 		int32 Frame = 0, Phase = 0, OutOfBand = 0;
 		FString Phases;
 		const auto EndPhase = [&]
@@ -375,9 +378,14 @@ void FDSPowertrainReportSpec::Define()
 				Lo = FMath::Min(Lo, TargetAt(T + Shift));
 				Hi = FMath::Max(Hi, TargetAt(T + Shift));
 			}
-			OutOfBand += V < Lo - 2.0 / 3.6 || V > Hi + 2.0 / 3.6 ? 1 : 0;
+			if (V < Lo - 2.0 / 3.6 || V > Hi + 2.0 / 3.6)
+			{
+				++OutOfBand;
+				LastOut = T;
+				if (FirstOut < 0.0) { FirstOut = T; }
+			}
 			SumSq += FMath::Square(Vt - V);
-			MaxErr = FMath::Max(MaxErr, FMath::Abs(Vt - V));
+			if (FMath::Abs(Vt - V) > MaxErr) { MaxErr = FMath::Abs(Vt - V); WorstAt = T; }
 			if (Phase < 3 && T >= PhaseEnd[Phase]) { EndPhase(); }
 
 			FDSVehicleInputs Out;
@@ -400,8 +408,8 @@ void FDSPowertrainReportSpec::Define()
 		const double Km = (Car.State().Chassis.CoGPosition.X - X0) * 1e-3;
 		const double Litres = Litres0 - Car.Sim->GetFuelLitres();
 		const double Per100 = Litres / Km * 100.0;
-		AddInfo(FString::Printf(TEXT("WLTC class 3b: %.3f km (the cycle is 23.266 km), %.3f l, %.2f l/100 km; phases:%s speed error rms %.2f km/h, worst %.2f km/h, %d of %d frames outside the tolerance"),
-			Km, Litres, Per100, *Phases, std::sqrt(SumSq / Frame) * 3.6, MaxErr * 3.6, OutOfBand, Frame));
+		AddInfo(FString::Printf(TEXT("WLTC class 3b: %.3f km (the cycle is 23.266 km), %.3f l, %.2f l/100 km; phases:%s speed error rms %.2f km/h, worst %.2f km/h at %.1f s, %d of %d frames outside the tolerance (%.1f-%.1f s)"),
+			Km, Litres, Per100, *Phases, std::sqrt(SumSq / Frame) * 3.6, MaxErr * 3.6, WorstAt, OutOfBand, Frame, FirstOut, LastOut));
 		TestTrue(*FString::Printf(TEXT("drove the cycle's distance (%.3f km)"), Km), FMath::Abs(Km / 23.266 - 1.0) < 0.005);
 		TestEqual(TEXT("stayed inside the WLTP's speed tolerance"), OutOfBand, 0);
 		// The published range is 10.1 to 10.7 l/100 km with options; the base car on its standard wheels is the low end.

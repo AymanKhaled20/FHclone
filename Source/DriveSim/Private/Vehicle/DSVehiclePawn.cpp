@@ -283,7 +283,7 @@ void ADSVehiclePawn::UpdateWheelVisuals()
 		const DS::FDSWheelState& W = S.Wheels[i];
 
 		DS::FVec3d Centre = WP.Hardpoint;
-		Centre.Z -= P.Suspension.RestLength - W.Compression;
+		Centre.Z -= P.Suspension[i / 2].RestLength - W.Compression;
 
 		// Engine cylinder: 100 cm diameter along local Z. Roll it onto the axle (Y), then spin and steer.
 		const FQuat Steer(FVector::UpVector, W.SteerAngle);
@@ -297,9 +297,10 @@ void ADSVehiclePawn::UpdateWheelVisuals()
 double ADSVehiclePawn::FullExtensionHeight(const DS::FDSVehicleParams& P)
 {
 	double Lowest = 0.0;
-	for (const DS::FDSWheelParams& W : P.Wheels)
+	for (int32 i = 0; i < DS::NumWheels; ++i)
 	{
-		Lowest = FMath::Min(Lowest, W.Hardpoint.Z - P.Suspension.RestLength - W.Radius);
+		const DS::FDSWheelParams& W = P.Wheels[i];
+		Lowest = FMath::Min(Lowest, W.Hardpoint.Z - P.Suspension[i / 2].RestLength - W.Radius);
 	}
 	return -Lowest;
 }

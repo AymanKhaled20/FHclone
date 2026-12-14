@@ -101,7 +101,7 @@ bool FDSParamsCheckTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("CoG height above ground"), NearlyEqual(P.Chassis.CoGOffset.Z - DS::StaticGroundZ(P), S.CoGHeight, 1e-12));
 	TestEqual(TEXT("mass"), P.Chassis.Mass, S.Mass);
 	TestEqual(TEXT("drag area"), P.Aero.DragArea, S.DragArea);
-	TestEqual(TEXT("placeholder suspension kept"), P.Suspension.SpringRate, Box.Suspension.SpringRate);
+	TestEqual(TEXT("box suspension kept without suspension data"), P.Suspension[1].SpringRate, Box.Suspension[1].SpringRate);
 	return true;
 }
 

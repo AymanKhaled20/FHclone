@@ -2,7 +2,7 @@
 #include "Sim/DSUnits.h"
 #include "DSTestHelpers.h"
 #include "Sim/DSVehicleModel.h"
-#include "Sim/Subsystems/DSPlaceholderSuspension.h"
+#include "Sim/Chassis/DSSuspension.h"
 #include "Sim/Tyre/DSContactModel.h"
 
 #include <algorithm>
@@ -83,7 +83,7 @@ namespace
 		double MinHubAboveGround = std::numeric_limits<double>::infinity(); // wheel centre height minus the free radius
 	};
 
-	// Quarter car: a sprung mass on the placeholder suspension and the tyre vertical model, rolling along
+	// Quarter car: a sprung mass on the box car's suspension (a massless wheel) and the tyre vertical model, rolling along
 	// +X over Ground at Speed, at lateral position Y, from X0 to X1 (measured from MeasureFrom on).
 	// Starts in equilibrium on flat ground at z = 0. Mirrors FDSVehicleModel's corner solve.
 	FRigTrace RunQuarterCar(const IDSContactProvider& Ground, const FDSContactParams& CP, double Speed, double X0, double X1, double MeasureFrom, double Y = 0.0)
@@ -110,8 +110,14 @@ namespace
 			const double Rate = P.bHasGround && bHasPrev ? (Input - PrevInput) / Dt : 0.0;
 			PrevInput = Input;
 			bHasPrev = P.bHasGround;
-			const FDSCornerVertical V = SolveCornerVertical(S, T, C, P.bHasGround, Input, Rate, Nz, Dt);
-			const double SpringForce = S.SpringRate * V.Compression + S.Damping * (V.Compression - C) / Dt;
+			FDSCornerVerticalInputs In;
+			In.Compression = C;
+			In.bHasGround = P.bHasGround;
+			In.RoadInput = Input;
+			In.RoadRate = Rate;
+			In.Nz = Nz;
+			const FDSCornerVertical V = SolveCornerVertical(S, T, In, Dt);
+			const double SpringForce = V.SuspensionForce;
 			C = V.Compression;
 			Vz += (SpringForce / Mass - G) * Dt;
 			Z += Vz * Dt;
