@@ -251,6 +251,81 @@ void FDSPowertrainReportSpec::Define()
 		TestTrue(TEXT("the kick-down reached 120 km/h"), KickDown > 0.0);
 	});
 
+	It("tops out each gear that reaches the redline at the speed its cited ratios give, within 2 %", [this]()
+	{
+		FReportCar Car(8000.0);
+		const FDSVehicleParams& P = Car.Sim->GetParams();
+		const double Redline = RadSToRpm(P.Engine.RedlineSpeed);
+		FDSVehicleInputs In;
+		In.Brake = 1.0;
+		Car.Hold(1.0, In);
+		In.Brake = 0.0;
+		In.Throttle = 1.0;
+		In.GearboxMode = static_cast<uint8>(EDSGearboxMode::Manual);
+
+		// The gears whose redline speed is below the published top speed: the others run out of power first.
+		// The limiter holds the engine a little under the redline (the soft cut starts 100 rpm before it, and the
+		// hard cut bounces), so two rows: the road speed against the ratios at the speed the engine holds, which is
+		// the gearing and the rolling radius; and how close to the redline the limiter holds it.
+		double WorstSpeed = 0.0, WorstHold = 0.0;
+		int32 Gears = 0;
+		for (int32 Gear = 1; Gear <= NumGears(P.Gearbox); ++Gear)
+		{
+			if (GearSpeed(P.Gearbox, Gear, P.Engine.RedlineSpeed, Car.RearRadius()) * 3.6 > 294.0) { break; }
+			// Flat out to the limiter (30 s at most), then a second on it; the means are over that second. The shift
+			// into this gear drops the revs first: the limiter counts only after that.
+			double Elapsed = 0.0, OnLimiter = -1.0;
+			bool bShifted = false;
+			while (Elapsed < 30.0 && OnLimiter < 1.0)
+			{
+				Car.Hold(FrameDt, In);
+				Elapsed += FrameDt;
+				const double Now = RadSToRpm(Car.State().Powertrain.Engine.Omega);
+				bShifted = bShifted || (Car.State().Powertrain.Gearbox.Gear == Gear && Now < Redline - 500.0);
+				if (OnLimiter >= 0.0) { OnLimiter += FrameDt; }
+				else if (bShifted && Now > Redline - 150.0) { OnLimiter = 0.0; }
+			}
+			const TArray<FDSVehicleState>& H = Car.Sim->GetHistory();
+			const int32 Window = FMath::Min(H.Num(), FMath::RoundToInt32(1.0 / FrameDt));
+			double Kmh = 0.0, Rpm = 0.0, MinRpm = 1e9, MaxRpm = 0.0;
+			for (int32 i = H.Num() - Window; i < H.Num(); ++i)
+			{
+				const double Now = RadSToRpm(H[i].Powertrain.Engine.Omega);
+				Kmh += H[i].Chassis.LinearVelocity.Length() * 3.6;
+				Rpm += Now;
+				MinRpm = FMath::Min(MinRpm, Now);
+				MaxRpm = FMath::Max(MaxRpm, Now);
+			}
+			Kmh /= Window;
+			Rpm /= Window;
+			const double Expected = GearSpeed(P.Gearbox, Gear, RpmToRadS(Rpm), Car.RearRadius()) * 3.6;
+			const double Off = 100.0 * (Kmh / Expected - 1.0), Hold = 100.0 * (Rpm / Redline - 1.0);
+			if (FMath::Abs(Off) > FMath::Abs(WorstSpeed)) { WorstSpeed = Off; }
+			if (FMath::Abs(Hold) > FMath::Abs(WorstHold)) { WorstHold = Hold; }
+			++Gears;
+			AddInfo(FString::Printf(TEXT("gear %d: on the limiter after %.1f s at %.0f rpm (%.0f-%.0f, %+.2f %% of the redline): %.1f km/h, ratios give %.1f km/h there (%+.2f %%)"),
+				Gear, Elapsed - OnLimiter, Rpm, MinRpm, MaxRpm, Hold, Kmh, Expected, Off));
+			TestEqual(*FString::Printf(TEXT("held gear %d"), Gear), Car.State().Powertrain.Gearbox.Gear, Gear);
+			TestTrue(*FString::Printf(TEXT("gear %d reached the limiter"), Gear), OnLimiter >= 1.0);
+			++In.ShiftUps;
+		}
+		TestTrue(TEXT("at least five gears reach the redline"), Gears >= 5);
+		DS::Test::FReportRow Speed;
+		Speed.Test = FString::Printf(TEXT("Speed on the limiter against the cited ratios, worst of gears 1-%d"), Gears);
+		Speed.Result = WorstSpeed;
+		Speed.Tolerance = 2.0;
+		Speed.Unit = TEXT("%");
+		Speed.Source = TEXT("PCNA-TD-2025 (ratios)");
+		TestTrue(TEXT("every gear's speed within 2 %"), DS::Test::ReportRow(*this, Card, Speed));
+		DS::Test::FReportRow Limiter;
+		Limiter.Test = FString::Printf(TEXT("Engine speed held on the limiter against the redline, worst of gears 1-%d"), Gears);
+		Limiter.Result = WorstHold;
+		Limiter.Tolerance = 3.0;
+		Limiter.Unit = TEXT("%");
+		Limiter.Source = TEXT("PAG-PK-2024 (redline)");
+		TestTrue(TEXT("every gear held within 3 % of the redline"), DS::Test::ReportRow(*this, Card, Limiter));
+	});
+
 	It("drives the WLTP's cycle (WLTC class 3b) on the published combined consumption, within 10 %", [this]()
 	{
 		// km/h at each second from 0 to 1800 s.

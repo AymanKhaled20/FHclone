@@ -56,7 +56,7 @@ A realistic open-world driving game in the spirit of Forza Horizon, built in **U
 | 1 | Repo, project & editor automation | [Phase-01](PhasePlans/Phase-01-Repo-Project-Automation.md) | 0 | ✅ Done (2026-10-16) |
 | 2 | Physics foundation & validation lab | [Phase-02](PhasePlans/Phase-02-Physics-Foundation.md) | 1 | ✅ Done (2026-10-16) |
 | 3 | Tyres & road contact | [Phase-03](PhasePlans/Phase-03-Tyres-Contact.md) | 2 | ✅ 3.1–3.5 merged |
-| 4 | Powertrain & fuel | [Phase-04](PhasePlans/Phase-04-Powertrain.md) | 2, 3 | 🚧 4.1–4.6 merged, exit criteria open |
+| 4 | Powertrain & fuel | [Phase-04](PhasePlans/Phase-04-Powertrain.md) | 2, 3 | ✅ Done (2026-12-14) |
 | 5 | Suspension, steering & brakes | [Phase-05](PhasePlans/Phase-05-Suspension-Steering-Brakes.md) | 3 | ⏳ |
 | 6 | Aerodynamics & speed physics | [Phase-06](PhasePlans/Phase-06-Aero-Speed.md) | 4, 5 | ⏳ |
 | 7 | Driver aids & handling validation | [Phase-07](PhasePlans/Phase-07-Driver-Aids-Validation.md) | 4, 5, 6 | ⏳ |
@@ -172,3 +172,4 @@ DriveSim/
 | 2026-10-15 | Engine changed from UE 5.6 to **UE 5.8** (the version you installed). 7-Zip dropped (WinRAR is already installed). Python 3.13 used instead of 3.12 (already installed). |
 | 2026-10-15 | Phase 0 done: VS 2022 17.14 (MSVC 14.44.35229), UE 5.8.3, Python 3.13. **The project must live on a short path** (for example `C:DevDriveSim`) because UE build paths exceed the 260-character Windows limit otherwise. |
 | 2026-10-16 | Phase 1 done: three-module UE 5.8 project, headless editor scripting (Sandbox map), test harness (`run_tests.ps1`). Fresh clone builds and passes. Lessons: the editor rewrites the engine association to a machine ID; UBT can miss added or removed files (fixed in `build.ps1`). |
+| 2026-12-14 | **MVP push.** Until the MVP is out, a branch merges once it builds and passes `Tools/run_tests.ps1`; the owner play-tests in bulk afterwards, and anything found goes on one bug-fix branch. Phase 4 done: PDK pull-away fix and report card (`Docs/Physics/11-powertrain.md`). |
