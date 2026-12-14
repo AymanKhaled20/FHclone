@@ -1,5 +1,7 @@
 #include "Vehicle/DSVehiclePawn.h"
 
+#include "Audio/DSEngineAudio.h"
+
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/DSTelemetryRecorder.h"
@@ -8,6 +10,7 @@
 #include "Data/DSVehicleDefinition.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "Sound/SoundBase.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "DrawDebugHelpers.h"
@@ -43,6 +46,10 @@ ADSVehiclePawn::ADSVehiclePawn()
 	static ConstructorHelpers::FObjectFinder<UDSVehicleDefinition> HeroCar(TEXT("/Game/DriveSim/Vehicles/DA_Porsche911Carrera992_2.DA_Porsche911Carrera992_2"));
 	// Its placeholder body and tyres (Tools/Editor/scripts/import_car_placeholder.py) until Phase 11's real car.
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> HeroBody(TEXT("/Game/DriveSim/Vehicles/Meshes/SM_911_Placeholder.SM_911_Placeholder"));
+	// The placeholder engine loops (Tools/Editor/scripts/import_engine_audio.py), at the engine speeds they were made at.
+	static ConstructorHelpers::FObjectFinder<USoundBase> EngineLow(TEXT("/Game/DriveSim/Audio/engine_1100.engine_1100"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> EngineMid(TEXT("/Game/DriveSim/Audio/engine_3200.engine_3200"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> EngineHigh(TEXT("/Game/DriveSim/Audio/engine_6200.engine_6200"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> TyreMaterial(TEXT("/Game/DriveSim/Vehicles/Materials/MI_Car_Tyre.MI_Car_Tyre"));
 
 	const DS::FDSVehicleParams Params = DS::FDSVehicleParams::MakeBoxCar();
@@ -95,6 +102,15 @@ ADSVehiclePawn::ADSVehiclePawn()
 		Sim->SetParams(Params);
 	}
 	Telemetry = CreateDefaultSubobject<UDSTelemetryRecorder>(TEXT("Telemetry"));
+
+	EngineAudio = CreateDefaultSubobject<UDSEngineAudioComponent>(TEXT("EngineAudio"));
+	EngineAudio->SetupAttachment(VisualRoot);
+	EngineAudio->SetRelativeLocation(FVector(-150.0, 0.0, 0.0)); // the engine sits behind the rear axle
+	if (EngineLow.Succeeded() && EngineMid.Succeeded() && EngineHigh.Succeeded())
+	{
+		EngineAudio->Loops = { EngineLow.Object, EngineMid.Object, EngineHigh.Object };
+		EngineAudio->LoopRpm = { 1100.f, 3200.f, 6200.f };
+	}
 
 	CameraArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
 	CameraArm->SetupAttachment(VisualRoot);
