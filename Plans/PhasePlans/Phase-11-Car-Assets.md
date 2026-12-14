@@ -15,6 +15,9 @@ Plus a repeatable **import pipeline** for every future car.
 1. Review my **shortlist** (2–3 models, with price, licence, polycount, interior quality and part separation).
 2. **Buy** the chosen model yourself, then download it (or tell me the file location).
 
+## MVP placeholder (2026-12-14)
+Until the real model is in, the car is a generated stand-in: `Tools/World/car_placeholder.py` lofts a low-poly body with a 911's proportions from the cited length, width, height and wheelbase, and `Tools/Editor/scripts/import_car_placeholder.py` imports it as `SM_911_Placeholder` with paint, glass and tyre materials. It's made in the repo, so it carries no third-party licence. The pawn uses it whenever the asset exists and keeps the engine cylinders for wheels. 11.1 replaces it.
+
 ## Picked so far (2026-10-18)
 - **Hero car model (free, picked by you): [2019 Porsche 911 Carrera 4S (992), Ddiaz Design](https://sketchfab.com/3d-models/2019-porsche-911-carrera-4s-992-4e324fdfada24355aba3f34cf09a9552)** on Sketchfab.
   - Licence CC BY-NC-SA 4.0: private, non-commercial use, with credit to Ddiaz Design kept in `Docs/Assets/sources.md`. Changed versions carry the same licence.
