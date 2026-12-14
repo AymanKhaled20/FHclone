@@ -5,7 +5,7 @@
 ---
 
 ## 1. Vision
-A realistic open-world driving game in the spirit of Forza Horizon, built in **Unreal Engine 5.8**:
+A realistic open-world driving game in the spirit of Forza Horizon, built in **Unreal Engine 5.9**:
 - **Physics that matches reality**: handling, speed, fuel use and crashes, each checked against cited real-world test data.
 - **Photoreal graphics** within what a GTX 1660 Ti can render.
 - **Authentic sound** from licensed recordings of the real cars.
@@ -16,7 +16,7 @@ A realistic open-world driving game in the spirit of Forza Horizon, built in **U
 ## 2. Locked decisions
 | Topic | Decision |
 |---|---|
-| Engine | Unreal Engine 5.8, C++ plus editor Python. |
+| Engine | Unreal Engine 5.9, C++ plus editor Python. |
 | Vehicle physics | **Custom model** in the `DriveSimPhysics` module. Chaos is used only for the chassis rigid body and collisions. Pacejka MF tyres, full powertrain, suspension geometry, aero, fuel. |
 | Physics rate | Async Physics Tick at 500 Hz, with internal ×4 substeps (2 kHz) for stiff subsystems. Deterministic. |
 | Crash model | **Hybrid**: zone-based, energy-calibrated deformation (lattice WPO); detachable parts on Chaos constraints; mechanical damage that can seize or blow the engine. Calibrated to NHTSA NCAP data. |
@@ -174,3 +174,4 @@ DriveSim/
 | 2026-10-16 | Phase 1 done: three-module UE 5.8 project, headless editor scripting (Sandbox map), test harness (`run_tests.ps1`). Fresh clone builds and passes. Lessons: the editor rewrites the engine association to a machine ID; UBT can miss added or removed files (fixed in `build.ps1`). |
 | 2026-12-14 | **MVP push.** Until the MVP is out, a branch merges once it builds and passes `Tools/run_tests.ps1`; the owner play-tests in bulk afterwards, and anything found goes on one bug-fix branch. Phase 4 done: PDK pull-away fix and report card (`Docs/Physics/11-powertrain.md`). |
 | 2026-12-14 | **MVP reached.** Merged in this order: 5.1 suspension, 5.4 brakes, 5.5 modulator, 7.1 estimator, 7.2 ABS, 7.4 TCS, 6.1 aero; then a generated placeholder 911 body, a synthesised engine sound, and the ProvingGround as the default map. 145 tests pass. Taken out of order and recorded in their plans: 5.4 before 5.2/5.3, and Phase 7's aids before the rest of Phase 6. Open rows: 60–0 mph with ABS (39.3 m against 29.9 m; tyre data) and 0–160 km/h (8.67 s against 9.2 s; the powertrain's 100–160 km/h). Next: the owner's bulk play-test, then one bug-fix branch. |
+| 2026-12-14 | Engine changed from UE 5.8.3 to **UE 5.9.0** (released 2026-12-10). No source changes were needed: the project compiled first time and all 145 tests pass. The scripts now find the engine through its `5.9` registry entry, not a hard-coded path. UE 5.8 uninstalled. |
