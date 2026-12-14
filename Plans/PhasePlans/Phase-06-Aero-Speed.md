@@ -38,6 +38,8 @@ This is validated by a **coastdown test against EPA road-load coefficients** (th
 - The spoiler deploys at the cited speed ±2 km/h, with hysteresis.
 - Crosswind at 15 m/s side gives a small, plausible yaw disturbance (driver correction under ~5° of steering).
 
+**As built** (Docs/Physics/14-aero.md, as `06-aero.md` is fuel): drag on the EPA coastdown's Cd·A at a centre of pressure 0.10 m above the CoG; lift per axle (⚠ estimated Cl·A 0.06 / 0.09 m²); the spoiler's eco (90 km/h) and performance (170 km/h) stages with 20 km/h of hysteresis and ⚠ estimated lift and drag changes. Not built: crosswind side force and yaw moment, ride-height sensitivity, airbrake, damage ΔCd. The crosswind test waits for 6.2's wind.
+
 ## 6.2 `feat/phys-environment-air`
 - **Air density** `ρ = p/(R_specific·T)`:
   - `p` from altitude via the barometric formula (the map's Z plus a configurable base altitude).

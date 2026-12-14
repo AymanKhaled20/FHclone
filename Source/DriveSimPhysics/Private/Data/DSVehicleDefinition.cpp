@@ -48,7 +48,12 @@ DS::FDSVehicleSpec UDSVehicleDefinition::ToSpec() const
 		S.BrakePistonArea[a] = Axle(BrakePistonArea, a);
 		S.BrakeRadius[a] = Axle(BrakeRadius, a);
 		S.BrakeDiscMass[a] = Axle(BrakeDiscMass, a);
+		S.LiftArea[a] = Axle(LiftArea, a);
+		S.SpoilerSpeed[a] = Axle(SpoilerSpeeds, a);
+		S.SpoilerLiftAreaRear[a] = Axle(SpoilerLiftAreaRear, a);
+		S.SpoilerDragArea[a] = Axle(SpoilerDragArea, a);
 	}
+	S.AeroCentreHeight = AeroCentreHeight;
 	S.BrakeCoolingArea = BrakeCoolingArea;
 	S.BrakePadMu = BrakePadMu;
 	S.BrakeMaxPressure = BrakeMaxPressure;

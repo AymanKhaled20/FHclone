@@ -162,6 +162,9 @@ namespace DS
 		Out[E::DrivelineSpeed] = F(S.Driveline.Omega);
 
 		Out[E::AeroDrag] = F(S.AeroForce.Length());
+		Out[E::AeroLiftFront] = F(S.AeroLift[0]);
+		Out[E::AeroLiftRear] = F(S.AeroLift[1]);
+		Out[E::SpoilerStage] = F(S.SpoilerStage);
 		Out[E::FuelMass] = F(S.FuelMassKg);
 		Out[E::FuelRate] = F(S.FuelFlow * 1e3);
 		Out[E::AbsActive] = S.ABS.bActive ? 1.0f : 0.0f;

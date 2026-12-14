@@ -85,7 +85,9 @@ namespace DS
 		FVec3d ChassisAcceleration; // world, m/s^2, CoG velocity change over the previous step
 		FDSWheelState Wheels[NumWheels];
 		FDSVehicleInputs Inputs;    // the inputs this step used
-		FVec3d AeroForce;
+		FVec3d AeroForce;           // drag, world, at the centre of pressure
+		FNewtons AeroLift[2] = {};  // per axle, + up (Sim/Chassis/DSAero.h)
+		int SpoilerStage = 0;       // 0 retracted, 1 eco, 2 performance
 		double FuelMassKg = 0.0;
 		FDSFuelState Fuel;
 		FDSFuelSupply FuelSupply;   // what the tank gives the engine next step

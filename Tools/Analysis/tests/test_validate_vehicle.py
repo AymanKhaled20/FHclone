@@ -123,6 +123,21 @@ class ValidateVehicleTest(unittest.TestCase):
         self.assertEqual(vv.validate(v), [])
         self.assertAlmostEqual(vv.sim_params(v)["wheel_rate"][0], 29000)
 
+    def test_aero_estimates_reach_the_sim(self):
+        p = vv.sim_params(self.car)
+        self.assertEqual(p["lift_area"], [0.06, 0.09])
+        self.assertAlmostEqual(p["spoiler_speeds"][0], 90 / 3.6)
+        self.assertAlmostEqual(p["spoiler_speeds"][1], 170 / 3.6)
+        self.assertEqual(p["spoiler_lift_area_rear"], [-0.05, -0.12])
+        self.assertEqual(p["spoiler_drag_area"], [0.0, 0.02])
+        # Without lift data: drag only.
+        v = self.broken()
+        for key in [k for k in v["estimates"] if k.startswith(("lift_", "spoiler_", "aero_"))]:
+            del v["estimates"][key]
+        self.assertEqual(vv.validate(v), [])
+        self.assertEqual(vv.sim_params(v)["lift_area"], [])
+        self.assertEqual(vv.sim_params(v)["aero_centre_height"], 0.0)
+
     def test_brake_estimates_reach_the_sim(self):
         p = vv.sim_params(self.car)
         self.assertEqual(p["brake_piston_area"], [0.00263, 0.00193])

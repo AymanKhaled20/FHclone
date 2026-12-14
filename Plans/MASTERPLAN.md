@@ -58,7 +58,7 @@ A realistic open-world driving game in the spirit of Forza Horizon, built in **U
 | 3 | Tyres & road contact | [Phase-03](PhasePlans/Phase-03-Tyres-Contact.md) | 2 | ✅ 3.1–3.5 merged |
 | 4 | Powertrain & fuel | [Phase-04](PhasePlans/Phase-04-Powertrain.md) | 2, 3 | ✅ Done (2026-12-14) |
 | 5 | Suspension, steering & brakes | [Phase-05](PhasePlans/Phase-05-Suspension-Steering-Brakes.md) | 3 | 🔨 5.1, 5.4, 5.5 merged |
-| 6 | Aerodynamics & speed physics | [Phase-06](PhasePlans/Phase-06-Aero-Speed.md) | 4, 5 | ⏳ |
+| 6 | Aerodynamics & speed physics | [Phase-06](PhasePlans/Phase-06-Aero-Speed.md) | 4, 5 | 🔨 6.1 merged |
 | 7 | Driver aids & handling validation | [Phase-07](PhasePlans/Phase-07-Driver-Aids-Validation.md) | 4, 5, 6 | 🔨 7.1, 7.2, 7.4 merged |
 | 8 | Crash physics & damage | [Phase-08](PhasePlans/Phase-08-Crash-Damage.md) | 7 | ⏳ |
 | 9 | Input & force feedback | [Phase-09](PhasePlans/Phase-09-Input-FFB.md) | 5 | 🔨 gamepad driving merged early (2026-10-17) for play-tests |

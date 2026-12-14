@@ -3,6 +3,7 @@
 #include "Sim/DSUnits.h"
 #include "Sim/Powertrain/DSPowertrain.h"
 #include "Sim/Subsystems/DSPlaceholderDrive.h"
+#include "Sim/Chassis/DSAero.h"
 #include "Sim/Chassis/DSBrakes.h"
 #include "Sim/Chassis/DSBrakeModulator.h"
 #include "Sim/Aids/DSABS.h"
@@ -346,9 +347,15 @@ namespace DS
 			W.RollingRadius = EffectiveRollingRadius(Params.TyreVertical, WP.Radius, W.TyreDeflection);
 		}
 
-		// 5. Aero: drag only until Phase 6.
+		// 5. Aero (still air until 6.2): drag against the velocity, lift per axle on the flow along the car, the
+		// spoiler's stage from the forward speed.
 		const FVec3d V = Chassis.LinearVelocity;
-		State.AeroForce = V * (-0.5 * Params.Aero.AirDensity * Params.Aero.DragArea * V.Length());
+		const double ForwardSpeed = Dot(V, BodyForward);
+		State.SpoilerStage = StepSpoilerStage(Params.Aero, State.SpoilerStage, ForwardSpeed);
+		const FDSAeroForces Aero = EvalAero(Params.Aero, State.SpoilerStage, V.Length(), ForwardSpeed);
+		State.AeroForce = V.Length() > 1e-6 ? V * (-Aero.Drag / V.Length()) : FVec3d();
+		State.AeroLift[0] = Aero.Lift[0];
+		State.AeroLift[1] = Aero.Lift[1];
 
 		// 6. Powertrain torque -> driven wheels, through the output shaft, the differentials (one per driven axle,
 		// and the centre one between them when both are driven) and the half-shafts (DSDriveline.h).
@@ -522,7 +529,13 @@ namespace DS
 			const FVec3d Normal = W.ContactNormal * W.Fz + Up * (W.SuspensionForce + WheelWeight - CornerNz[i] * W.Fz);
 			Out.AddForceAtPoint(Normal + F.Forward * W.Fx + F.Right * W.Fy, W.ContactPoint);
 		}
-		Out.AddForceAtPoint(State.AeroForce, Chassis.CoGPosition);
+		Out.AddForceAtPoint(State.AeroForce, Chassis.CoGPosition + Up * Params.Aero.CentreHeight);
+		for (int a = 0; a < 2; ++a)
+		{
+			if (State.AeroLift[a] == 0.0) { continue; }
+			const FVec3d AxleCentre = Chassis.BodyToWorld((Params.Wheels[2 * a].Hardpoint + Params.Wheels[2 * a + 1].Hardpoint) * 0.5);
+			Out.AddForceAtPoint(Up * State.AeroLift[a], AxleCentre);
+		}
 
 		// Fuel: drain the tank, find the next step's supply, and carry the fuel the chassis mass leaves out at the
 		// tank. A point mass m on the body needs m (a_point - g) to move with it, so it pushes back on the body with
