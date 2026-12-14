@@ -62,3 +62,43 @@ One implicit Euler step solves it for the new c, with the spring, bump stop, dam
 - Kinematic curves, roll centres, anti-dive and anti-squat: 5.2. Until then lateral forces act at the contact patch and all load transfer is elastic.
 - Motion-ratio curves and preload: the rates are linear at the wheel.
 - The wheel's horizontal compliance (bushings) and the suspension's wind-up under drive and braking.
+
+## 5.4 Brakes
+
+Code: `Source/DriveSimPhysics/Public/Sim/Chassis/DSBrakes.h`, called per wheel from `DSVehicleModel.cpp`. Tests: `DriveSim.Unit.Brakes.*`, `DriveSim.Sim.Brakes`. (5.2 and 5.3, geometry and steering, come after: the brakes mattered more for a drivable car, and depend on neither.)
+
+```
+p_demand = pedal · p_max                        (the booster's gain included)
+p_line  → p_demand, first order, τ = 0.03 s       (fluid and seals taking up)
+T_b     = p_line · A_pistons(one side) · μ_pad(T_disc) · r_eff · 2
+m c dT/dt = 0.9 · T_b · |ω|  −  h(v) A (T − T_air)  −  ε σ A (T⁴ − T_air⁴),   h = 10 + 6 v^0.8 W/(m² K)
+```
+
+A locked wheel puts no heat in its disc: its energy goes into the tyre. The handbrake stays the placeholder's rear torque (a hydraulic-handbrake setting, for play). Cars without caliper data keep the placeholder's pedal-proportional torque.
+
+| | Front | Rear | From |
+|---|---|---|---|
+| Pistons, one side | 26.3 cm² (3: Ø30/34/36 mm) | 19.3 cm² (2: Ø34/36 mm) | 6- and 4-piston calipers [PCNA-TD-2025]; bores ⚠ estimated |
+| Effective radius | 0.150 m | 0.150 m | 350 mm discs [PCNA-TD-2025] less half a 50 mm pad |
+| Disc mass | 10.8 kg | 8.9 kg | ⚠ grey iron ring, 34 / 28 mm thick [PCNA-TD-2025], 60 % solid |
+| Line pressure at full pedal | 120 bar | | ⚠ typical emergency stop |
+| Pad friction | 0.40 in its 150–500 °C window; 0.9 of it cold; fading to 0.85 at 600 °C, 0.68 at 700 °C, 0.5 at 850 °C | | ⚠ a generic road pad |
+
+**Balance.** At equal pressure the calipers split the torque 58 % front. The 911 carries 64 % of its weight at the rear, so it wants far less front bias than a front-engined car: with the CoG 0.46 m up, both axles reach a 1.0–1.1 grip limit together near 55–57 % front. A first estimate of 65 % locked the fronts at 0.88 g; 61 % made the 60–0 stop longer than 58 %.
+
+**Results**
+
+| Check | Result | Test |
+|---|---|---|
+| Caliper torque, pad curve, pressure lag (63 % in τ), disc energy balance, cooling with speed | exact against the equations | `Unit.Brakes.*` |
+| Full pedal | 7574 / 5558 N·m per axle (58 % front), 2.2 g worth: the tyres, not the brakes, set the stop | `Sim.Brakes` |
+| Fade: ten stops 200→50 km/h at a 0.32 pedal | discs 128 → 617 °C; stops 186 m cold, 175 m with the pads in their window, 187 m by the tenth | `Sim.Brakes` |
+| 60–0 mph, threshold braking without ABS | **46.9 m** (0.78 g mean) against the tested 29.9 m: **open** | `Sim.Brakes` |
+
+**The 60–0 mph row is open.** The tested 98 ft (Carrera T, proxy) is with ABS: 1.23 g on average, so a longitudinal tyre peak near 1.25. The sim's tyres give about 1.0 on the front axle, which locks first (at a 0.38 pedal, about 0.9 g); squeezing the pedal on over 0.3 s does not move that, so it is the tyre's steady peak, not a transient. Scaling the tyres' longitudinal grip to 1.3 (LMUX) would fit the stop, but makes 0–100 km/h 3.83 s against the published 4.1 s, which LMUX 1.0 meets. Both published figures are with electronic aids (ABS; traction control on the launch), and the sim has neither until Phase 7, so Phase 7 calibrates the longitudinal grip against the two together. The card carries the row at ±5 % until then.
+
+**Knock-on.** The robot's curved stop phases (`Tools/Tests/make_manoeuvres.py`) use half the pedal they did: the same pedal now gives about twice the torque, which locked the fronts mid-curve. The fuel test's cruise holds speed with half the brake gain, for the same reason.
+
+### Not built yet
+- The 4-channel modulator (5.5) between the pedal and each caliper, which ABS, EBD, ESC and TCS act through (Phase 7).
+- An electronic parking brake as the default, pad wear and brake dust; the glowing-disc material (Phase 11) reads `DiscTemperature`.

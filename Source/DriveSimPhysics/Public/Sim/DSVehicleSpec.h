@@ -59,6 +59,13 @@ namespace DS
 		double BumpStopRate = 0.0;                // N/m
 		FMetres BumpStopProgression = 0.0;        // m; 0: a linear stop
 		double AntiRollRate[2] = { 0.0, 0.0 };    // N/m at each wheel
+		// Hydraulic brakes per axle (Sim/Chassis/DSBrakes.h). No piston area keeps the placeholder brakes.
+		double BrakePistonArea[2] = { 0.0, 0.0 }; // m^2, one side of the caliper
+		FMetres BrakeRadius[2] = { 0.0, 0.0 };    // effective
+		FKilograms BrakeDiscMass[2] = { 0.0, 0.0 };
+		double BrakeCoolingArea = 0.0;            // m^2 per disc
+		double BrakePadMu = 0.0;
+		double BrakeMaxPressure = 0.0;            // Pa at full pedal
 		std::string TyreTirFront, TyreTirRear;  // .tir file text; both set selects the Magic Formula tyre
 	};
 

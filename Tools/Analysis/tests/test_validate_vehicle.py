@@ -123,6 +123,22 @@ class ValidateVehicleTest(unittest.TestCase):
         self.assertEqual(vv.validate(v), [])
         self.assertAlmostEqual(vv.sim_params(v)["wheel_rate"][0], 29000)
 
+    def test_brake_estimates_reach_the_sim(self):
+        p = vv.sim_params(self.car)
+        self.assertEqual(p["brake_piston_area"], [0.00263, 0.00193])
+        self.assertEqual(p["brake_radius"], [0.150, 0.150])
+        self.assertAlmostEqual(p["brake_max_pressure"], 120e5)
+        # Without them, the placeholder brakes.
+        v = self.broken()
+        for key in [k for k in v["estimates"] if k.startswith("brake_")]:
+            del v["estimates"][key]
+        self.assertEqual(vv.validate(v), [])
+        self.assertEqual(vv.sim_params(v)["brake_piston_area"], [])
+        # Half a brake system is rejected.
+        v = self.broken()
+        del v["estimates"]["brake_pad_mu"]
+        self.assert_invalid(v, "brake estimates incomplete: missing brake_pad_mu")
+
     def test_unknown_differential_type_is_rejected(self):
         v = self.broken()
         v["transmission"]["differential"]["text"] = "welded"

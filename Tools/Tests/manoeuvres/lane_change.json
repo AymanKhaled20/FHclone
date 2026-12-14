@@ -888,7 +888,7 @@
    "name": "stop",
    "steer": "path",
    "drive": {
-    "brake": 0.8
+    "brake": 0.4
    },
    "until": {
     "speed_kmh_below": 0.5

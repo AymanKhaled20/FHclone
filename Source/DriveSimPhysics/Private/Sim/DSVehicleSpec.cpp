@@ -84,6 +84,19 @@ namespace DS
 			Su.BumpStopCubic = S.BumpStopProgression > 0.0 ? S.BumpStopRate / (S.BumpStopProgression * S.BumpStopProgression) : 0.0;
 			Su.AntiRollRate = S.AntiRollRate[a];
 		}
+		if (S.BrakePistonArea[0] > 0.0 && S.BrakePistonArea[1] > 0.0)
+		{
+			FDSBrakeParams& B = P.Brakes;
+			for (int a = 0; a < 2; ++a)
+			{
+				B.PistonArea[a] = S.BrakePistonArea[a];
+				B.EffectiveRadius[a] = S.BrakeRadius[a];
+				B.DiscMass[a] = S.BrakeDiscMass[a];
+				B.CoolingArea[a] = S.BrakeCoolingArea;
+			}
+			B.PadMu = S.BrakePadMu;
+			B.MaxLinePressure = S.BrakeMaxPressure;
+		}
 		// CoG height is measured from the ground, which depends on how far the springs sag under the load split
 		// the CoG's x position sets; that split does not depend on z, so x first, then z.
 		P.Chassis.CoGOffset = { S.CoGX, 0.0, 0.0 };
@@ -194,6 +207,27 @@ namespace DS
 				const double Share = a == 0 ? FrontAxleShare(P) : 1.0 - FrontAxleShare(P);
 				const double Sag = (P.Chassis.Mass * G * Share * 0.5 - S.UnsprungMass * G) / S.SpringRate;
 				if (!(Sag > 0.0 && Sag < S.MaxCompression)) { Fail(E, "%s suspension: static sag %.3f m is not inside the bump-stop gap %.3f m", Axle, Sag, S.MaxCompression); }
+			}
+		}
+		{
+			const FDSBrakeParams& B = P.Brakes;
+			if (B.PistonArea[0] > 0.0 || B.PistonArea[1] > 0.0)
+			{
+				for (int a = 0; a < 2; ++a)
+				{
+					if (!(B.PistonArea[a] > 0.0 && B.EffectiveRadius[a] > 0.05 && B.DiscMass[a] > 0.0 && B.CoolingArea[a] > 0.0))
+					{
+						Fail(E, "%s brakes: piston area, radius, disc mass and cooling area must be positive", a == 0 ? "front" : "rear");
+					}
+				}
+				if (!(B.PadMu > 0.1 && B.PadMu < 1.0 && B.MaxLinePressure > 0.0 && B.PressureLag >= 0.0 && B.DiscHeatCapacity > 0.0))
+				{
+					Fail(E, "brakes: pad friction %.2f outside 0.1-1, or line pressure, lag or heat capacity not positive", B.PadMu);
+				}
+				if (B.PadCurveC.size() != B.PadCurveShare.size() || B.PadCurveC.empty() || !std::is_sorted(B.PadCurveC.begin(), B.PadCurveC.end()))
+				{
+					Fail(E, "brakes: the pad curve needs as many shares as temperatures, rising");
+				}
 			}
 		}
 		if (!(P.TyreVertical.Stiffness > 0.0 && P.TyreVertical.Damping >= 0.0)) { Fail(E, "tyre vertical rates must be positive"); }

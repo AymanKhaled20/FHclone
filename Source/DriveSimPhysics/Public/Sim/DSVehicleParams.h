@@ -21,6 +21,8 @@
 #include "Sim/Tyre/DSTyreWear.h"
 #include "Sim/Tyre/DSTyreVertical.h"
 
+#include <vector>
+
 #include <string>
 
 namespace DS
@@ -83,9 +85,28 @@ namespace DS
 
 	struct FDSBrakeParams
 	{
+		// The placeholder's pedal-proportional torque, for cars without caliper data (the box car).
 		FNewtonMetres MaxTorqueFront = 4200.0; // per axle
 		FNewtonMetres MaxTorqueRear = 2300.0;
 		FNewtonMetres HandbrakeTorque = 8000.0; // both rear wheels: ~2x what a rear tyre can react, so a pull locks them
+
+		// Hydraulic brakes per axle, front then rear (Sim/Chassis/DSBrakes.h); no piston area: the placeholder.
+		double PistonArea[2] = { 0.0, 0.0 };       // m^2: the pistons on one side of the caliper
+		FMetres EffectiveRadius[2] = { 0.0, 0.0 }; // where the pads' friction acts on the disc
+		FKilograms DiscMass[2] = { 0.0, 0.0 };
+		double CoolingArea[2] = { 0.0, 0.0 };      // m^2: both faces and the vanes
+		double MaxLinePressure = 0.0;              // Pa at full pedal, the booster's gain included
+		double PadMu = 0.4;                        // pad friction in its operating window
+		FSeconds PressureLag = 0.03;               // the line pressure's first-order rise
+		// A road pad's friction against disc temperature, as a share of PadMu: lower cold, flat in its window, fading
+		// above it (typical of road-car organic and low-metallic pads).
+		std::vector<double> PadCurveC = { 20.0, 150.0, 500.0, 600.0, 700.0, 850.0 };
+		std::vector<double> PadCurveShare = { 0.9, 1.0, 1.0, 0.85, 0.68, 0.5 };
+		double DiscHeatCapacity = 460.0;   // J/(kg K), grey cast iron
+		double DiscHeatShare = 0.9;        // of the friction heat into the disc; the rest into the pad
+		double ConvectionStill = 10.0;     // W/(m^2 K): h = still + speed * v^0.8 (v in m/s)
+		double ConvectionSpeed = 6.0;
+		double Emissivity = 0.55;          // a used iron disc
 	};
 
 	struct FDSSteeringParams

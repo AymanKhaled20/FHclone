@@ -23,7 +23,9 @@ INCH = 0.0254
 
 # Lambda scaling factors per axle, tuned against the car's cited targets (empty: baseline grip).
 # LMUY: the sim's 200 ft limit skidpad (DriveSim.Sim.Skidpad, warm tyres) gives 0.983 g at 1.0 against the cited
-# 1.10 g (Carrera T proxy); both axles alike keeps the balance. Retune when Phase 5 replaces the placeholder suspension.
+# 1.10 g (Carrera T proxy); both axles alike keeps the balance. Still within 5 % on the Phase 5.1 suspension.
+# LMUX stays 1.0: it gives the published 0-100 km/h within 3 % (Phase 4 report card). 1.3, tried against the 60-0 mph
+# stop, makes the launch 3.83 s against 4.1 s; that stop's shortfall is the driver's (no ABS), not the tyre's.
 LAMBDAS: dict[str, dict[str, float]] = {"front": {"LMUY": 1.12}, "rear": {"LMUY": 1.12}}
 
 

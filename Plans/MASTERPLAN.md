@@ -57,7 +57,7 @@ A realistic open-world driving game in the spirit of Forza Horizon, built in **U
 | 2 | Physics foundation & validation lab | [Phase-02](PhasePlans/Phase-02-Physics-Foundation.md) | 1 | ✅ Done (2026-10-16) |
 | 3 | Tyres & road contact | [Phase-03](PhasePlans/Phase-03-Tyres-Contact.md) | 2 | ✅ 3.1–3.5 merged |
 | 4 | Powertrain & fuel | [Phase-04](PhasePlans/Phase-04-Powertrain.md) | 2, 3 | ✅ Done (2026-12-14) |
-| 5 | Suspension, steering & brakes | [Phase-05](PhasePlans/Phase-05-Suspension-Steering-Brakes.md) | 3 | 🔨 5.1 merged |
+| 5 | Suspension, steering & brakes | [Phase-05](PhasePlans/Phase-05-Suspension-Steering-Brakes.md) | 3 | 🔨 5.1, 5.4 merged |
 | 6 | Aerodynamics & speed physics | [Phase-06](PhasePlans/Phase-06-Aero-Speed.md) | 4, 5 | ⏳ |
 | 7 | Driver aids & handling validation | [Phase-07](PhasePlans/Phase-07-Driver-Aids-Validation.md) | 4, 5, 6 | ⏳ |
 | 8 | Crash physics & damage | [Phase-08](PhasePlans/Phase-08-Crash-Damage.md) | 7 | ⏳ |

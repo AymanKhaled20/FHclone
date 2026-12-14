@@ -134,6 +134,8 @@ namespace DS
 			Out[TelWheel(E::SlipPower_FL, w)] = F(W.SlipPower * 1e-3);
 			Out[TelWheel(E::DriveTorque_FL, w)] = F(W.DriveTorque);
 			Out[TelWheel(E::BrakeTorque_FL, w)] = F(W.BrakeTorque);
+			Out[TelWheel(E::BrakePressure_FL, w)] = F(W.BrakePressure * 1e-5);
+			Out[TelWheel(E::DiscTemp_FL, w)] = F(W.DiscTemperature - 273.15);
 			Out[TelWheel(E::Contact_FL, w)] = W.bContact ? 1.0f : 0.0f;
 			Out[TelWheel(E::Locked_FL, w)] = W.bLocked ? 1.0f : 0.0f;
 			DriveTorqueSum += W.DriveTorque;

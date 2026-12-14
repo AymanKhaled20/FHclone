@@ -108,7 +108,7 @@ void FDSFuelSpec::Define()
 				const double Err = TargetKmh / 3.6 - S.Chassis.LinearVelocity.Length();
 				FDSVehicleInputs In;
 				In.Throttle = TargetKmh > 150.0 ? 1.0 : FMath::Clamp(0.1 + 0.3 * Err, 0.0, 1.0);
-				In.Brake = FMath::Clamp(-0.1 * (Err + 1.0), 0.0, 1.0); // brakes back down from a higher speed
+				In.Brake = FMath::Clamp(-0.05 * (Err + 1.0), 0.0, 1.0); // brakes back down from a higher speed (hydraulic brakes, 5.4)
 				Sim->SetDriverInputs(In);
 				TW->Tick(FrameDt);
 			}
