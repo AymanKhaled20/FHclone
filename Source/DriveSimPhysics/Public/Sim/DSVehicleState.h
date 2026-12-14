@@ -94,5 +94,6 @@ namespace DS
 		FNewtonMetres DiffLockTorque[NumDifferentials] = {};
 		bool bDiffLocked[NumDifferentials] = {};
 		FDSDrivelineState Driveline;   // the output shaft's speed and the half-shafts' wind-up
+		FDSEstimate Estimate;          // what the aids' ECU believes (Aids/DSEstimator.h)
 	};
 }

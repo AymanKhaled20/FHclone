@@ -37,6 +37,8 @@ Then run the **full validation suite** and freeze the 911 handling model. Design
 
 **Tests:** on dry braking the estimated vehicle speed error is under 3 %, and the estimated μ converges within 1 s on ice versus asphalt.
 
+**As built** (Docs/Physics/13-aids.md, as `07-aids.md` is the turbo): 250 Hz ECU; wheel speeds on the static rolling radius, accelerometers reading specific force; reference speed from the wheels fused with the accelerometer; μ from the acceleration during slip events. 2.3 % worst speed error in a firm stop; μ 0.92 on asphalt and 0.09 on ice 1 s into a stop. Noise and tone-ring quantisation are left out to keep runs deterministic. Aid switches live in `FDSVehicleInputs` (`bABS`, `TCSMode`).
+
 ## 7.2 `feat/phys-abs`
 - Per-wheel state machine (classic Bosch-style phases): **Increase → Hold → Dump → Hold → Reapply (stepped)**.
   - Thresholds on estimated slip and wheel deceleration (−a and +a thresholds).

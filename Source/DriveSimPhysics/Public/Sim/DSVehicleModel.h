@@ -98,5 +98,6 @@ namespace DS
 		bool bHasRoadInput[NumWheels] = {};
 		const FDSSurfaceTable* Surfaces = nullptr;
 		FDSBrakeRequests BrakeRequests;
+		FMetres SensorRadius[NumWheels] = {}; // the wheel-speed sensors' calibrated rolling radius
 	};
 }
