@@ -288,6 +288,11 @@ bool FDSGearboxPullAwayTest::RunTest(const FString&)
 		const double C = Capacity(S, In);
 		TestTrue(*FString::Printf(TEXT("3rd at 1500 rpm, flat out: fully clamped (%.0f Nm)"), C), std::abs(C - Cmax) < 1e-6 && !S.bPullingAway);
 		TestEqual(TEXT("and holds the gear"), S.NextGear, 0);
+		// Knocked loose there (a torque spike, a faded clutch): still clamped, so it locks again. Only a car
+		// that was pulling away keeps slipping above the entry speed.
+		S.Locked = -1;
+		const double C1 = Capacity(S, In);
+		TestTrue(*FString::Printf(TEXT("unlocked at 1500 rpm without pulling away: clamped (%.0f Nm)"), C1), std::abs(C1 - Cmax) < 1e-6 && !S.bPullingAway);
 	}
 	// From rest, flat out: the clutch slips, and keeps slipping past the entry speed until it locks.
 	{
@@ -316,15 +321,65 @@ bool FDSGearboxPullAwayTest::RunTest(const FString&)
 		const double C = Capacity(S, In);
 		TestTrue(*FString::Printf(TEXT("from a creep at idle, flat out: slips to pull away (%.0f Nm)"), C), S.bPullingAway && C < Cmax);
 	}
-	// A shift, neutral or the H-pattern ends it.
+	// A lift ends it: the clutch closes, and flooring it again does not let go.
 	{
 		FDSGearboxInputs In = At(P, 1, 0.0, 1.0);
+		In.EngineSpeed = RpmToRadS(2500.0);
 		FDSGearboxState S;
 		S.Gear = 1;
 		Capacity(S, In);
+		In.AxleSpeed = RpmToRadS(1800.0) / OverallRatio(P, 1);
+		Capacity(S, In);
+		TestTrue(TEXT("pulling away with the gear at 1800 rpm"), S.bPullingAway);
+		In.Pedal = 0.3;
+		const double C0 = Capacity(S, In);
+		TestTrue(*FString::Printf(TEXT("a lift to 30 %%: clamped (%.0f Nm)"), C0), !S.bPullingAway && std::abs(C0 - Cmax) < 1e-6);
+		In.Pedal = 1.0;
+		const double C1 = Capacity(S, In);
+		TestTrue(*FString::Printf(TEXT("floored again: still clamped (%.0f Nm)"), C1), !S.bPullingAway && std::abs(C1 - Cmax) < 1e-6);
+	}
+	// A shift, neutral, the H-pattern or a stopped engine ends it.
+	const auto PullingAway = [&](FDSGearboxInputs& In)
+	{
+		In = At(P, 1, 0.0, 1.0);
+		In.Mode = EDSGearboxMode::Manual;
+		In.EngineSpeed = RpmToRadS(2500.0);
+		FDSGearboxState S;
+		S.Gear = 1;
+		S.Mode = In.Mode;
+		Capacity(S, In);
+		In.AxleSpeed = RpmToRadS(1800.0) / OverallRatio(P, 1);
+		Capacity(S, In);
+		return S;
+	};
+	{
+		FDSGearboxInputs In;
+		FDSGearboxState S = PullingAway(In);
+		TestTrue(TEXT("pulling away in 1st on the paddles"), S.bPullingAway && S.NextGear == 0);
+		In.ShiftUps = 1;
+		StepGearbox(P, E, S, In, Dt);
+		TestTrue(TEXT("a shift ends pulling away"), S.NextGear == 2 && !S.bPullingAway);
+	}
+	{
+		FDSGearboxInputs In;
+		FDSGearboxState S = PullingAway(In);
 		In.Selector = 0;
 		StepGearbox(P, E, S, In, Dt);
 		TestTrue(TEXT("neutral ends pulling away"), !S.bPullingAway);
+	}
+	{
+		FDSGearboxInputs In;
+		FDSGearboxState S = PullingAway(In);
+		In.Mode = EDSGearboxMode::HPattern;
+		StepGearbox(P, E, S, In, Dt);
+		TestTrue(TEXT("the H-pattern ends pulling away"), !S.bPullingAway);
+	}
+	{
+		FDSGearboxInputs In;
+		FDSGearboxState S = PullingAway(In);
+		In.bEngineRunning = false;
+		const double C = Capacity(S, In);
+		TestTrue(*FString::Printf(TEXT("a stopped engine ends pulling away, clutch open (%.0f Nm)"), C), !S.bPullingAway && std::abs(C) < 1e-9);
 	}
 	// The data check: slipping must start below the anti-lug speed.
 	{

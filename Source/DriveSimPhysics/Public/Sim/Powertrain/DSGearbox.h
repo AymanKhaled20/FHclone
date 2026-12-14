@@ -146,7 +146,7 @@ namespace DS
 		FSeconds SinceShift = 1e9;
 		FSeconds ManualHold = 0.0;
 		int Locked = -1;             // the clutch locked to the engine (coupling solve), -1 if none
-		bool bPullingAway = false;   // in gear with the clutch slipping under control: moving off, or creeping
+		bool bPullingAway = false;   // in gear, engine running, the clutch under slip control: moving off, creeping, or held open on the brake
 		FDSClutchState Clutch[2];
 		int ShiftUps = 0, ShiftDowns = 0; // paddle presses already acted on (or dropped)
 		bool bParked = false;        // pawl engaged

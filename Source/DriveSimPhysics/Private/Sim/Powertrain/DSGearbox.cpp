@@ -231,9 +231,10 @@ namespace DS
 			// locks or the gear reaches the pull-away speed; a locked clutch above that stays locked however low
 			// the engine pulls from. Pulling away, the clutch slips under control: holding the engine at the
 			// pull-away speed on the throttle, creeping off it, open on the brake. It opens before the engine stalls.
+			// (A lift lowers the pull-away speed, so it ends pulling away too: the clutch closes, and stays closed.)
 			const FRadPerSec PullAway = Idle + Clamp(In.Pedal, 0.0, 1.0) * (RpmToRadS(P.PullAwayRpmFull) - Idle);
 			const FRadPerSec SlipsBelow = std::min(PullAway, std::max(Idle, RpmToRadS(P.PullAwayBelowRpm)));
-			S.bPullingAway = R1 * Wa < SlipsBelow || (bWasPullingAway && S.Locked != K1 && R1 * Wa < PullAway);
+			S.bPullingAway = !bStalling && (R1 * Wa < SlipsBelow || (bWasPullingAway && S.Locked != K1 && R1 * Wa < PullAway));
 			double T = Cmax;
 			if (bStalling) { T = 0.0; }
 			else if (S.bPullingAway)
