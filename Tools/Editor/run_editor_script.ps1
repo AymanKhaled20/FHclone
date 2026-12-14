@@ -22,7 +22,7 @@ $ErrorActionPreference = 'Stop'
 
 $Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $UProject = Join-Path $Root 'DriveSim.uproject'
-$UERoot = if ($env:UE_ROOT) { $env:UE_ROOT } else { 'C:\Program Files\Epic Games\UE_5.8' }
+$UERoot = if ($env:UE_ROOT) { $env:UE_ROOT } else { (Get-ItemProperty 'HKCU:\Software\Epic Games\Unreal Engine\Builds' -Name '5.9' -ErrorAction SilentlyContinue).'5.9' }
 $EditorCmd = Join-Path $UERoot 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 $ScriptPath = (Resolve-Path $Script).Path
 

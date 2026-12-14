@@ -1,6 +1,6 @@
 # DriveSim
 
-A private, non-commercial open-world driving game in **Unreal Engine 5.8**, in the spirit of Forza Horizon. Physics, speed and crashes are validated against real published test data. The hero car is a Porsche 911 Carrera (992), and the city is built from Epic's City Sample.
+A private, non-commercial open-world driving game in **Unreal Engine 5.9**, in the spirit of Forza Horizon. Physics, speed and crashes are validated against real published test data. The hero car is a Porsche 911 Carrera (992), and the city is built from Epic's City Sample.
 
 The full plan is [`Plans/MASTERPLAN.md`](Plans/MASTERPLAN.md), with one implementation plan per phase in [`Plans/PhasePlans/`](Plans/PhasePlans/).
 
