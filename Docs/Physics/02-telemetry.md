@@ -17,11 +17,11 @@ Every physics step (500 Hz) can be recorded as one frame of 128 float channels. 
 
 Cost: recording plus draining measures well under the 0.05 ms per-step budget (`DriveSim.Sim.Telemetry`).
 
-## `.dstl` format (version 1, little-endian)
+## `.dstl` format (version 2, little-endian)
 | Field | Type |
 |---|---|
 | magic | `"DSTL"` |
-| version | u32 = 1 |
+| version | u32 = 2 (version 2 added the differential channels; the layout is unchanged) |
 | header bytes | u32, offset of the first frame |
 | channels | u32 |
 | rate | f32, Hz |

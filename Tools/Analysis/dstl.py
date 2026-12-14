@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 
 MAGIC = b"DSTL"
-VERSION = 1
+VERSION = 2  # TelemetryFileVersion in DSTelemetry.h; versions only add channels, so older files read too
 
 
 @dataclasses.dataclass
@@ -65,7 +65,7 @@ def read(path) -> Run:
     if raw[:4] != MAGIC:
         raise ValueError(f"{path}: not a .dstl file")
     version, header_bytes, nch, rate = struct.unpack_from("<IIIf", buf, 4)
-    if version != VERSION:
+    if not 1 <= version <= VERSION:
         raise ValueError(f"{path}: unsupported version {version}")
     tag, at = _read_str(buf, 20)
     names, units = [], {}
