@@ -46,18 +46,21 @@ namespace
 			}
 		}
 
-		struct FStop { double Distance = 0.0; bool bLocked = false; double PeakDiscC = 0.0, StartDiscC = 0.0, StartKmh = 0.0, Seconds = 0.0; };
+		struct FStop { double Distance = 0.0; bool bLocked = false; double PeakDiscC = 0.0, StartDiscC = 0.0, StartKmh = 0.0, Seconds = 0.0, LockedSeconds = 0.0; int32 Dumps = 0; };
 
 		// The pedal squeezed on over Squeeze seconds to a steady Pedal, the throttle shut, down to ToKmh: the distance
 		// from the pedal, and whether any wheel locked above 5 km/h. Squeezing gives the nose time to dip and load the
 		// fronts before they carry the full brake force, as a skilled driver does.
-		FStop Stop(double Pedal, double ToKmh = 0.0, double Squeeze = 0.0)
+		FStop Stop(double Pedal, double ToKmh = 0.0, double Squeeze = 0.0, bool bABS = true, double Steer = 0.0)
 		{
 			FStop R;
 			const double X0 = X();
 			R.StartDiscC = State().Wheels[FL].DiscTemperature - 273.15;
 			R.StartKmh = Speed() * 3.6;
 			FDSVehicleInputs In;
+			In.bABS = bABS;
+			In.Steer = Steer;
+			bool bWasDump = false;
 			for (int i = 0; i < 60 * 30 && Speed() > FMath::Max(ToKmh / 3.6, 0.05); ++i)
 			{
 				In.Brake = Squeeze > 0.0 ? Pedal * FMath::Min((i + 1) * FrameDt / Squeeze, 1.0) : Pedal;
@@ -68,6 +71,12 @@ namespace
 					R.bLocked = R.bLocked || (W.bLocked && Speed() > 5.0 / 3.6);
 					R.PeakDiscC = FMath::Max(R.PeakDiscC, W.DiscTemperature - 273.15);
 				}
+				bool bAnyLocked = false;
+				for (const FDSWheelState& W : State().Wheels) { bAnyLocked = bAnyLocked || (W.bLocked && Speed() > 5.0 / 3.6); }
+				R.LockedSeconds += bAnyLocked ? FrameDt : 0.0;
+				const bool bDump = State().ABS.Channels[FL].Phase == EDSABSPhase::Dump;
+				R.Dumps += bDump && !bWasDump ? 1 : 0;
+				bWasDump = bDump;
 			}
 			R.Distance = X() - X0;
 			return R;
@@ -103,7 +112,7 @@ void FDSBrakesSpec::Define()
 			const double Mid = 0.5 * (Lo + Hi);
 			FBrakeCar Car;
 			Car.ReachSpeed(96.56); // 60 mph
-			const FBrakeCar::FStop S = Car.Stop(Mid, 0.0, 0.3);
+			const FBrakeCar::FStop S = Car.Stop(Mid, 0.0, 0.3, false);
 			Runs += FString::Printf(TEXT(" %.3f: %.2f m%s;"), Mid, S.Distance, S.bLocked ? TEXT(" (locked)") : TEXT(""));
 			if (S.bLocked) { Hi = Mid; }
 			else
@@ -114,21 +123,54 @@ void FDSBrakesSpec::Define()
 		}
 		AddInfo(FString::Printf(TEXT("60-0 mph by pedal:%s best %.2f m at %.3f (%.2f g mean)"), *Runs, Best, Lo, 26.82 * 26.82 / (2.0 * Best) / 9.81));
 		TestTrue(TEXT("some pedal locks a wheel: the brakes out-grip the tyres"), Hi < 1.0);
+		const double MeanG = 26.82 * 26.82 / (2.0 * Best) / 9.81;
+		TestTrue(*FString::Printf(TEXT("the tyres, not the brakes, set the stop: over 0.75 g on average (%.2f g)"), MeanG), MeanG > 0.75);
+	});
+
+	It("stops from 60 mph with ABS at full pedal: the wheels keep turning and the stop beats threshold braking", [this]()
+	{
+		FBrakeCar Car;
+		Car.ReachSpeed(96.56);
+		const FBrakeCar::FStop S = Car.Stop(1.0);
+		const double MeanG = 26.82 * 26.82 / (2.0 * S.Distance) / 9.81;
+		AddInfo(FString::Printf(TEXT("60-0 mph with ABS: %.2f m (%.2f g mean) in %.2f s; %d front-left dumps (%.1f Hz); locked %.2f s"),
+			S.Distance, MeanG, S.Seconds, S.Dumps, S.Dumps / FMath::Max(S.Seconds, 0.1), S.LockedSeconds));
+		TestTrue(*FString::Printf(TEXT("ABS cycles (%d dumps)"), S.Dumps), S.Dumps >= 3);
+		TestTrue(*FString::Printf(TEXT("no wheel stays locked: under 0.1 s in all (%.2f s)"), S.LockedSeconds), S.LockedSeconds < 0.1);
+		TestTrue(*FString::Printf(TEXT("a panic stop with ABS is near the tyres' limit: over 0.85 g (%.2f g)"), MeanG), MeanG > 0.85);
 		DS::Test::FReportRow Row;
-		// The tested 98 ft is with ABS, and 1.23 g on average: a tyre peak near 1.25. The sim's tyres give 1.0 on the
-		// front axle, which locks first; their 1.0 also gives the published 0-100 km/h, itself with traction control.
-		// Neither aid exists until Phase 7, which calibrates the longitudinal grip against both; the row stays open
-		// on the card until then.
-		Row.Test = TEXT("60-0 mph, threshold braking without ABS (open: Phase 7 calibrates with ABS and TCS)");
+		// The tested 98 ft (1.23 g mean) is with ABS on a magazine's test tyres; the sim's longitudinal grip is the
+		// .tir's. Docs/Physics/13-aids.md.
+		Row.Test = TEXT("60-0 mph, ABS, full pedal (open: the tyre data, Docs/Physics/13-aids.md)");
 		Row.Target = 29.87; // 98 ft
-		Row.Result = Best;
+		Row.Result = S.Distance;
 		Row.Tolerance = 5.0;
 		Row.bPercent = true;
 		Row.Unit = TEXT("m");
 		Row.Source = TEXT("EDM-T-2025 (2025 Carrera T, proxy)");
 		DS::Test::ReportRow(*this, Card, Row);
-		const double MeanG = 26.82 * 26.82 / (2.0 * Best) / 9.81;
-		TestTrue(*FString::Printf(TEXT("the tyres, not the brakes, set the stop: over 0.75 g on average (%.2f g)"), MeanG), MeanG > 0.75);
+	});
+
+	It("keeps steering while braking with ABS; locked, the front wheels do not", [this]()
+	{
+		// Full pedal and a quarter of the wheel from 100 km/h: the heading after 1.5 s.
+		const auto Turned = [](bool bABS)
+		{
+			FBrakeCar Car;
+			Car.ReachSpeed(100.0);
+			const FVec3d F0 = Car.State().Chassis.Rotation.Rotate({ 1.0, 0.0, 0.0 });
+			FDSVehicleInputs In;
+			In.Brake = 1.0;
+			In.Steer = 0.25;
+			In.bABS = bABS;
+			for (int i = 0; i < 90; ++i) { Car.Hold(FrameDt, In); }
+			const FVec3d F1 = Car.State().Chassis.Rotation.Rotate({ 1.0, 0.0, 0.0 });
+			return FMath::RadiansToDegrees(std::atan2(F0.X * F1.Y - F0.Y * F1.X, Dot(F0, F1)));
+		};
+		const double WithABS = Turned(true), Without = Turned(false);
+		AddInfo(FString::Printf(TEXT("heading change in 1.5 s at full pedal, quarter lock: %.1f deg with ABS, %.1f deg locked"), WithABS, Without));
+		TestTrue(*FString::Printf(TEXT("ABS turns the car (%.1f deg)"), WithABS), std::abs(WithABS) > 10.0);
+		TestTrue(TEXT("over twice what the locked fronts manage"), std::abs(WithABS) > 2.0 * std::abs(Without));
 	});
 
 	It("fades over ten hard stops from 200 to 50 km/h: the discs heat past the pads' window and the stops lengthen", [this]()

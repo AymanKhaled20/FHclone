@@ -6,6 +6,7 @@
 #include "Sim/DSMath.h"
 #include "Sim/DSVehicleInputs.h"
 #include "Sim/DSVehicleParams.h"
+#include "Sim/Aids/DSABS.h"
 #include "Sim/Chassis/DSBrakeModulator.h"
 #include "Sim/Powertrain/DSPowertrain.h"
 
@@ -95,5 +96,6 @@ namespace DS
 		bool bDiffLocked[NumDifferentials] = {};
 		FDSDrivelineState Driveline;   // the output shaft's speed and the half-shafts' wind-up
 		FDSEstimate Estimate;          // what the aids' ECU believes (Aids/DSEstimator.h)
+		FDSABSState ABS;
 	};
 }

@@ -54,6 +54,8 @@ Then run the **full validation suite** and freeze the 911 handling model. Design
 - **Split-μ stop** (left wheels on ice, right on asphalt): the car stays within a 3.5 m lane with the driver robot's correction limited to 90° steering (based on the ECE R13-H split-μ spirit).
 - Gravel stopping with ABS beats ABS-off threshold braking by less on gravel than on asphalt (loose-surface behaviour).
 
+**As built** (Docs/Physics/13-aids.md): Off → Dump → Hold → Reapply (0.8 of the lock pressure, then a μ-scaled ramp) on the estimated slip and wheel deceleration; select-low rear. 60–0 mph at full pedal 39.3 m (0.93 g) against 47.0 m threshold braking; with a quarter of the wheel the car turns 43.8° in 1.5 s against 0.7° locked. **Open:** the tested 29.9 m needs ~1.23 g; LMUX stays 1.0 (see the carried-in item). Not built: surface adaptation, split-μ yaw-moment delay (and its test), the gravel test, pedal pulse, lamp and faults.
+
 ## 7.3 `feat/phys-ebd-ba`
 - **EBD:** before ABS engages, it limits rear line pressure so rear slip ≤ front slip (minus margin). This replaces a fixed proportioning valve.
   - It adapts automatically to load: fuel level, and a "passenger/luggage" mass setting used in the laden test.
@@ -147,3 +149,4 @@ Arcade assists act as **driver inputs**. Physics is never altered.
 
 ## Carried in from Phase 5.4
 - **Longitudinal grip calibration (LMUX).** Threshold braking without ABS stops from 60 mph in 46.9 m against the tested 29.9 m (with ABS); the tyres' longitudinal peak is about 1.0 (LMUX 1.0), which also gives the published 0-100 km/h (with traction control). With ABS and TCS in, calibrate LMUX against both together: the ABS stop within 5 % of 98 ft and the TCS launch within 5 % of 4.1 s. If one value cannot meet both, record why (tyre data, test surface, the proxy car) in Docs/Physics/12-chassis.md.
+  - **7.2:** with ABS, LMUX 1.0 stops in 39.3 m; LMUX ~1.3 would fit the 29.9 m but takes 0–100 km/h to 3.83 s against the published 4.1 s. LMUX stays 1.0 (the `.tir`) and the stop row stays open: a magazine test of a Carrera T on its own tyres against Porsche's figure for this car. Recorded in Docs/Physics/13-aids.md.
