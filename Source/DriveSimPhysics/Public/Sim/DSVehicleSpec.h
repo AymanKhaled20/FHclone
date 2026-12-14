@@ -66,6 +66,12 @@ namespace DS
 		double BrakeCoolingArea = 0.0;            // m^2 per disc
 		double BrakePadMu = 0.0;
 		double BrakeMaxPressure = 0.0;            // Pa at full pedal
+		// Aero (Sim/Chassis/DSAero.h): no lift area keeps drag alone at the CoG.
+		double LiftArea[2] = { 0.0, 0.0 };        // Cl*A per axle, m^2, + up
+		FMetres AeroCentreHeight = 0.0;           // the drag's height above the CoG
+		double SpoilerSpeed[2] = { 0.0, 0.0 };    // m/s: eco, performance; 0: no active spoiler
+		double SpoilerLiftAreaRear[2] = { 0.0, 0.0 }; // change of rear Cl*A in eco, performance
+		double SpoilerDragArea[2] = { 0.0, 0.0 };     // change of Cd*A in eco, performance
 		std::string TyreTirFront, TyreTirRear;  // .tir file text; both set selects the Magic Formula tyre
 	};
 

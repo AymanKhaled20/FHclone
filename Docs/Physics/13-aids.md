@@ -92,7 +92,7 @@ Below 40 km/h `s_sel` is the driven wheel slipping least: one wheel spinning alo
 
 **Two figures to know.**
 - **The wet launch is no quicker.** In the `.tir` data, a spinning wet tyre gives about its peak force, so holding the slip buys control rather than time. The plan asked for "quicker". The test asks for no slower (within 2 %) and a tenth of the wheelspin.
-- **0–160 km/h is open.** It is now 8.67 s against 9.2 s (5.8 % quick, outside the 5 % row). The 100–160 km/h stretch is about power and drag, not grip, and was already 7 % quick before TCS. Phase 6's aero changes exactly that stretch, so the row warns until Phase 6 rechecks it.
+- **0–160 km/h is open.** It is now 8.67 s against 9.2 s (5.8 % quick, outside the 5 % row). The 100–160 km/h stretch is about power and drag, not grip, and was already 7 % quick before TCS. 6.1's aero left it unchanged: the drag below 170 km/h is the EPA coastdown's ([14-aero.md](14-aero.md)). So it is the powertrain's to answer, and the row warns rather than fails.
 
 **LMUX** (carried in from 5.4) stays at the `.tir`'s 1.0. With TCS the launch now wants less grip (3.91 s against 4.1 s) while the ABS stop wants more (39.3 m against 29.9 m), so no single value meets both; the two published figures come from different sources (Porsche's own figure for this car, and a magazine test of a Carrera T).
 

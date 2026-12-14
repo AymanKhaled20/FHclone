@@ -341,6 +341,24 @@ def sim_params(v: dict) -> dict:
         **suspension_params(est),
         # Hydraulic brakes, [front, rear]. Without caliper data the sim keeps the placeholder brakes.
         **brake_params(est),
+        # Lift per axle, the drag's height and the active spoiler's stages. Without lift data: drag only, at the CoG.
+        **aero_params(v.get("aero", {}), est),
+    }
+
+
+def aero_params(aero: dict, est: dict) -> dict:
+    """Lift areas [front, rear] (Cl x A, + up), the drag's height above the CoG, and the spoiler: its deploy speeds
+    [eco, performance] in m/s and each stage's change of rear lift area and of drag area [eco, performance]."""
+    lift = [si(est["lift_area_front"]), si(est["lift_area_rear"])] if "lift_area_front" in est and "lift_area_rear" in est else []
+    speeds = [si(aero["spoiler_eco_speed"]), si(aero["spoiler_performance_speed"])] \
+        if "spoiler_eco_speed" in aero and "spoiler_performance_speed" in aero else []
+    get = lambda key: si(est[key]) if key in est else 0.0  # noqa: E731
+    return {
+        "lift_area": lift,
+        "aero_centre_height": get("aero_centre_above_cog"),
+        "spoiler_speeds": speeds,
+        "spoiler_lift_area_rear": [get("spoiler_eco_lift_area_rear"), get("spoiler_performance_lift_area_rear")] if speeds else [],
+        "spoiler_drag_area": [0.0, get("spoiler_performance_drag_area")] if speeds else [],
     }
 
 

@@ -179,6 +179,22 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Brakes", meta = (ToolTip = "Pa of line pressure at full pedal, the booster included"))
 	double BrakeMaxPressure = 0.0;
 
+	// Aero. No lift area: drag alone, at the CoG.
+	UPROPERTY(EditAnywhere, Category = "Aero", meta = (ToolTip = "Cl*A per axle [front, rear], m^2, + up, spoiler retracted"))
+	TArray<double> LiftArea;
+
+	UPROPERTY(EditAnywhere, Category = "Aero", meta = (ToolTip = "m: the drag's line of action above the CoG"))
+	double AeroCentreHeight = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Aero", meta = (ToolTip = "m/s: the active spoiler's eco and performance deploy speeds; empty: none"))
+	TArray<double> SpoilerSpeeds;
+
+	UPROPERTY(EditAnywhere, Category = "Aero", meta = (ToolTip = "Change of rear Cl*A in [eco, performance], m^2"))
+	TArray<double> SpoilerLiftAreaRear;
+
+	UPROPERTY(EditAnywhere, Category = "Aero", meta = (ToolTip = "Change of Cd*A in [eco, performance], m^2"))
+	TArray<double> SpoilerDragArea;
+
 	// Magic Formula tyres: the .tir text is stored in the asset so it cooks into a packaged build.
 	UPROPERTY(EditAnywhere, Category = "Tyres", meta = (ToolTip = "Repo-relative .tir path the text came from"))
 	FString TyreFileFront;

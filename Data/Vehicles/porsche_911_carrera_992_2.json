@@ -279,7 +279,19 @@
     "brake_pad_mu": {"value": 0.4, "unit": "1", "source": "DS-EST", "estimate": true,
       "method": "Road pad friction in its operating window (typically 0.35-0.45)."},
     "brake_max_line_pressure": {"value": 120, "unit": "bar", "source": "DS-EST", "estimate": true,
-      "method": "Line pressure at full pedal with the booster: road cars reach 100-150 bar in an emergency stop."}
+      "method": "Line pressure at full pedal with the booster: road cars reach 100-150 bar in an emergency stop."},
+    "lift_area_front": {"value": 0.06, "unit": "m2", "source": "DS-EST", "estimate": true,
+      "method": "Cl x A at the front axle, spoiler retracted. Porsche publishes no lift figures; a 992 Carrera is near-neutral with slight lift, typically Cl 0.03-0.05 per axle on a 2.04 m2 frontal area."},
+    "lift_area_rear": {"value": 0.09, "unit": "m2", "source": "DS-EST", "estimate": true,
+      "method": "Cl x A at the rear axle, spoiler retracted: a fastback lifts more at the rear than the front, which the spoiler exists to cancel."},
+    "aero_centre_above_cog": {"value": 0.10, "unit": "m", "source": "DS-EST", "estimate": true,
+      "method": "Height of the drag's line of action above the CoG: mid-height of a 1.30 m tall car against a 0.46 m CoG, less the underbody's share."},
+    "spoiler_eco_lift_area_rear": {"value": -0.05, "unit": "m2", "source": "DS-EST", "estimate": true,
+      "method": "Change of rear Cl x A in the eco position. Its drag change is in the EPA coastdown drag (the spoiler is in eco above 90 km/h on that test), so it has none of its own."},
+    "spoiler_performance_lift_area_rear": {"value": -0.12, "unit": "m2", "source": "DS-EST", "estimate": true,
+      "method": "Change of rear Cl x A in the performance position: enough to turn the rear's lift into slight downforce, as Porsche describes the position."},
+    "spoiler_performance_drag_area": {"value": 0.02, "unit": "m2", "source": "DS-EST", "estimate": true,
+      "method": "Extra Cd x A of the performance position over eco: about 3 % of the car's drag, the usual cost of a road car's high spoiler stage."}
   },
   "gaps": [
     {"field": "engine.torque_curve", "note": "No digitised dyno curve for the 992.2 Carrera yet; the curve is an estimate built from the published points."},

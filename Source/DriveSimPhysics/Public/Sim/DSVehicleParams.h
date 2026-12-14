@@ -121,10 +121,19 @@ namespace DS
 		FRadians MaxWheelAngle = 0.61; // ~35 deg at full lock
 	};
 
+	// Sim/Chassis/DSAero.h. The defaults (the box car's) are drag alone, at the CoG.
 	struct FDSAeroParams
 	{
 		double DragArea = 0.62;     // Cd*A, m^2
 		double AirDensity = 1.225;  // kg/m^3
+		double LiftArea[2] = { 0.0, 0.0 };   // Cl*A per axle, m^2, + up
+		FMetres CentreHeight = 0.0;          // the drag's line of action above the CoG
+		// The active rear spoiler: deploy speeds of eco and performance (m/s; 0: none), and per stage (retracted, eco,
+		// performance) the change of rear lift area and of drag area.
+		double SpoilerSpeed[2] = { 0.0, 0.0 };
+		double SpoilerHysteresis = 20.0 / 3.6; // m/s below a deploy speed before it steps back
+		double SpoilerLiftAreaRear[3] = { 0.0, 0.0, 0.0 };
+		double SpoilerDragArea[3] = { 0.0, 0.0, 0.0 };
 	};
 
 	enum class EDSTyreModel : int { Placeholder, MagicFormula };

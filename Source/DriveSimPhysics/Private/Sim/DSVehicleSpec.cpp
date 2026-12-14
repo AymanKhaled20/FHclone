@@ -106,6 +106,15 @@ namespace DS
 		P.Drive.MaxPower = S.MaxWheelPower;
 		P.Steering.MaxWheelAngle = S.MaxSteerAngle;
 		P.Aero.DragArea = S.DragArea;
+		for (int a = 0; a < 2; ++a)
+		{
+			P.Aero.LiftArea[a] = S.LiftArea[a];
+			P.Aero.SpoilerSpeed[a] = S.SpoilerSpeed[a];
+			// Stage 0 is retracted: the baseline.
+			P.Aero.SpoilerLiftAreaRear[a + 1] = S.SpoilerLiftAreaRear[a];
+			P.Aero.SpoilerDragArea[a + 1] = S.SpoilerDragArea[a];
+		}
+		P.Aero.CentreHeight = S.AeroCentreHeight;
 		P.Tyre.RollingResistance = S.RollingResistance;
 		P.Fuel.TankLitres = S.FuelTankLitres;
 		if (!S.EngineCurveRpm.empty())

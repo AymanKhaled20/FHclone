@@ -182,7 +182,13 @@
         "brake_disc_mass_rear": {"$ref": "#/$defs/quantity", "x-dimension": "mass", "x-range": [2, 25]},
         "brake_cooling_area": {"$ref": "#/$defs/quantity", "x-dimension": "area", "x-range": [0.05, 1.0]},
         "brake_pad_mu": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [0.2, 0.7]},
-        "brake_max_line_pressure": {"$ref": "#/$defs/quantity", "x-dimension": "pressure", "x-range": [3000000.0, 25000000.0]}
+        "brake_max_line_pressure": {"$ref": "#/$defs/quantity", "x-dimension": "pressure", "x-range": [3000000.0, 25000000.0]},
+        "lift_area_front": {"$ref": "#/$defs/quantity", "x-dimension": "area", "x-range": [-1.5, 0.5]},
+        "lift_area_rear": {"$ref": "#/$defs/quantity", "x-dimension": "area", "x-range": [-1.5, 0.5]},
+        "aero_centre_above_cog": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [-0.3, 0.5]},
+        "spoiler_eco_lift_area_rear": {"$ref": "#/$defs/quantity", "x-dimension": "area", "x-range": [-0.5, 0.2]},
+        "spoiler_performance_lift_area_rear": {"$ref": "#/$defs/quantity", "x-dimension": "area", "x-range": [-0.5, 0.2]},
+        "spoiler_performance_drag_area": {"$ref": "#/$defs/quantity", "x-dimension": "area", "x-range": [-0.1, 0.1]}
       }
     },
     "gaps": {
