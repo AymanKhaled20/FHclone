@@ -4,6 +4,7 @@
 #include "Sim/Powertrain/DSPowertrain.h"
 #include "Sim/Subsystems/DSPlaceholderDrive.h"
 #include "Sim/Chassis/DSBrakes.h"
+#include "Sim/Chassis/DSBrakeModulator.h"
 #include "Sim/Chassis/DSSuspension.h"
 #include "Sim/Subsystems/DSPlaceholderTyre.h"
 #include "Sim/Subsystems/DSWheelIntegrator.h"
@@ -147,6 +148,7 @@ namespace DS
 	{
 		State = FDSVehicleState();
 		bHasPrevVelocity = false;
+		BrakeRequests.Clear();
 		for (int i = 0; i < NumWheels; ++i)
 		{
 			ContactModels[i].Reset();
@@ -340,13 +342,19 @@ namespace DS
 			W.DriveTorque = 0.0; // the substeps' driveline solve sets the driven wheels'
 			if (HasHydraulicBrakes(Params.Brakes))
 			{
-				// The pedal sets the line pressure (the modulator, 5.5, will act between the two); the caliper turns
-				// it into torque at the pads' friction for the disc's temperature. The handbrake is apart.
-				W.BrakePressure = StepLinePressure(Params.Brakes, W.BrakePressure, DemandedLinePressure(Params.Brakes, Inputs.Brake), Dt);
+				// The pedal sets the master cylinder's pressure and the modulator's channel the caliper's, the
+				// winning aid's valves or the driver's open inlet; the caliper turns it into torque at the pads'
+				// friction for the disc's temperature. The handbrake is apart.
+				const EDSBrakeClient Client = BrakeRequests.Winner(i);
+				const FDSBrakeRequest Request = BrakeRequests.Get(i, Client);
+				W.BrakePressure = StepModulatorChannel(Params.Brakes, W.BrakePressure, DemandedLinePressure(Params.Brakes, Inputs.Brake), Request, Dt);
+				W.BrakeClient = Client;
+				W.BrakeValve = Request.Valve;
 				W.BrakeTorque = CaliperTorque(Params.Brakes, i / 2, W.BrakePressure, W.DiscTemperature);
 				if (WP.bHandbrake) { W.BrakeTorque += Clamp(Inputs.Handbrake, 0.0, 1.0) * Params.Brakes.HandbrakeTorque * 0.5; }
 			}
 			else { W.BrakeTorque = EvalPlaceholderBrakeTorque(Params.Brakes, WP, i < 2, Inputs); }
+			BrakeRequests.Clear(i);
 			// The park pawl locks the driven axle.
 			if (PTStep.bParkLock && bAxleDriven[i / 2]) { W.BrakeTorque += Params.Gearbox.ParkLockTorque / NumDriven; }
 

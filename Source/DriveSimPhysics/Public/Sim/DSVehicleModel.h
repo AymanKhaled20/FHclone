@@ -4,6 +4,7 @@
 // forces on the chassis. Chaos integrates the chassis rigid body; this class never does.
 // Fixed step order: Docs/Physics/00-architecture.md. Pure C++.
 
+#include "Sim/Chassis/DSBrakeModulator.h"
 #include "Sim/DSContact.h"
 #include "Sim/DSForceAccumulator.h"
 #include "Sim/DSVehicleInputs.h"
@@ -72,6 +73,10 @@ namespace DS
 		// Without one, every surface is dry reference asphalt.
 		void SetSurfaceTable(const FDSSurfaceTable* Table) { Surfaces = Table; }
 
+		// The brake modulator's channels for the next Step (Sim/Chassis/DSBrakeModulator.h): an aid asks with
+		// RequestChannel before every Step it wants a channel; each Step clears them.
+		FDSBrakeRequests& GetBrakeRequests() { return BrakeRequests; }
+
 	private:
 		// Pressure and grip from the thermal state, the wear and the deflection.
 		void UpdateTyreDerived(int Wheel);
@@ -92,5 +97,6 @@ namespace DS
 		double PrevRoadInput[NumWheels] = {};
 		bool bHasRoadInput[NumWheels] = {};
 		const FDSSurfaceTable* Surfaces = nullptr;
+		FDSBrakeRequests BrakeRequests;
 	};
 }

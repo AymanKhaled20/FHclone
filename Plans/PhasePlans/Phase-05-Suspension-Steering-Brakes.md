@@ -107,6 +107,8 @@ Equations go in `Docs/Physics/12-chassis.md` (05 is the engine's page).
 
 **Tests:** step pressure response rates match the config, Hold keeps pressure constant, and Dump reaches 0 within the configured time.
 
+**As built** (Docs/Physics/12-chassis.md): `Sim/Chassis/DSBrakeModulator.h`. Apply follows the master cylinder through the 0.03 s line lag (up to an aid's target), Hold keeps the pressure, Dump falls with a 0.012 s lag (to a target), Boost pumps at 150 bar/s to a target or the 100 bar relief valve. The inlet's check valve releases Apply, Hold and Dump whenever the driver lifts. `FDSVehicleModel::GetBrakeRequests().RequestChannel(wheel, client, valve, target)` each step; ESC > ABS > EBD > TCS > driver. The wheel state carries the winning client and valve for the pedal-pulse and lamp hooks (Phases 9, 12). ⚠ rates are typical ESC-unit figures. With no aid the line behaves exactly as 5.4 built it.
+
 ## Phase report card (Phase 5 rows)
 | Test | Target | Tolerance |
 |---|---|---|
