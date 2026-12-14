@@ -35,3 +35,30 @@ Under braking every wheel slips below the car's speed, so the reference trusts t
 | Every wheel locked (record only) | the reference drifts low: the nose-dive tips the accelerometer into reading ~0.5 m/s² of gravity. A real ECU shares this; ABS never lets all four wheels stay locked |
 
 **The aids' switches** travel with the driver's inputs (`FDSVehicleInputs::bABS`, `TCSMode`), so a recorded run replays with the aids as they were.
+
+## 7.2 ABS
+
+Code: `Source/DriveSimPhysics/Public/Sim/Aids/DSABS.h` (settings in `DSABSParams.h`). It decides on each ECU sample and re-requests its channels from the modulator every physics step. Tests: `DriveSim.Sim.Brakes`. Telemetry: `AbsActive`.
+
+A per-wheel cycle of the classic kind, switched on the estimator's slip `s` (positive while braking) and wheel deceleration `d`:
+
+| Phase | Valves | Leaves when |
+|---|---|---|
+| Off | the driver's | `s > 0.15`, or `d > 14 m/s²` with `s > 0.05` → Dump (remembers the pressure the wheel locked at) |
+| Dump | outlet open | the wheel stops slowing (`d < 0`) or `s < 0.10` → Hold |
+| Hold | both shut | `s < 0.06` → Reapply; still locking → Dump |
+| Reapply | inlet, to a target | at once to 0.8 of the lock pressure, then +250 bar/s × `μ_est` (at least 60 bar/s on ice); locking → Dump; back at the driver's pressure → Off |
+
+**Select-low at the rear:** both rear channels follow the wheel nearer locking, for stability. The fronts are controlled one by one. ABS is armed above 2 m/s with the pedal down; below that the wheels may lock as the car stops. The 0.10 target sits just past the tyre's braking peak (κ ≈ 0.09, [04-tyres.md](04-tyres.md)). The ABS reads each caliper's pressure as the modulator's own pressure model would.
+
+**Results**
+
+| Check | Result |
+|---|---|
+| 60–0 mph at full pedal | **39.3 m, 0.93 g mean**, against 47.0 m threshold braking without ABS; no wheel locked over 0.1 s |
+| Full pedal with a quarter of the wheel from 100 km/h | the car turns 43.8° in 1.5 s with ABS, 0.7° with the fronts locked |
+| Every other test, with ABS on by default | unchanged |
+
+**The tested 98 ft is not reached.** 98 ft means 1.23 g on average. The sim's tyres peak near 1.0 in braking, and ABS gets 93 % of that. Scaling the tyres' longitudinal grip (LMUX) to about 1.3 would fit the stop, but the launch then runs 0–100 km/h in 3.83 s against Porsche's 4.1 s, which LMUX 1.0 meets. The stop is a magazine test of a Carrera T on its own tyres; the launch is Porsche's figure for this car. The tyre data has no single value that meets both. LMUX stays at the `.tir`'s 1.0 and the row stays open on the card (TCS, 7.4, is checked against the launch).
+
+**Not built yet:** surface adaptation of the target slip (gravel, ice), the split-μ yaw-moment build-up delay, the ABS pedal pulse and lamp (Phases 9, 12) and damage faults (Phase 8). The cycle rate seen at 60 Hz is ~3.4 Hz on the front left; the plan's 6–15 Hz is unchecked.

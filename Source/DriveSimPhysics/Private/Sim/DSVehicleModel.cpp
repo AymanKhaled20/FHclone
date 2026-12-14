@@ -5,6 +5,7 @@
 #include "Sim/Subsystems/DSPlaceholderDrive.h"
 #include "Sim/Chassis/DSBrakes.h"
 #include "Sim/Chassis/DSBrakeModulator.h"
+#include "Sim/Aids/DSABS.h"
 #include "Sim/Aids/DSEstimator.h"
 #include "Sim/Chassis/DSSuspension.h"
 #include "Sim/Subsystems/DSPlaceholderTyre.h"
@@ -254,7 +255,15 @@ namespace DS
 			S.Steer = Inputs.Steer;
 			S.Brake = Inputs.Brake;
 			S.Throttle = Inputs.Throttle;
-			StepEstimator(Params.Estimator, S, Dt, State.Estimate);
+			// ABS decides on each ECU sample and holds its channels between them.
+			if (StepEstimator(Params.Estimator, S, Dt, State.Estimate) && HasHydraulicBrakes(Params.Brakes))
+			{
+				double Pressure[NumWheels];
+				for (int i = 0; i < NumWheels; ++i) { Pressure[i] = State.Wheels[i].BrakePressure; }
+				UpdateABS(Params.ABS, Params.Estimator, State.Estimate, Inputs.bABS, Inputs.Brake, Pressure,
+					DemandedLinePressure(Params.Brakes, Inputs.Brake), State.ABS);
+			}
+			RequestABS(State.ABS, BrakeRequests);
 		}
 
 		// The tyres as their temperature, pressure and wear left them after the last step.

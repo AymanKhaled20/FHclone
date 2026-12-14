@@ -164,6 +164,7 @@ namespace DS
 		Out[E::AeroDrag] = F(S.AeroForce.Length());
 		Out[E::FuelMass] = F(S.FuelMassKg);
 		Out[E::FuelRate] = F(S.FuelFlow * 1e3);
+		Out[E::AbsActive] = S.ABS.bActive ? 1.0f : 0.0f;
 		Out[E::RefSpeed] = F(Units::MsToKmh(S.Estimate.RefSpeed));
 		Out[E::MuEstimate] = F(S.Estimate.Mu);
 		for (int w = 0; w < NumWheels; ++w) { Out[TelWheel(E::SlipEstimate_FL, w)] = F(S.Estimate.Slip[w]); }
