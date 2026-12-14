@@ -9,6 +9,7 @@ class UBoxComponent;
 class UCameraComponent;
 class USpringArmComponent;
 class UStaticMeshComponent;
+class UDSEngineAudioComponent;
 class UDSTelemetryRecorder;
 class UDSVehicleSimComponent;
 
@@ -52,6 +53,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
 	TObjectPtr<UStaticMeshComponent> WheelMeshes[DS::NumWheels];
+
+	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
+	TObjectPtr<UDSEngineAudioComponent> EngineAudio;
 
 	// The body is the hero car's shaped placeholder, not the box (placed at the static ground height in BeginPlay).
 	bool bShapedBody = false;
