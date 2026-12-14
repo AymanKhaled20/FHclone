@@ -1,6 +1,6 @@
 # Phase 4: Powertrain & fuel
 
-**Status:** 🚧 4.1 engine, 4.2 fuel, 4.3 turbo, 4.4 clutch and gearbox, 4.5 differentials and 4.6 driveline merged (play-tested 2026-10-20, 2026-10-31, 2026-11-01 and 2026-11-10): the engine drives the car through the differential and twisting half-shafts. Every branch is in; the exit criteria below are still open · **Depends on:** Phases 2, 3 · **Unlocks:** Phases 6, 7, 13
+**Status:** ✅ Done (2026-12-14). 4.1 engine, 4.2 fuel, 4.3 turbo, 4.4 clutch and gearbox, 4.5 differentials and 4.6 driveline merged (play-tested 2026-10-20, 2026-10-31, 2026-11-01 and 2026-11-10), then the PDK pull-away fix and the report card (all rows green, acceleration provisional until Phase 6) · **Depends on:** Phases 2, 3 · **Unlocks:** Phases 6, 7, 13
 
 ## Goal
 A physically correct powertrain from crank to contact patch for the 992 Carrera:
@@ -8,7 +8,7 @@ A physically correct powertrain from crank to contact patch for the 992 Carrera:
 - Clutch; 8-speed PDK with real ratios and shift dynamics; manual modes.
 - Rear LSD and other differential types; compliant half-shafts.
 
-It's solved stably at 2 kHz. Equations go in `Docs/Physics/04-powertrain.md`.
+It's solved stably at 2 kHz. Equations go in each part's page (`Docs/Physics/05-engine.md` to `10-driveline.md`); the overview and the report card are in `Docs/Physics/11-powertrain.md`.
 
 ## Branch order
 | # | Branch | Summary | Size |
@@ -190,5 +190,5 @@ Generic `FDSDifferential` with a type enum:
 5. Drive until the fuel warning comes on and see the range estimate.
 
 ## Exit criteria
-- [ ] Every branch merged, Phase 4 report-card rows green (provisional for acceleration).
-- [ ] `Docs/Physics/04-powertrain.md` is complete.
+- [x] Every branch merged, Phase 4 report-card rows green (provisional for acceleration). See `Docs/Physics/11-powertrain.md`.
+- [x] The powertrain docs are complete: `Docs/Physics/05-engine.md` to `11-powertrain.md` (the overview took number 11 because 04 is the tyres' page).
