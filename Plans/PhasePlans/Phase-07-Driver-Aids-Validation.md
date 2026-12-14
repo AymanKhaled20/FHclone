@@ -75,6 +75,8 @@ Then run the **full validation suite** and freeze the 911 handling model. Design
 - **Wet launch:** with TCS On, 0–60 km/h on wet asphalt is quicker and wheelspin stays under target. With TCS Off: big wheelspin and a slower run.
 - Split-μ pull-away: EDL braking lets the car pull away; with EDL off, the ice wheel just spins.
 
+**As built** (Docs/Physics/13-aids.md): ignition cut by a PI law on the driven wheels' slip (the least-slipping wheel below 40 km/h, the most above), and EDL through the modulator's Boost below 40 km/h, both corrected for the turn's geometry by yaw rate. Split-ice 3 s pull-away 34.6 km/h against 10.6 km/h. Wet 0–60 km/h: no quicker (3.83 s both ways; the wet `.tir` gives about its peak force spinning) but mean slip 0.18 against 2.64. Dry 0–100 km/h 3.91 s (was 4.20 s without TCS). **Open:** 0–160 km/h 8.67 s against 9.2 s, rechecked after Phase 6 aero. Sport mode targets 0.18 slip; the throttle stage and the lamp are not built.
+
 ## 7.5 `feat/phys-esc`
 - **Reference yaw rate** from a **linear bicycle model** using the car's understeer gradient (measured in Phase 5): `r_ref = V·δ/(L + K_us·V²)`, limited by `μ_est·g/V`.
 - **Sideslip estimate** β from integrating lateral dynamics, with a drift-corrected observer.
@@ -150,3 +152,4 @@ Arcade assists act as **driver inputs**. Physics is never altered.
 ## Carried in from Phase 5.4
 - **Longitudinal grip calibration (LMUX).** Threshold braking without ABS stops from 60 mph in 46.9 m against the tested 29.9 m (with ABS); the tyres' longitudinal peak is about 1.0 (LMUX 1.0), which also gives the published 0-100 km/h (with traction control). With ABS and TCS in, calibrate LMUX against both together: the ABS stop within 5 % of 98 ft and the TCS launch within 5 % of 4.1 s. If one value cannot meet both, record why (tyre data, test surface, the proxy car) in Docs/Physics/12-chassis.md.
   - **7.2:** with ABS, LMUX 1.0 stops in 39.3 m; LMUX ~1.3 would fit the 29.9 m but takes 0–100 km/h to 3.83 s against the published 4.1 s. LMUX stays 1.0 (the `.tir`) and the stop row stays open: a magazine test of a Carrera T on its own tyres against Porsche's figure for this car. Recorded in Docs/Physics/13-aids.md.
+  - **7.4:** with TCS the launch is 3.91 s against 4.1 s, so it now wants less grip while the stop wants more. LMUX stays 1.0; both rows are recorded in 13-aids.md.

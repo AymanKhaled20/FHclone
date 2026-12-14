@@ -85,6 +85,7 @@ namespace
 			const double Heading = Car.Heading();
 			FDSVehicleInputs In;
 			In.Throttle = 1.0;
+			In.TCSMode = 0; // the differential alone: traction control would brake the wheel on ice (TCSSpec)
 			In.Steer = FMath::Clamp(-(4.0 * Heading + 0.5 * (Heading - PrevHeading) / FrameDt), -1.0, 1.0);
 			PrevHeading = Heading;
 			return In;
@@ -205,6 +206,7 @@ void FDSDifferentialSpec::Define()
 			FDSVehicleInputs In;
 			In.GearboxMode = 1;
 			In.Throttle = Throttle;
+			In.TCSMode = 0; // the hard pull has to slip the inner wheel, which traction control would stop
 			In.Steer = 0.5;
 			return In;
 		};

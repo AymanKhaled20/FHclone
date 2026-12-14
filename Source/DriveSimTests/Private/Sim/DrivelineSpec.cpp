@@ -43,6 +43,7 @@ namespace
 		FDSVehicleInputs In;
 		In.Throttle = Throttle;
 		In.Brake = Brake;
+		In.TCSMode = 0; // the driveline alone: traction control would smother the launch's hop
 		if (bPaddles) { In.GearboxMode = static_cast<uint8>(EDSGearboxMode::Manual); }
 		return In;
 	}

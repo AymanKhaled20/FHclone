@@ -65,8 +65,9 @@ namespace DS
 		return P.Gearbox->InputShaftInertia * (Step.Links[0].Ratio * Step.Links[0].Ratio + Step.Links[1].Ratio * Step.Links[1].Ratio);
 	}
 
+	// TorqueLimit: the traction control's share of the engine's torque (Aids/DSTCS.h), 1 for all; taken by the ignition.
 	DRIVESIMPHYSICS_API FDSPowertrainStep BeginPowertrainStep(const FDSPowertrainParamsRef& P, FDSPowertrainState& S, const FDSVehicleInputs& Inputs,
-		FRadPerSec AxleSpeed, double Speed, double LateralAccel, const FDSFuelSupply& Supply, FSeconds Dt);
+		FRadPerSec AxleSpeed, double Speed, double LateralAccel, const FDSFuelSupply& Supply, FSeconds Dt, double TorqueLimit = 1.0);
 
 	// One wheel substep: the axle torque the clutches deliver, given how the axle responds to it.
 	DRIVESIMPHYSICS_API FNewtonMetres SolvePowertrainSubstep(const FDSPowertrainParamsRef& P, FDSPowertrainStep& Step, const FDSPowertrainState& S,
