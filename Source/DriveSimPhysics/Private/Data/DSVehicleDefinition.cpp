@@ -36,6 +36,20 @@ DS::FDSVehicleSpec UDSVehicleDefinition::ToSpec() const
 	S.DifferentialLockCoast = DifferentialLockCoast;
 	S.HalfShaftStiffness = HalfShaftStiffness;
 	S.HalfShaftDamping = HalfShaftDamping;
+	const auto Axle = [](const TArray<double>& A, int32 i) { return A.IsValidIndex(i) ? A[i] : 0.0; };
+	for (int32 a = 0; a < 2; ++a)
+	{
+		S.WheelRate[a] = Axle(WheelRate, a);
+		S.UnsprungMass[a] = Axle(UnsprungMass, a);
+		S.DamperBump[a] = Axle(DamperBump, a);
+		S.DamperRebound[a] = Axle(DamperRebound, a);
+		S.BumpStopGap[a] = Axle(BumpStopGap, a);
+		S.AntiRollRate[a] = Axle(AntiRollRate, a);
+	}
+	S.DamperHighSpeedRatio = DamperHighSpeedRatio;
+	S.DamperKnee = DamperKnee;
+	S.BumpStopRate = BumpStopRate;
+	S.BumpStopProgression = BumpStopProgression;
 	S.TyreTirFront = TCHAR_TO_UTF8(*TyreTirFront);
 	S.TyreTirRear = TCHAR_TO_UTF8(*TyreTirRear);
 	return S;

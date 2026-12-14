@@ -40,8 +40,10 @@ namespace DS
 		{
 			const double AxleShare = i < 2 ? FrontShare : 1.0 - FrontShare;
 			const double Fz = P.Chassis.Mass * G * AxleShare * 0.5;
-			const double Sag = Fz / P.Suspension.SpringRate;
-			const double WheelCentreZ = P.Wheels[i].Hardpoint.Z - (P.Suspension.RestLength - Sag);
+			// The spring carries the corner's load less its wheel's own weight.
+			const FDSSuspensionParams& S = P.Suspension[i / 2];
+			const double Sag = (Fz - S.UnsprungMass * G) / S.SpringRate;
+			const double WheelCentreZ = P.Wheels[i].Hardpoint.Z - (S.RestLength - Sag);
 			Sum += WheelCentreZ - LoadedRadius(P.Wheels[i].Radius, Fz / P.TyreVertical.Stiffness);
 		}
 		return Sum / NumWheels;
@@ -65,6 +67,23 @@ namespace DS
 			W.Width = bFront ? S.TyreWidthFront : S.TyreWidthRear;
 		}
 
+		// The suspension first: the ride height below depends on it.
+		for (int a = 0; a < 2; ++a)
+		{
+			if (!(S.WheelRate[a] > 0.0)) { continue; }
+			FDSSuspensionParams& Su = P.Suspension[a];
+			Su.SpringRate = S.WheelRate[a];
+			Su.UnsprungMass = S.UnsprungMass[a];
+			Su.BumpSlow = S.DamperBump[a];
+			Su.ReboundSlow = S.DamperRebound[a];
+			Su.BumpFast = S.DamperBump[a] * S.DamperHighSpeedRatio;
+			Su.ReboundFast = S.DamperRebound[a] * S.DamperHighSpeedRatio;
+			Su.DamperKnee = S.DamperKnee;
+			Su.MaxCompression = S.BumpStopGap[a];
+			Su.BumpStopRate = S.BumpStopRate;
+			Su.BumpStopCubic = S.BumpStopProgression > 0.0 ? S.BumpStopRate / (S.BumpStopProgression * S.BumpStopProgression) : 0.0;
+			Su.AntiRollRate = S.AntiRollRate[a];
+		}
 		// CoG height is measured from the ground, which depends on how far the springs sag under the load split
 		// the CoG's x position sets; that split does not depend on z, so x first, then z.
 		P.Chassis.CoGOffset = { S.CoGX, 0.0, 0.0 };
@@ -155,7 +174,28 @@ namespace DS
 		if (Driven == 0) { Fail(E, "no driven wheels"); }
 		if (Steered == 0) { Fail(E, "no steered wheels"); }
 
-		if (!(P.Suspension.SpringRate > 0.0 && P.Suspension.Damping >= 0.0)) { Fail(E, "suspension rates must be positive"); }
+		for (int a = 0; a < 2; ++a)
+		{
+			const FDSSuspensionParams& S = P.Suspension[a];
+			const char* Axle = a == 0 ? "front" : "rear";
+			if (!(S.SpringRate > 0.0)) { Fail(E, "%s suspension: the wheel rate must be positive", Axle); }
+			if (!(S.BumpSlow >= 0.0 && S.BumpFast >= 0.0 && S.ReboundSlow >= 0.0 && S.ReboundFast >= 0.0 && S.DamperKnee > 0.0))
+			{
+				Fail(E, "%s suspension: damping rates must not be negative, and the knee must be positive", Axle);
+			}
+			if (!(S.RestLength > 0.0 && S.MaxCompression > 0.0 && S.BumpStopRate >= 0.0 && S.BumpStopCubic >= 0.0))
+			{
+				Fail(E, "%s suspension: travel and bump stop must be positive", Axle);
+			}
+			if (!(S.AntiRollRate >= 0.0 && S.UnsprungMass >= 0.0)) { Fail(E, "%s suspension: anti-roll rate and unsprung mass must not be negative", Axle); }
+			if (S.UnsprungMass > 0.0 && !(S.UnsprungMass * 4.0 < P.Chassis.Mass * 0.5)) { Fail(E, "%s suspension: unsprung mass %.1f kg too large", Axle, S.UnsprungMass); }
+			if (Front > Rear && S.SpringRate > 0.0)
+			{
+				const double Share = a == 0 ? FrontAxleShare(P) : 1.0 - FrontAxleShare(P);
+				const double Sag = (P.Chassis.Mass * G * Share * 0.5 - S.UnsprungMass * G) / S.SpringRate;
+				if (!(Sag > 0.0 && Sag < S.MaxCompression)) { Fail(E, "%s suspension: static sag %.3f m is not inside the bump-stop gap %.3f m", Axle, Sag, S.MaxCompression); }
+			}
+		}
 		if (!(P.TyreVertical.Stiffness > 0.0 && P.TyreVertical.Damping >= 0.0)) { Fail(E, "tyre vertical rates must be positive"); }
 		else if (Front > Rear)
 		{

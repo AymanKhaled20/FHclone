@@ -45,6 +45,8 @@ namespace DS
 
 		FMetres Compression = 0.0;  // 0 = full extension
 		double CompressionVelocity = 0.0;
+		double HubVelocity = 0.0;     // the wheel along the suspension axis, world frame (Sim/Chassis/DSSuspension.h)
+		FNewtons SuspensionForce = 0.0; // spring, bump stop, damper and anti-roll bar, pushing the wheel from the body
 		FMetres TyreDeflection = 0.0; // radial, along the contact normal; < 0 is a gap under the tyre
 		FMetres RollingRadius = 0.0;  // effective rolling radius this step
 		int ContactRayHits = 0;

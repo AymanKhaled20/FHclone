@@ -46,17 +46,30 @@ namespace DS
 		// Each half-shaft with its joints (DSDriveline.h): N*m/rad and N*m*s/rad. No stiffness: rigid shafts.
 		double HalfShaftStiffness = 0.0;
 		double HalfShaftDamping = 0.0;
+		// Suspension per axle, front then rear (Sim/Chassis/DSSuspension.h), rates at the wheel. A zero wheel rate
+		// keeps the box car's. The fast damping rates are the slow ones times DamperHighSpeedRatio; the bump stop
+		// is progressive, its rate doubling BumpStopProgression into it.
+		double WheelRate[2] = { 0.0, 0.0 };       // N/m
+		FKilograms UnsprungMass[2] = { 0.0, 0.0 }; // per corner
+		double DamperBump[2] = { 0.0, 0.0 };      // N*s/m below the knee
+		double DamperRebound[2] = { 0.0, 0.0 };
+		double DamperHighSpeedRatio = 1.0;
+		double DamperKnee = 0.1;                  // m/s
+		FMetres BumpStopGap[2] = { 0.0, 0.0 };    // from full extension
+		double BumpStopRate = 0.0;                // N/m
+		FMetres BumpStopProgression = 0.0;        // m; 0: a linear stop
+		double AntiRollRate[2] = { 0.0, 0.0 };    // N/m at each wheel
 		std::string TyreTirFront, TyreTirRear;  // .tir file text; both set selects the Magic Formula tyre
 	};
 
 	// Fraction of the static weight on the front axle implied by the CoG position.
 	DRIVESIMPHYSICS_API double FrontAxleShare(const FDSVehicleParams& P);
 
-	// Placeholder suspension at static sag: height of the ground below the body origin (negative, body frame).
+	// The suspension at static sag: height of the ground below the body origin (negative, body frame).
 	DRIVESIMPHYSICS_API double StaticGroundZ(const FDSVehicleParams& P);
 
 	// Real geometry, mass and resistances from the spec; everything the spec does not cover keeps the
-	// box-car placeholder values (suspension, brakes) until its own phase replaces it. With .tir text for both
+	// box-car placeholder values (brakes, and the suspension when the spec has none) until its own phase replaces it. With .tir text for both
 	// axles the tyres are Magic Formula; otherwise the placeholder linear tyre.
 	DRIVESIMPHYSICS_API FDSVehicleParams MakeVehicleParams(const FDSVehicleSpec& Spec);
 

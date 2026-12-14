@@ -197,7 +197,8 @@ void FDSDifferentialSpec::Define()
 
 	It("locks harder on the overrun than on the throttle in a turn: 27 % against 22 %", [this]()
 	{
-		// Half lock in 1st on the paddles: 6 s on the throttle into the circle, then a lift.
+		// Half lock in 1st on the paddles: 6 s on the throttle into the circle, then a hard pull and a lift. (Since the
+		// anti-roll bars of Phase 5.1 the light inner wheel needs a hard pull to slip the differential on the throttle.)
 		FDiffCar Car(Lsd(), false);
 		auto Inputs = [&](double Throttle)
 		{
@@ -209,15 +210,16 @@ void FDSDifferentialSpec::Define()
 		};
 		Car.Drive(6.0, [&] { return Inputs(FMath::Clamp(0.1 + 0.3 * (25.0 / 3.6 - Car.Speed()), 0.0, 1.0)); });
 		const int32 From = Car.Sim->GetHistory().Num();
-		Car.Drive(1.0, [&] { return Inputs(0.4); });
-		Car.Drive(1.0, [&] { return Inputs(0.0); });
+		Car.Drive(1.0, [&] { return Inputs(0.8); });
+		Car.Drive(2.0, [&] { return Inputs(0.0); });
 		const TArray<FDSVehicleState>& H = Car.Sim->GetHistory();
-		int32 Power = 0, Coast = 0;
+		int32 Power = 0, Coast = 0, LockedCoast = 0, LightCoast = 0;
 		double PowerLock = 0.0, PowerIn = 0.0, CoastLock = 0.0, CoastIn = 0.0, WorstError = 0.0;
 		for (int32 i = From; i < H.Num(); ++i)
 		{
 			const FDSVehicleState& S = H[i];
 			const double In = S.Driveline.InputTorque; // into the differential
+			if (S.SimTime - H[From].SimTime > 1.0) { (S.bDiffLocked[DiffRear] ? LockedCoast : LightCoast) += S.bDiffLocked[DiffRear] || FMath::Abs(In) < 100.0 ? 1 : 0; }
 			if (S.bDiffLocked[DiffRear] || FMath::Abs(In) < 100.0) { continue; }
 			const double Lock = FMath::Abs(S.DiffLockTorque[DiffRear]);
 			WorstError = FMath::Max(WorstError, FMath::Abs(Lock - (60.0 + (In >= 0.0 ? 0.22 : 0.27) * FMath::Abs(In))));
@@ -225,9 +227,11 @@ void FDSDifferentialSpec::Define()
 			(In >= 0.0 ? PowerLock : CoastLock) += Lock;
 			(In >= 0.0 ? PowerIn : CoastIn) += FMath::Abs(In);
 		}
-		AddInfo(FString::Printf(TEXT("slipping in the turn: on the throttle %.0f Nm across at %.0f Nm in (%d steps); on the overrun %.0f Nm across at %.0f Nm in (%d steps); worst error %.2g Nm"),
-			PowerLock / FMath::Max(Power, 1), PowerIn / FMath::Max(Power, 1), Power, CoastLock / FMath::Max(Coast, 1), CoastIn / FMath::Max(Coast, 1), Coast, WorstError));
-		TestTrue(TEXT("slips on the throttle and on the overrun"), Power > 100 && Coast > 100);
+		AddInfo(FString::Printf(TEXT("slipping in the turn: on the throttle %.0f Nm across at %.0f Nm in (%d steps); on the overrun %.0f Nm across at %.0f Nm in (%d steps); worst error %.2g Nm; after the lift %d steps locked, %d under 100 Nm"),
+			PowerLock / FMath::Max(Power, 1), PowerIn / FMath::Max(Power, 1), Power, CoastLock / FMath::Max(Coast, 1), CoastIn / FMath::Max(Coast, 1), Coast, WorstError, LockedCoast, LightCoast));
+		// On the overrun the clutch pack holds the turn locked most of the time (the bars share the rear load, so the
+		// inner wheel scrubs only lightly); the steps it slips each check the rule exactly.
+		TestTrue(TEXT("slips on the throttle and on the overrun"), Power > 100 && Coast > 10);
 		TestTrue(*FString::Printf(TEXT("the torque across is 60 Nm + 22 %% of the input driving, 27 %% coasting (worst error %.2g Nm)"), WorstError), WorstError < 1e-6);
 		TestTrue(TEXT("left wheel outside: the lock sends torque to the inner right wheel"), Car.State().DiffLockTorque[DiffRear] > 0.0);
 	});

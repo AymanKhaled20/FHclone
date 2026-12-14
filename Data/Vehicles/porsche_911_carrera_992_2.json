@@ -229,7 +229,39 @@
     "half_shaft_damping": {"value": 30, "unit": "Nm*s/rad", "source": "DS-EST", "estimate": true,
       "method": "No published figure. Tuned in Phase 4.6: 15 % of critical for a rear wheel on its shaft, so a full-throttle launch does not hop and the shunt after a lift dies out in a few swings."},
     "frontal_area": {"value": 2.04, "unit": "m2", "source": "DS-EST", "estimate": true,
-      "method": "0.85 x width (1.852 m) x height (1.298 m), the usual ratio for a coupe body."}
+      "method": "0.85 x width (1.852 m) x height (1.298 m), the usual ratio for a coupe body."},
+    "wheel_rate_front": {"value": 29000, "unit": "N/m", "source": "DS-EST", "estimate": true,
+      "method": "No published spring rates. Set for a 1.64 Hz front ride frequency (sprung corner mass 248 kg, the sim's 280 kN/m tyre in series), typical of a sports car on adaptive dampers; the front a little softer than the rear for a flat ride over bumps."},
+    "wheel_rate_rear": {"value": 77000, "unit": "N/m", "source": "DS-EST", "estimate": true,
+      "method": "No published spring rates. Set for a 1.83 Hz rear ride frequency (sprung corner mass 459 kg: the engine sits over the rear axle)."},
+    "unsprung_mass_front": {"value": 42, "unit": "kg", "source": "DS-EST", "estimate": true,
+      "method": "Per corner: 19-inch forged-style wheel and tyre (~22 kg), 6-piston caliper and 350 mm disc (~10 kg), hub, upright and half the strut and arms. The master plan's 40-50 kg range."},
+    "unsprung_mass_rear": {"value": 48, "unit": "kg", "source": "DS-EST", "estimate": true,
+      "method": "Per corner: 20-inch wheel and 295 tyre (~26 kg), 4-piston caliper and 350 mm disc, hub carrier, half the multi-link arms and the outer half-shaft."},
+    "damper_bump_front": {"value": 1600, "unit": "N*s/m", "source": "DS-EST", "estimate": true,
+      "method": "At the wheel, below the knee: 30 % of critical damping for the front corner (2 x sqrt(wheel rate x sprung corner mass) = 5.36 kN*s/m)."},
+    "damper_bump_rear": {"value": 3550, "unit": "N*s/m", "source": "DS-EST", "estimate": true,
+      "method": "At the wheel, below the knee: 30 % of critical for the rear corner (11.9 kN*s/m)."},
+    "damper_rebound_front": {"value": 2700, "unit": "N*s/m", "source": "DS-EST", "estimate": true,
+      "method": "At the wheel, below the knee: 50 % of critical. Rebound runs stiffer than bump on road dampers."},
+    "damper_rebound_rear": {"value": 5950, "unit": "N*s/m", "source": "DS-EST", "estimate": true,
+      "method": "At the wheel, below the knee: 50 % of critical."},
+    "damper_high_speed_ratio": {"value": 0.6, "unit": "1", "source": "DS-EST", "estimate": true,
+      "method": "Digressive valving: above the knee each direction's rate falls to 60 % of its slow rate, so kerbs and potholes are not harsh."},
+    "damper_knee": {"value": 0.1, "unit": "m/s", "source": "DS-EST", "estimate": true,
+      "method": "Usual knee speed between body control and impact damping (the master plan's ~0.1 m/s)."},
+    "bump_stop_gap_front": {"value": 0.15, "unit": "m", "source": "DS-EST", "estimate": true,
+      "method": "Travel from full extension to the bump stop: the 8.4 cm static sag plus 6.6 cm of bump travel."},
+    "bump_stop_gap_rear": {"value": 0.125, "unit": "m", "source": "DS-EST", "estimate": true,
+      "method": "The 5.9 cm static sag plus 6.6 cm of bump travel."},
+    "bump_stop_rate": {"value": 50000, "unit": "N/m", "source": "DS-EST", "estimate": true,
+      "method": "Polyurethane jounce bumper as it starts to compress."},
+    "bump_stop_progression": {"value": 0.016, "unit": "m", "source": "DS-EST", "estimate": true,
+      "method": "Its rate doubles 1.6 cm in and keeps rising with the cube of the squeeze, so a hard landing stops on it without a jolt."},
+    "anti_roll_rate_front": {"value": 26000, "unit": "N/m", "source": "DS-EST", "estimate": true,
+      "method": "At each wheel. With the springs this gives about 1.8 deg/g of body roll (CoG 0.46 m) and puts 45 % of the roll stiffness on the front axle, which carries 36 % of the weight: mild understeer, as Porsche sets the car up."},
+    "anti_roll_rate_rear": {"value": 13500, "unit": "N/m", "source": "DS-EST", "estimate": true,
+      "method": "At each wheel: the rest of the 1.8 deg/g roll stiffness after the stiff rear springs."}
   },
   "gaps": [
     {"field": "engine.torque_curve", "note": "No digitised dyno curve for the 992.2 Carrera yet; the curve is an estimate built from the published points."},
@@ -240,6 +272,6 @@
     {"field": "aero.lift", "note": "Front and rear lift coefficients are not published."},
     {"field": "transmission.differential", "note": "No Porsche document found that names the base 992.2 Carrera's rear differential outright. It is taken as open: third-party listings show PTV Plus (the electronically controlled lock) from the Carrera S up."},
     {"field": "crash", "note": "Neither Euro NCAP nor NHTSA has crash-tested the 992. A comparable-mass proxy is chosen in Phase 8."},
-    {"field": "suspension", "note": "Spring rates, damper curves, roll centres and anti-roll bar rates are not published; Phase 5 estimates them."}
+    {"field": "suspension", "note": "Spring rates, damper curves, roll centres and anti-roll bar rates are not published. Springs, dampers, bump stops, bars and unsprung mass are estimated (estimates, Phase 5.1); roll centres come in Phase 5.2."}
   ]
 }

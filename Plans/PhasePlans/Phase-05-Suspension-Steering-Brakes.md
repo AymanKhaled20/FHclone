@@ -1,6 +1,6 @@
 # Phase 5: Suspension, steering & brakes
 
-**Status:** ⏳ · **Depends on:** Phase 3 · **Unlocks:** Phases 6, 7, 9
+**Status:** 🔨 5.1 suspension merged (2026-12-14) · **Depends on:** Phase 3 · **Unlocks:** Phases 6, 7, 9
 
 ## Goal
 Replace the placeholder suspension and brakes with:
@@ -9,7 +9,7 @@ Replace the placeholder suspension and brakes with:
 - **Steering:** a full steering system with aligning torque for force feedback.
 - **Brakes:** a hydraulic brake system with thermal fade and a **per-wheel modulator**, which every Phase 7 electronic aid acts through.
 
-Equations go in `Docs/Physics/05-chassis.md`.
+Equations go in `Docs/Physics/12-chassis.md` (05 is the engine's page).
 
 ## Branch order
 | # | Branch | Summary | Size |
@@ -39,6 +39,13 @@ Equations go in `Docs/Physics/05-chassis.md`.
 - Heave and pitch natural frequencies from a free-response test fall in the data range.
 - A 10 cm drop: the body settles with the configured damping ratio (≈0.3 heave).
 - Wheel hop is present when the damper is removed (proves the unsprung DOF exists).
+
+**As built** (Docs/Physics/12-chassis.md):
+- Per-axle suspension, rates at the wheel: 29 / 77 kN/m (1.64 / 1.83 Hz), 4-way digressive dampers at 30 % (bump) and 50 % (rebound) of critical, progressive bump stops, anti-roll bars of 26 / 13.5 kN/m (~1.8 °/g, 45 % front), unsprung mass 42 / 48 kg. All ⚠ estimates in the reference data, with their methods.
+- The wheel is a mass between the suspension and the tyre, solved implicitly with the spring, damper, bump stop and tyre, four sub-steps per physics step (2 kHz) so wheel hop is not numerically damped. With no unsprung mass it is exactly the massless corner of Phases 2-4.
+- The body takes the suspension's push plus the wheel's weight along the axis and the tyre's load across it; the push comes from the wheel's momentum.
+- Ride height within 0.4 mm of the data; heave 1.64 Hz with 0.23 of critical damping; quarter-car body and wheel-hop frequencies match their formulas; wheel hop dies with the dampers and rings without them.
+- Knock-on: the puncture's pull direction is no longer asserted (the bars shift load off the flat corner; a flat's sidewall losses wait for Phase 8), the soft-shaft launch hops at 10 Hz, and the limited-slip differential's overrun test needs fewer slipping steps.
 
 ## 5.2 `feat/phys-geometry`
 - 992: **MacPherson strut front, multi-link rear**, modelled as **kinematic curves** rather than solving links.

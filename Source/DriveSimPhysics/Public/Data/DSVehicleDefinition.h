@@ -129,6 +129,37 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Transmission", meta = (ToolTip = "N*m*s/rad, each half-shaft"))
 	double HalfShaftDamping = 0.0;
 
+	// Suspension, per axle as [front, rear]; rates at the wheel. No wheel rate: the box car's suspension.
+	UPROPERTY(EditAnywhere, Category = "Suspension", meta = (ToolTip = "N/m at the wheel: the spring's rate x motion ratio^2"))
+	TArray<double> WheelRate;
+
+	UPROPERTY(EditAnywhere, Category = "Suspension", meta = (ToolTip = "kg per corner"))
+	TArray<double> UnsprungMass;
+
+	UPROPERTY(EditAnywhere, Category = "Suspension", meta = (ToolTip = "N*s/m at the wheel, compressing below the knee"))
+	TArray<double> DamperBump;
+
+	UPROPERTY(EditAnywhere, Category = "Suspension", meta = (ToolTip = "N*s/m at the wheel, extending below the knee"))
+	TArray<double> DamperRebound;
+
+	UPROPERTY(EditAnywhere, Category = "Suspension", meta = (ToolTip = "Rate above the knee / rate below it"))
+	double DamperHighSpeedRatio = 1.0;
+
+	UPROPERTY(EditAnywhere, Category = "Suspension", meta = (ToolTip = "m/s"))
+	double DamperKnee = 0.1;
+
+	UPROPERTY(EditAnywhere, Category = "Suspension", meta = (ToolTip = "m of travel from full extension to the bump stop"))
+	TArray<double> BumpStopGap;
+
+	UPROPERTY(EditAnywhere, Category = "Suspension", meta = (ToolTip = "N/m as the bump stop starts"))
+	double BumpStopRate = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Suspension", meta = (ToolTip = "m into the bump stop where its rate has doubled; 0: linear"))
+	double BumpStopProgression = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Suspension", meta = (ToolTip = "N/m at each wheel: force per metre of compression difference across the axle"))
+	TArray<double> AntiRollRate;
+
 	// Magic Formula tyres: the .tir text is stored in the asset so it cooks into a packaged build.
 	UPROPERTY(EditAnywhere, Category = "Tyres", meta = (ToolTip = "Repo-relative .tir path the text came from"))
 	FString TyreFileFront;

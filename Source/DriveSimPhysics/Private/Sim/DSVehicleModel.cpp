@@ -3,7 +3,7 @@
 #include "Sim/DSUnits.h"
 #include "Sim/Powertrain/DSPowertrain.h"
 #include "Sim/Subsystems/DSPlaceholderDrive.h"
-#include "Sim/Subsystems/DSPlaceholderSuspension.h"
+#include "Sim/Chassis/DSSuspension.h"
 #include "Sim/Subsystems/DSPlaceholderTyre.h"
 #include "Sim/Subsystems/DSWheelIntegrator.h"
 #include "Sim/Tyre/DSMagicFormula.h"
@@ -218,12 +218,12 @@ namespace DS
 		// kick the fuel's point mass and the starvation timers.
 		if (bHasPrevVelocity && (Chassis.Position - PrevPosition).Length() > 1.0 + 2.0 * PrevVelocity.Length() * Dt) { bHasPrevVelocity = false; }
 		State.ChassisAcceleration = bHasPrevVelocity ? (Chassis.LinearVelocity - PrevVelocity) / Dt : FVec3d();
+		const bool bFreshStep = !bHasPrevVelocity; // the wheels' own speeds start from the body's
 		PrevVelocity = Chassis.LinearVelocity;
 		PrevPosition = Chassis.Position;
 		bHasPrevVelocity = true;
 		const FVec3d Up = Chassis.Rotation.Rotate({ 0.0, 0.0, 1.0 });
 		const FVec3d BodyForward = Chassis.Rotation.Rotate({ 1.0, 0.0, 0.0 });
-		const FDSSuspensionParams& Susp = Params.Suspension;
 
 		// The tyres as their temperature, pressure and wear left them after the last step.
 		FWheelTyre Tyres[NumWheels];
@@ -236,12 +236,18 @@ namespace DS
 			State.Wheels[i].SteerAngle = Params.Wheels[i].bSteered ? Steer : 0.0;
 		}
 
-		// 3. Contact patch per wheel and 4. corner vertical solve -> tyre load.
+		// 3. Contact patch per wheel and 4. corner vertical solve -> tyre load. Each anti-roll bar pulls on a wheel
+		// by the other wheel's last compression, so both sides see the same step.
+		double LastCompression[NumWheels];
+		for (int i = 0; i < NumWheels; ++i) { LastCompression[i] = State.Wheels[i].Compression; }
+		double CornerNz[NumWheels];
 		for (int i = 0; i < NumWheels; ++i)
 		{
 			const FDSWheelParams& WP = Params.Wheels[i];
+			const FDSSuspensionParams& Susp = Params.Suspension[i / 2];
 			FDSWheelState& W = State.Wheels[i];
-			const FVec3d Hub = Chassis.BodyToWorld(WP.Hardpoint) - Up * (Susp.RestLength - W.Compression);
+			const FVec3d Mount = Chassis.BodyToWorld(WP.Hardpoint);
+			const FVec3d Hub = Mount - Up * (Susp.RestLength - W.Compression);
 			const FVec3d Heading = FQuatd::FromAxisAngle(Up, W.SteerAngle).Rotate(BodyForward);
 			const FDSContactPatch Patch = ContactModels[i].Evaluate(Params.Contact, Contact, Hub, Up, Heading, WP.Radius, WP.Width, State.SimTime);
 			const double Nz = Patch.bHasGround ? std::max(Dot(Patch.Normal, Up), 0.1) : 1.0;
@@ -254,11 +260,26 @@ namespace DS
 			PrevRoadInput[i] = RoadInput;
 			bHasRoadInput[i] = Patch.bHasGround;
 
-			const FDSCornerVertical V = SolveCornerVertical(Susp, Tyres[i].Vertical, W.Compression, Patch.bHasGround, RoadInput, RoadRate, Nz, Dt,
-				W.TyreDeflection);
+			FDSCornerVerticalInputs In;
+			In.Compression = W.Compression;
+			In.CompressionVelocity = W.CompressionVelocity;
+			In.OtherCompression = LastCompression[i ^ 1];
+			In.bHasGround = Patch.bHasGround;
+			In.RoadInput = RoadInput;
+			In.RoadRate = RoadRate;
+			In.Nz = Nz;
+			In.TyreDeflection = W.TyreDeflection;
+			In.MountVelocity = Dot(Chassis.PointVelocity(Mount), Up);
+			// After a teleport or on the first step the wheel takes the body's speed.
+			In.HubVelocity = bFreshStep ? In.MountVelocity + W.CompressionVelocity : W.HubVelocity;
+			In.Gravity = Units::StandardGravity * Up.Z;
+			const FDSCornerVertical V = StepCornerVertical(Susp, Tyres[i].Vertical, In, Dt, NumSubsteps);
+			CornerNz[i] = Nz;
 			const FVec3d NewHub = Hub + Up * (V.Compression - W.Compression);
 			W.CompressionVelocity = (V.Compression - W.Compression) / Dt;
 			W.Compression = V.Compression;
+			W.HubVelocity = V.HubVelocity;
+			W.SuspensionForce = V.SuspensionForce;
 			W.TyreDeflection = Patch.bHasGround ? V.TyreDeflection : 0.0;
 			W.Fz = V.TyreLoad;
 			W.bContact = V.TyreLoad > 0.0;
@@ -421,9 +442,18 @@ namespace DS
 			W.Fy = SumFy[i] / NumSubsteps;
 			// Mz is recorded for steering feel (Phase 5) and force feedback (Phase 9); it is not applied to the chassis.
 			W.Mz = SumMz[i] / NumSubsteps;
-			if (!W.bContact) { continue; }
+			// Along the suspension axis the body takes the suspension's push, plus the wheel's weight, which the
+			// chassis mass carries (it includes the wheels); across the axis the links pass on the tyre's load. With
+			// a massless wheel in contact the axis part is the tyre load's, and the sum is the tyre's normal force.
+			const double WheelWeight = Params.Suspension[i / 2].UnsprungMass * Units::StandardGravity * Up.Z;
+			if (!W.bContact)
+			{
+				if (WheelWeight != 0.0) { Out.AddForceAtPoint(Up * (W.SuspensionForce + WheelWeight), W.ContactPoint); }
+				continue;
+			}
 			const FWheelFrame& F = Frames[i];
-			Out.AddForceAtPoint(W.ContactNormal * W.Fz + F.Forward * W.Fx + F.Right * W.Fy, W.ContactPoint);
+			const FVec3d Normal = W.ContactNormal * W.Fz + Up * (W.SuspensionForce + WheelWeight - CornerNz[i] * W.Fz);
+			Out.AddForceAtPoint(Normal + F.Forward * W.Fx + F.Right * W.Fy, W.ContactPoint);
 		}
 		Out.AddForceAtPoint(State.AeroForce, Chassis.CoGPosition);
 

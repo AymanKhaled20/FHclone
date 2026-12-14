@@ -157,7 +157,23 @@
         "driveline_efficiency": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [0.7, 0.98]},
         "half_shaft_stiffness": {"$ref": "#/$defs/quantity", "x-dimension": "torsional_stiffness", "x-range": [1000, 50000]},
         "half_shaft_damping": {"$ref": "#/$defs/quantity", "x-dimension": "torsional_damping", "x-range": [0, 500]},
-        "frontal_area": {"$ref": "#/$defs/quantity", "x-dimension": "area", "x-range": [1.5, 3.5]}
+        "frontal_area": {"$ref": "#/$defs/quantity", "x-dimension": "area", "x-range": [1.5, 3.5]},
+        "wheel_rate_front": {"$ref": "#/$defs/quantity", "x-dimension": "stiffness", "x-range": [5000, 400000]},
+        "unsprung_mass_front": {"$ref": "#/$defs/quantity", "x-dimension": "mass", "x-range": [10, 120]},
+        "damper_bump_front": {"$ref": "#/$defs/quantity", "x-dimension": "force_per_speed", "x-range": [100, 30000]},
+        "damper_rebound_front": {"$ref": "#/$defs/quantity", "x-dimension": "force_per_speed", "x-range": [100, 40000]},
+        "bump_stop_gap_front": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [0.03, 0.4]},
+        "anti_roll_rate_front": {"$ref": "#/$defs/quantity", "x-dimension": "stiffness", "x-range": [0, 300000]},
+        "wheel_rate_rear": {"$ref": "#/$defs/quantity", "x-dimension": "stiffness", "x-range": [5000, 400000]},
+        "unsprung_mass_rear": {"$ref": "#/$defs/quantity", "x-dimension": "mass", "x-range": [10, 120]},
+        "damper_bump_rear": {"$ref": "#/$defs/quantity", "x-dimension": "force_per_speed", "x-range": [100, 30000]},
+        "damper_rebound_rear": {"$ref": "#/$defs/quantity", "x-dimension": "force_per_speed", "x-range": [100, 40000]},
+        "bump_stop_gap_rear": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [0.03, 0.4]},
+        "anti_roll_rate_rear": {"$ref": "#/$defs/quantity", "x-dimension": "stiffness", "x-range": [0, 300000]},
+        "damper_high_speed_ratio": {"$ref": "#/$defs/quantity", "x-dimension": "ratio", "x-range": [0.1, 1.5]},
+        "damper_knee": {"$ref": "#/$defs/quantity", "x-dimension": "speed", "x-range": [0.02, 0.5]},
+        "bump_stop_rate": {"$ref": "#/$defs/quantity", "x-dimension": "stiffness", "x-range": [1000, 2000000]},
+        "bump_stop_progression": {"$ref": "#/$defs/quantity", "x-dimension": "length", "x-range": [0.001, 0.2]}
       }
     },
     "gaps": {

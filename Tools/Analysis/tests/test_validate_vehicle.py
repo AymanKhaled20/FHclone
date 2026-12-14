@@ -98,6 +98,31 @@ class ValidateVehicleTest(unittest.TestCase):
         self.assertEqual(vv.validate(v), [])
         self.assertAlmostEqual(vv.sim_params(v)["half_shaft_stiffness"], 140 * 180 / math.pi)
 
+    def test_suspension_estimates_reach_the_sim(self):
+        p = vv.sim_params(self.car)
+        self.assertEqual(p["wheel_rate"], [29000, 77000])
+        self.assertEqual(p["unsprung_mass"], [42, 48])
+        self.assertEqual(p["anti_roll_rate"], [26000, 13500])
+        self.assertEqual(p["damper_high_speed_ratio"], 0.6)
+        # Without any, the sim keeps the box car's suspension.
+        v = self.broken()
+        for key in [k for k in v["estimates"] if k.split("_")[0] in ("wheel", "unsprung", "damper", "bump", "anti")]:
+            del v["estimates"][key]
+        self.assertEqual(vv.validate(v), [])
+        self.assertEqual(vv.sim_params(v)["wheel_rate"], [])
+        self.assertEqual(vv.sim_params(v)["damper_high_speed_ratio"], 1.0)
+        # Half a suspension is rejected.
+        v = self.broken()
+        del v["estimates"]["anti_roll_rate_rear"]
+        self.assert_invalid(v, "suspension estimates incomplete: missing anti_roll_rate_rear")
+        # A wheel rate is a force per length, in any unit.
+        v = self.broken()
+        v["estimates"]["wheel_rate_front"]["unit"] = "N"
+        self.assert_invalid(v, "expected a stiffness")
+        v["estimates"]["wheel_rate_front"].update(value=29, unit="N/mm")
+        self.assertEqual(vv.validate(v), [])
+        self.assertAlmostEqual(vv.sim_params(v)["wheel_rate"][0], 29000)
+
     def test_unknown_differential_type_is_rejected(self):
         v = self.broken()
         v["transmission"]["differential"]["text"] = "welded"
