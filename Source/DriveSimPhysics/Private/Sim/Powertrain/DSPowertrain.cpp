@@ -16,7 +16,7 @@ namespace DS
 	}
 
 	FDSPowertrainStep BeginPowertrainStep(const FDSPowertrainParamsRef& P, FDSPowertrainState& S, const FDSVehicleInputs& Inputs,
-		FRadPerSec AxleSpeed, double Speed, double LateralAccel, const FDSFuelSupply& Supply, FSeconds Dt)
+		FRadPerSec AxleSpeed, double Speed, double LateralAccel, const FDSFuelSupply& Supply, FSeconds Dt, double TorqueLimit)
 	{
 		const FDSEngineParams& E = *P.Engine;
 		const FDSGearboxParams& G = *P.Gearbox;
@@ -51,7 +51,8 @@ namespace DS
 		// An empty tank stops the engine even while the wheels still turn it; it starts again once refuelled.
 		In.bIgnition = !Supply.bEmpty;
 		In.bStarter = !S.Engine.bRunning && bFree && Supply.Supply >= 0.5;
-		In.SparkCut = Cmd.SparkCut;
+		// Traction control's cut is the ignition's, as fast as a real retard and without losing the boost.
+		In.SparkCut = 1.0 - (1.0 - Clamp(Cmd.SparkCut, 0.0, 1.0)) * Clamp(TorqueLimit, 0.0, 1.0);
 		In.FuelSupply = Supply.Supply;
 		In.LoadGain = OverboostGain(*P.Turbo, S.Turbo, S.Engine.Omega, false);
 		In.LoadLimit = BoostLoadLimit(*P.Turbo, S.Turbo, S.Engine.Omega);

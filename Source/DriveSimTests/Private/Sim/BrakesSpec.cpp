@@ -31,6 +31,13 @@ namespace
 		double Speed() const { return Dot(State().Chassis.LinearVelocity, State().Chassis.Rotation.Rotate({ 1.0, 0.0, 0.0 })); }
 		double X() const { return State().Chassis.CoGPosition.X; }
 
+		// A driver holding the line y = 0 down the strip: ten runs cover several kilometres.
+		double HoldLine() const
+		{
+			const FVec3d F = State().Chassis.Rotation.Rotate({ 1.0, 0.0, 0.0 });
+			return FMath::Clamp(-(2.0 * std::atan2(F.Y, F.X) + 0.005 * State().Chassis.CoGPosition.Y), -0.1, 0.1);
+		}
+
 		// Up to Kmh in D, and steady there for a second if bSettle (else straight on to the brakes, as a fade test does).
 		void ReachSpeed(double Kmh, bool bSettle = true)
 		{
@@ -41,6 +48,7 @@ namespace
 				const double Err = Kmh / 3.6 - Speed();
 				In.Throttle = FMath::Clamp(Err > 2.0 || !bSettle ? 1.0 : 0.15 + 0.4 * Err, 0.0, 1.0);
 				In.Brake = 0.0;
+				In.Steer = HoldLine();
 				Hold(FrameDt, In);
 				Held = FMath::Abs(Err) < 0.3 ? Held + FrameDt : 0.0;
 			}
@@ -51,7 +59,7 @@ namespace
 		// The pedal squeezed on over Squeeze seconds to a steady Pedal, the throttle shut, down to ToKmh: the distance
 		// from the pedal, and whether any wheel locked above 5 km/h. Squeezing gives the nose time to dip and load the
 		// fronts before they carry the full brake force, as a skilled driver does.
-		FStop Stop(double Pedal, double ToKmh = 0.0, double Squeeze = 0.0, bool bABS = true, double Steer = 0.0)
+		FStop Stop(double Pedal, double ToKmh = 0.0, double Squeeze = 0.0, bool bABS = true)
 		{
 			FStop R;
 			const double X0 = X();
@@ -59,11 +67,11 @@ namespace
 			R.StartKmh = Speed() * 3.6;
 			FDSVehicleInputs In;
 			In.bABS = bABS;
-			In.Steer = Steer;
 			bool bWasDump = false;
 			for (int i = 0; i < 60 * 30 && Speed() > FMath::Max(ToKmh / 3.6, 0.05); ++i)
 			{
 				In.Brake = Squeeze > 0.0 ? Pedal * FMath::Min((i + 1) * FrameDt / Squeeze, 1.0) : Pedal;
+				In.Steer = HoldLine();
 				Hold(FrameDt, In);
 				R.Seconds += FrameDt;
 				for (const FDSWheelState& W : State().Wheels)

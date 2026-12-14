@@ -8,6 +8,7 @@
 #include "Sim/DSMath.h"
 #include "Sim/DSVehicleLayout.h"
 #include "Sim/Aids/DSABSParams.h"
+#include "Sim/Aids/DSTCSParams.h"
 #include "Sim/Aids/DSEstimator.h"
 #include "Sim/Powertrain/DSDifferential.h"
 #include "Sim/Powertrain/DSDriveline.h"
@@ -151,6 +152,7 @@ namespace DS
 		FDSFuelParams Fuel;
 		FDSEstimatorParams Estimator;   // the aids' ECU (Aids/DSEstimator.h)
 		FDSABSParams ABS;
+		FDSTCSParams TCS;
 		// The engine, turbo and gearbox (empty curve: none, and the placeholder drive pushes the car).
 		FDSEngineParams Engine;
 		FDSTurboParams Turbo;          // empty boost curve: naturally aspirated

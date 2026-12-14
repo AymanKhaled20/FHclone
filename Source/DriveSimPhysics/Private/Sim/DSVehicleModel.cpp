@@ -6,6 +6,7 @@
 #include "Sim/Chassis/DSBrakes.h"
 #include "Sim/Chassis/DSBrakeModulator.h"
 #include "Sim/Aids/DSABS.h"
+#include "Sim/Aids/DSTCS.h"
 #include "Sim/Aids/DSEstimator.h"
 #include "Sim/Chassis/DSSuspension.h"
 #include "Sim/Subsystems/DSPlaceholderTyre.h"
@@ -255,15 +256,26 @@ namespace DS
 			S.Steer = Inputs.Steer;
 			S.Brake = Inputs.Brake;
 			S.Throttle = Inputs.Throttle;
-			// ABS decides on each ECU sample and holds its channels between them.
-			if (StepEstimator(Params.Estimator, S, Dt, State.Estimate) && HasHydraulicBrakes(Params.Brakes))
+			// ABS and traction control decide on each ECU sample and hold their channels and the engine's cap between
+			// them. Brake intervention needs the hydraulic brakes; the engine cut needs an engine.
+			const bool bHydraulic = HasHydraulicBrakes(Params.Brakes);
+			if (StepEstimator(Params.Estimator, S, Dt, State.Estimate))
 			{
-				double Pressure[NumWheels];
-				for (int i = 0; i < NumWheels; ++i) { Pressure[i] = State.Wheels[i].BrakePressure; }
-				UpdateABS(Params.ABS, Params.Estimator, State.Estimate, Inputs.bABS, Inputs.Brake, Pressure,
-					DemandedLinePressure(Params.Brakes, Inputs.Brake), State.ABS);
+				if (bHydraulic)
+				{
+					double Pressure[NumWheels];
+					for (int i = 0; i < NumWheels; ++i) { Pressure[i] = State.Wheels[i].BrakePressure; }
+					UpdateABS(Params.ABS, Params.Estimator, State.Estimate, Inputs.bABS, Inputs.Brake, Pressure,
+						DemandedLinePressure(Params.Brakes, Inputs.Brake), State.ABS);
+				}
+				const double Track[2] = { std::abs(Params.Wheels[FR].Hardpoint.Y - Params.Wheels[FL].Hardpoint.Y),
+					std::abs(Params.Wheels[RR].Hardpoint.Y - Params.Wheels[RL].Hardpoint.Y) };
+				UpdateTCS(Params.TCS, Params.Estimator, State.Estimate, static_cast<EDSTCSMode>(std::min<int>(Inputs.TCSMode, 2)),
+					S.bDriven, Track, Inputs.Brake, State.TCS);
+				if (!bHydraulic) { for (double& Pr : State.TCS.EDLPressure) { Pr = 0.0; } }
 			}
 			RequestABS(State.ABS, BrakeRequests);
+			RequestTCS(State.TCS, BrakeRequests);
 		}
 
 		// The tyres as their temperature, pressure and wear left them after the last step.
@@ -364,7 +376,7 @@ namespace DS
 		{
 			const FVec3d BodyRight = Chassis.Rotation.Rotate({ 0.0, 1.0, 0.0 });
 			PTStep = BeginPowertrainStep(PT, State.Powertrain, Inputs, Shafts.Omega, Dot(Chassis.LinearVelocity, BodyForward),
-				Dot(State.ChassisAcceleration, BodyRight), State.FuelSupply, Dt);
+				Dot(State.ChassisAcceleration, BodyRight), State.FuelSupply, Dt, State.TCS.TorqueLimit);
 			State.FuelFlow = PTStep.Engine.FuelFlow;
 		}
 		else if (NumDriven > 0) { AxleTorque = EvalPlaceholderDriveTorque(Params.Drive, Inputs, Shafts.Omega); }
