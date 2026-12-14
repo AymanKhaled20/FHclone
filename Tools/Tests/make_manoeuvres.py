@@ -106,7 +106,7 @@ def build(L) -> list[dict]:
             "skidpad", pts,
             [{"name": "settle", "steer": "path", "drive": {"hold_kmh": 45}, "until": {"laps": 1}},
              {"name": "measure", "steer": "path", "drive": {"hold_kmh": 45}, "until": {"laps": 3}, "measure": True},
-             {"name": "stop", "steer": "path", "drive": {"brake": 0.6}, "until": {"speed_kmh_below": 0.5}}],
+             {"name": "stop", "steer": "path", "drive": {"brake": 0.3}, "until": {"speed_kmh_below": 0.5}}],
             closed=True, max_lateral=1.0, max_rms=0.3, max_duration=90))
 
     sl = L["slalom"]
@@ -127,7 +127,7 @@ def build(L) -> list[dict]:
     out.append(manoeuvre(
         "slalom", f"Six-cone slalom ({sp_x:.0f} m spacing) at 36 km/h, weaving {amp:.0f} m either side.", "slalom", pts,
         [{"name": "run", "steer": "path", "drive": {"hold_kmh": 36}, "until": {"distance_m": xb - xa - 15}},
-         {"name": "stop", "steer": "path", "drive": {"brake": 0.6}, "until": {"speed_kmh_below": 0.5}}],
+         {"name": "stop", "steer": "path", "drive": {"brake": 0.3}, "until": {"speed_kmh_below": 0.5}}],
         max_lateral=0.6, max_duration=60))
 
     lc = L["lane_change"]
@@ -142,7 +142,7 @@ def build(L) -> list[dict]:
     out.append(manoeuvre(
         "lane_change", "ISO 3888-1 double lane change at 60 km/h, following the lane centres.", "lane_change", pts,
         [{"name": "run", "steer": "path", "drive": {"hold_kmh": 60}, "until": {"distance_m": xb - xa - 30}},
-         {"name": "stop", "steer": "path", "drive": {"brake": 0.8}, "until": {"speed_kmh_below": 0.5}}],
+         {"name": "stop", "steer": "path", "drive": {"brake": 0.4}, "until": {"speed_kmh_below": 0.5}}],
         max_lateral=0.5, max_duration=60))
 
     out.append(manoeuvre(
@@ -168,7 +168,7 @@ def build(L) -> list[dict]:
     out.append(manoeuvre(
         "bump_track", "The bump lane at 30 km/h: washboard, potholes, sine road and step.", "bump_track", pts,
         [{"name": "run", "steer": "path", "drive": {"hold_kmh": 30}, "until": {"distance_m": bx1 - bx0 + 60}},
-         {"name": "stop", "steer": "path", "drive": {"brake": 0.6}, "until": {"speed_kmh_below": 0.5}}],
+         {"name": "stop", "steer": "path", "drive": {"brake": 0.3}, "until": {"speed_kmh_below": 0.5}}],
         max_lateral=0.5, max_duration=180))
 
     # Right-hand wheels along the kerb centre line (the wheels sit ~0.78 m right of the body origin).
@@ -179,7 +179,7 @@ def build(L) -> list[dict]:
     out.append(manoeuvre(
         "kerb_run", "Right-hand wheels over the sawtooth, flat and rumble kerbs at 30 km/h.", "kerbs", pts,
         [{"name": "run", "steer": "path", "drive": {"hold_kmh": 30}, "until": {"distance_m": kx1 - kx0 + 50}},
-         {"name": "stop", "steer": "path", "drive": {"brake": 0.6}, "until": {"speed_kmh_below": 0.5}}],
+         {"name": "stop", "steer": "path", "drive": {"brake": 0.3}, "until": {"speed_kmh_below": 0.5}}],
         max_lateral=0.5, max_duration=120))
 
     ov = L["oval"]
@@ -189,7 +189,7 @@ def build(L) -> list[dict]:
         # Part throttle up to speed: full power on a curve spins the rear tyres (the placeholder tyres until 3.2).
         [{"name": "run_up", "steer": "path", "drive": {"throttle": 0.4}, "until": {"speed_kmh_above": 115}},
          {"name": "run", "steer": "path", "drive": {"hold_kmh": 120}, "until": {"distance_m": 800}},
-         {"name": "stop", "steer": "path", "drive": {"brake": 0.5}, "until": {"speed_kmh_below": 0.5}}],
+         {"name": "stop", "steer": "path", "drive": {"brake": 0.25}, "until": {"speed_kmh_below": 0.5}}],
         closed=True, max_lateral=1.5, max_duration=120))
     return out
 

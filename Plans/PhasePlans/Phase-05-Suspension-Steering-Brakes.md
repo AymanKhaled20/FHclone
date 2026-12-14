@@ -1,6 +1,6 @@
 # Phase 5: Suspension, steering & brakes
 
-**Status:** 🔨 5.1 suspension merged (2026-12-14) · **Depends on:** Phase 3 · **Unlocks:** Phases 6, 7, 9
+**Status:** 🔨 5.1 suspension and 5.4 brakes merged (2026-12-14; 5.4 ahead of 5.2-5.3 for the MVP, depending on neither) · **Depends on:** Phase 3 · **Unlocks:** Phases 6, 7, 9
 
 ## Goal
 Replace the placeholder suspension and brakes with:
@@ -91,6 +91,13 @@ Equations go in `Docs/Physics/12-chassis.md` (05 is the engine's page).
 - 100–0 km/h: stopping distance matches the cited value within ±5 % (with the Phase 7 ABS stub off, so the robot driver uses threshold braking; the final check happens in Phase 7 with ABS on).
 - 10 repeated 200→50 km/h stops: disc temperature rises and stopping distance grows measurably (fade).
 - The brake-locked wheel stays exactly locked (Phase 2 integrator) with no oscillation.
+
+**As built** (Docs/Physics/12-chassis.md):
+- Pedal to line pressure (120 bar at full pedal, 0.03 s lag), caliper torque p·A·μ·r·2 per wheel, a road pad's friction against disc temperature (window 150-500 °C, fading above), one lumped iron disc per wheel heated by the friction power and cooled by speed-dependent convection and radiation. Telemetry fills `BrakePressure` and `DiscTemp`.
+- Balance 58 % front at equal pressure, set for the 911's 64 % rear weight. ⚠ bores, disc masses, pad friction and line pressure are estimates in the reference data.
+- Fade: ten 200-50 km/h stops take the discs to 617 °C and the last stop 7 % past the best.
+- **Open:** threshold braking without ABS stops from 60 mph in 46.9 m against the tested 29.9 m (with ABS). Fitting it with the tyres' longitudinal grip breaks the published launch; Phase 7 calibrates both with ABS and TCS.
+- Knock-on: the robot's curved stops and the fuel test's cruise use half the pedal they did.
 
 ## 5.5 `feat/phys-brake-modulator`
 - A 4-channel hydraulic modulator. Each channel has valve states **Apply (pass-through), Hold, Dump, Boost** (pump pressure for ESC and TCS without the driver braking).

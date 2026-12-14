@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Sim/Chassis/DSBrakes.h"
 #include "Vehicle/DSVehiclePawn.h"
 
 #include <cmath>
@@ -177,7 +178,7 @@ void FDSPowertrainReportSpec::Define()
 		{
 			const double Expected = Pt.CurveNm * Ratio * Eta;
 			// The pedal that holds the wheels' torque, as a first guess; the controller trims it.
-			const double Guess = Expected / (P.Brakes.MaxTorqueFront + P.Brakes.MaxTorqueRear);
+			const double Guess = Expected / (FullPedalAxleTorque(P.Brakes, 0) + FullPedalAxleTorque(P.Brakes, 1));
 			double Trim = 0.0;
 			// Above the point: off the throttle and gently down to it first.
 			bool bSlowing = true;

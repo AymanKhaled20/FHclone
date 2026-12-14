@@ -160,6 +160,25 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Suspension", meta = (ToolTip = "N/m at each wheel: force per metre of compression difference across the axle"))
 	TArray<double> AntiRollRate;
 
+	// Hydraulic brakes, per axle as [front, rear]. No piston area: the placeholder brakes.
+	UPROPERTY(EditAnywhere, Category = "Brakes", meta = (ToolTip = "m^2: the pistons on one side of the caliper"))
+	TArray<double> BrakePistonArea;
+
+	UPROPERTY(EditAnywhere, Category = "Brakes", meta = (ToolTip = "m: where the pads act on the disc"))
+	TArray<double> BrakeRadius;
+
+	UPROPERTY(EditAnywhere, Category = "Brakes", meta = (ToolTip = "kg per disc"))
+	TArray<double> BrakeDiscMass;
+
+	UPROPERTY(EditAnywhere, Category = "Brakes", meta = (ToolTip = "m^2 per disc: both faces and the vanes"))
+	double BrakeCoolingArea = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Brakes", meta = (ToolTip = "Pad friction in its operating window"))
+	double BrakePadMu = 0.0;
+
+	UPROPERTY(EditAnywhere, Category = "Brakes", meta = (ToolTip = "Pa of line pressure at full pedal, the booster included"))
+	double BrakeMaxPressure = 0.0;
+
 	// Magic Formula tyres: the .tir text is stored in the asset so it cooks into a packaged build.
 	UPROPERTY(EditAnywhere, Category = "Tyres", meta = (ToolTip = "Repo-relative .tir path the text came from"))
 	FString TyreFileFront;

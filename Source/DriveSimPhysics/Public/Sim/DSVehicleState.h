@@ -68,6 +68,8 @@ namespace DS
 		FDSTyreDamage TyreDamage;
 		FNewtonMetres DriveTorque = 0.0;
 		FNewtonMetres BrakeTorque = 0.0;
+		double BrakePressure = 0.0;              // line pressure at the caliper, Pa (Sim/Chassis/DSBrakes.h)
+		double DiscTemperature = 273.15 + 20.0;  // K
 	};
 
 	struct FDSVehicleState

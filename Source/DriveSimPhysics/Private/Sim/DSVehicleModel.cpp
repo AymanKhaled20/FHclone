@@ -3,6 +3,7 @@
 #include "Sim/DSUnits.h"
 #include "Sim/Powertrain/DSPowertrain.h"
 #include "Sim/Subsystems/DSPlaceholderDrive.h"
+#include "Sim/Chassis/DSBrakes.h"
 #include "Sim/Chassis/DSSuspension.h"
 #include "Sim/Subsystems/DSPlaceholderTyre.h"
 #include "Sim/Subsystems/DSWheelIntegrator.h"
@@ -337,7 +338,15 @@ namespace DS
 			const FDSWheelParams& WP = Params.Wheels[i];
 			FDSWheelState& W = State.Wheels[i];
 			W.DriveTorque = 0.0; // the substeps' driveline solve sets the driven wheels'
-			W.BrakeTorque = EvalPlaceholderBrakeTorque(Params.Brakes, WP, i < 2, Inputs);
+			if (HasHydraulicBrakes(Params.Brakes))
+			{
+				// The pedal sets the line pressure (the modulator, 5.5, will act between the two); the caliper turns
+				// it into torque at the pads' friction for the disc's temperature. The handbrake is apart.
+				W.BrakePressure = StepLinePressure(Params.Brakes, W.BrakePressure, DemandedLinePressure(Params.Brakes, Inputs.Brake), Dt);
+				W.BrakeTorque = CaliperTorque(Params.Brakes, i / 2, W.BrakePressure, W.DiscTemperature);
+				if (WP.bHandbrake) { W.BrakeTorque += Clamp(Inputs.Handbrake, 0.0, 1.0) * Params.Brakes.HandbrakeTorque * 0.5; }
+			}
+			else { W.BrakeTorque = EvalPlaceholderBrakeTorque(Params.Brakes, WP, i < 2, Inputs); }
 			// The park pawl locks the driven axle.
 			if (PTStep.bParkLock && bAxleDriven[i / 2]) { W.BrakeTorque += Params.Gearbox.ParkLockTorque / NumDriven; }
 
@@ -474,7 +483,20 @@ namespace DS
 			Out.AddForceAtPoint((WorldUp * -Units::StandardGravity - ATank) * M, Chassis.CoGPosition + R);
 		}
 
-		// 11. Tyre temperatures, pressure and wear from this step's work, for the next step's grip.
+		// 11. The discs heat by the brakes' friction power (the pads against the spinning disc; none on a locked
+		// wheel, whose energy goes into the tyre) and cool in the air; then the tyres' temperatures, pressure and
+		// wear from this step's work, for the next step's grip.
+		if (HasHydraulicBrakes(Params.Brakes))
+		{
+			const double Speed = Chassis.LinearVelocity.Length();
+			for (int i = 0; i < NumWheels; ++i)
+			{
+				FDSWheelState& W = State.Wheels[i];
+				const double Caliper = CaliperTorque(Params.Brakes, i / 2, W.BrakePressure, W.DiscTemperature);
+				W.DiscTemperature = StepDiscTemperature(Params.Brakes, i / 2, W.DiscTemperature, Caliper * std::abs(W.Omega), Speed,
+					Params.TyreThermal.AirTemperature, Dt);
+			}
+		}
 		if (UsesTyreThermal(Params))
 		{
 			for (int i = 0; i < NumWheels; ++i)

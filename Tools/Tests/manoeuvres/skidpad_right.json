@@ -398,7 +398,7 @@
    "name": "stop",
    "steer": "path",
    "drive": {
-    "brake": 0.6
+    "brake": 0.3
    },
    "until": {
     "speed_kmh_below": 0.5

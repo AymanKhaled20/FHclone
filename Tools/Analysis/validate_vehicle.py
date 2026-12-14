@@ -239,6 +239,10 @@ def validate(data, schema=None) -> list[str]:
         given = [k for k in axle_keys if k in est]
         if given and len(given) != len(axle_keys):
             v.err("estimates", "suspension estimates incomplete: missing " + ", ".join(k for k in axle_keys if k not in est))
+        brake_keys = [f"{k}_{a}" for k in ("brake_piston_area", "brake_effective_radius", "brake_disc_mass") for a in ("front", "rear")]             + ["brake_cooling_area", "brake_pad_mu", "brake_max_line_pressure"]
+        given = [k for k in brake_keys if k in est]
+        if given and len(given) != len(brake_keys):
+            v.err("estimates", "brake estimates incomplete: missing " + ", ".join(k for k in brake_keys if k not in est))
     return v.errors
 
 
@@ -335,7 +339,24 @@ def sim_params(v: dict) -> dict:
         "half_shaft_damping": si(est["half_shaft_damping"]) if "half_shaft_damping" in est else 0.0,
         # The suspension, [front, rear], rates at the wheel. Without a wheel rate the sim keeps the box car's.
         **suspension_params(est),
+        # Hydraulic brakes, [front, rear]. Without caliper data the sim keeps the placeholder brakes.
+        **brake_params(est),
     }
+
+
+BRAKE_AXLE = {"brake_piston_area": "brake_piston_area", "brake_radius": "brake_effective_radius", "brake_disc_mass": "brake_disc_mass"}
+BRAKE_SHARED = {"brake_cooling_area": "brake_cooling_area", "brake_pad_mu": "brake_pad_mu", "brake_max_pressure": "brake_max_line_pressure"}
+
+
+def brake_params(est: dict) -> dict:
+    """Brake estimates as [front, rear] lists and shared values; empty lists and zeros without data."""
+    out = {}
+    for key, src in BRAKE_AXLE.items():
+        f, r = est.get(f"{src}_front"), est.get(f"{src}_rear")
+        out[key] = [si(f), si(r)] if f is not None and r is not None else []
+    for key, src in BRAKE_SHARED.items():
+        out[key] = si(est[src]) if src in est else 0.0
+    return out
 
 
 SUSPENSION_AXLE = {"wheel_rate": "wheel_rate", "unsprung_mass": "unsprung_mass", "damper_bump": "damper_bump",

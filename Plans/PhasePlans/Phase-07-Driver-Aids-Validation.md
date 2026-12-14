@@ -142,3 +142,6 @@ Arcade assists act as **driver inputs**. Physics is never altered.
 ## Exit criteria
 - [ ] Every branch merged and **all 17 report-card rows green**.
 - [ ] You've approved the feel. The 911 data file is tagged `v1-validated`.
+
+## Carried in from Phase 5.4
+- **Longitudinal grip calibration (LMUX).** Threshold braking without ABS stops from 60 mph in 46.9 m against the tested 29.9 m (with ABS); the tyres' longitudinal peak is about 1.0 (LMUX 1.0), which also gives the published 0-100 km/h (with traction control). With ABS and TCS in, calibrate LMUX against both together: the ABS stop within 5 % of 98 ft and the TCS launch within 5 % of 4.1 s. If one value cannot meet both, record why (tyre data, test surface, the proxy car) in Docs/Physics/12-chassis.md.

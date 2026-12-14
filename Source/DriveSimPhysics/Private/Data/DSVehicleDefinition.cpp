@@ -45,7 +45,13 @@ DS::FDSVehicleSpec UDSVehicleDefinition::ToSpec() const
 		S.DamperRebound[a] = Axle(DamperRebound, a);
 		S.BumpStopGap[a] = Axle(BumpStopGap, a);
 		S.AntiRollRate[a] = Axle(AntiRollRate, a);
+		S.BrakePistonArea[a] = Axle(BrakePistonArea, a);
+		S.BrakeRadius[a] = Axle(BrakeRadius, a);
+		S.BrakeDiscMass[a] = Axle(BrakeDiscMass, a);
 	}
+	S.BrakeCoolingArea = BrakeCoolingArea;
+	S.BrakePadMu = BrakePadMu;
+	S.BrakeMaxPressure = BrakeMaxPressure;
 	S.DamperHighSpeedRatio = DamperHighSpeedRatio;
 	S.DamperKnee = DamperKnee;
 	S.BumpStopRate = BumpStopRate;
