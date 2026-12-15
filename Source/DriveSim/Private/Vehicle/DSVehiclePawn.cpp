@@ -177,6 +177,16 @@ void ADSVehiclePawn::BeginPlay()
 	AddTickPrerequisiteComponent(Sim);
 	VisualRoot->SetWorldTransform(Chassis->GetComponentTransform());
 	if (bShapedBody) { Body->SetRelativeLocation(FVector(0.0, 0.0, DS::StaticGroundZ(Sim->GetParams()) * CmPerM)); }
+	if (bModelWheels)
+	{
+		// Fit each model wheel to the sim's tyre: its bounds' half-height is the modelled tyre radius.
+		for (int32 i = 0; i < DS::NumWheels; ++i)
+		{
+			const double ModelRadiusCm = WheelMeshes[i]->GetStaticMesh()->GetBounds().BoxExtent.Z;
+			ModelWheelScale[i] = ModelRadiusCm > 1.0 ? Sim->GetParams().Wheels[i].Radius * CmPerM / ModelRadiusCm : 1.0;
+			WheelMeshes[i]->SetRelativeScale3D(FVector(ModelWheelScale[i]));
+		}
+	}
 }
 
 void ADSVehiclePawn::UpdateChaseCamera(float DeltaSeconds)

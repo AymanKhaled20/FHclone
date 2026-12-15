@@ -12,7 +12,6 @@ Paint and glass slots get the project's car paint and glass; the rest keep the m
 Idempotent: the parts are reimported and the merged meshes replaced.
 """
 import json
-import math
 import pathlib
 import sys
 
@@ -27,7 +26,7 @@ FBX = ROOT / "SourceArt" / "Cars" / "porsche_911_992" / "FINAL_MODEL.fbx"
 PARTS = "/Game/DriveSim/Vehicles/Porsche911/Parts"
 OUT = "/Game/DriveSim/Vehicles/Porsche911"
 MATERIALS = "/Game/DriveSim/Vehicles/Materials"
-WORK_LEVEL = "/Game/DriveSim/Vehicles/Porsche911/L_Assemble911"
+WORK_LEVEL = "/Temp/DriveSim/L_Assemble911"  # a scratch level for the merge, never saved
 CORNERS = {"FL": (1, 1), "FR": (-1, 1), "RL": (1, -1), "RR": (-1, -1)}  # (sign of source X = left, sign of source Y = front)
 REPORT = ROOT / "Saved" / "Generated" / "Car" / "car_911_import.json"
 
@@ -142,8 +141,7 @@ def main():
     report["body_size_cm"] = [round(hi.x - lo.x, 1), round(hi.y - lo.y, 1), round(hi.z - lo.z, 1)]
     report["wheelbase_cm"] = round(report["wheel_centres_cm"]["FL"][0] - report["wheel_centres_cm"]["RL"][0], 2)
     REPORT.parent.mkdir(parents=True, exist_ok=True)
-    REPORT.write_text(json.dumps(report, indent=1))
-    ds.save_all()
+    REPORT.write_text(json.dumps(report, indent=1))  # the merged meshes were saved by merge()
     ds.log(f"import_car_911: {json.dumps(report)}")
 
 

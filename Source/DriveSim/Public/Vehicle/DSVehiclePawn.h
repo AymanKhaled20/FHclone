@@ -29,6 +29,10 @@ public:
 	UDSVehicleSimComponent* GetSim() const { return Sim; }
 	USceneComponent* GetVisualRoot() const { return VisualRoot; }
 	UDSTelemetryRecorder* GetTelemetry() const { return Telemetry; }
+	UStaticMeshComponent* GetBodyMesh() const { return Body; }
+	UStaticMeshComponent* GetWheelMesh(int32 Wheel) const { return WheelMeshes[Wheel]; }
+	// The car model's own wheels are in use (not the scaled engine cylinders).
+	bool UsesModelWheels() const { return bModelWheels; }
 
 	// Places the car with its wheels just touching GroundPoint (cm, world), facing YawDeg, at rest.
 	void PlaceOnGround(const FVector& GroundPoint, float YawDeg);
@@ -66,6 +70,9 @@ protected:
 
 	// The wheels are the car model's own (pivot at the wheel centre, axle along Y), not the scaled engine cylinder.
 	bool bModelWheels = false;
+
+	// Per wheel: the sim's tyre radius over the model wheel's, so the drawn tyre touches the road the sim drives on.
+	double ModelWheelScale[DS::NumWheels] = { 1.0, 1.0, 1.0, 1.0 };
 
 	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
 	TObjectPtr<UDSVehicleSimComponent> Sim;
