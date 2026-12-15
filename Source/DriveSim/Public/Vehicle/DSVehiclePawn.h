@@ -54,11 +54,18 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
 	TObjectPtr<UStaticMeshComponent> WheelMeshes[DS::NumWheels];
 
+	// Brake calipers: they follow the wheel centre and its steering, but do not spin. Hidden without the car model.
+	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
+	TObjectPtr<UStaticMeshComponent> CaliperMeshes[DS::NumWheels];
+
 	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
 	TObjectPtr<UDSEngineAudioComponent> EngineAudio;
 
-	// The body is the hero car's shaped placeholder, not the box (placed at the static ground height in BeginPlay).
+	// The body is the hero car's model or shaped placeholder, not the box (placed at the static ground height in BeginPlay).
 	bool bShapedBody = false;
+
+	// The wheels are the car model's own (pivot at the wheel centre, axle along Y), not the scaled engine cylinder.
+	bool bModelWheels = false;
 
 	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
 	TObjectPtr<UDSVehicleSimComponent> Sim;

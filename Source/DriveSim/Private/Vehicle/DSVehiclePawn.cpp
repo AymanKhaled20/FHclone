@@ -1,6 +1,7 @@
 #include "Vehicle/DSVehiclePawn.h"
 
 #include "Audio/DSEngineAudio.h"
+#include "Algo/AllOf.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
@@ -44,7 +45,17 @@ ADSVehiclePawn::ADSVehiclePawn()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	// Hero car reference data (Tools/Editor/scripts/import_vehicle_json.py); the box car is the fallback.
 	static ConstructorHelpers::FObjectFinder<UDSVehicleDefinition> HeroCar(TEXT("/Game/DriveSim/Vehicles/DA_Porsche911Carrera992_2.DA_Porsche911Carrera992_2"));
-	// Its placeholder body and tyres (Tools/Editor/scripts/import_car_placeholder.py) until Phase 11's real car.
+	// Its model (Tools/Editor/scripts/import_car_911.py): body, and per corner a wheel and a caliper, in the body frame.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ModelBody(TEXT("/Game/DriveSim/Vehicles/Porsche911/SM_911_Body.SM_911_Body"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ModelWheelFL(TEXT("/Game/DriveSim/Vehicles/Porsche911/SM_911_Wheel_FL.SM_911_Wheel_FL"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ModelWheelFR(TEXT("/Game/DriveSim/Vehicles/Porsche911/SM_911_Wheel_FR.SM_911_Wheel_FR"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ModelWheelRL(TEXT("/Game/DriveSim/Vehicles/Porsche911/SM_911_Wheel_RL.SM_911_Wheel_RL"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ModelWheelRR(TEXT("/Game/DriveSim/Vehicles/Porsche911/SM_911_Wheel_RR.SM_911_Wheel_RR"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ModelCaliperFL(TEXT("/Game/DriveSim/Vehicles/Porsche911/SM_911_Caliper_FL.SM_911_Caliper_FL"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ModelCaliperFR(TEXT("/Game/DriveSim/Vehicles/Porsche911/SM_911_Caliper_FR.SM_911_Caliper_FR"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ModelCaliperRL(TEXT("/Game/DriveSim/Vehicles/Porsche911/SM_911_Caliper_RL.SM_911_Caliper_RL"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ModelCaliperRR(TEXT("/Game/DriveSim/Vehicles/Porsche911/SM_911_Caliper_RR.SM_911_Caliper_RR"));
+	// The generated placeholder body (Tools/Editor/scripts/import_car_placeholder.py), if the model is missing.
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> HeroBody(TEXT("/Game/DriveSim/Vehicles/Meshes/SM_911_Placeholder.SM_911_Placeholder"));
 	// The placeholder engine loops (Tools/Editor/scripts/import_engine_audio.py), at the engine speeds they were made at.
 	static ConstructorHelpers::FObjectFinder<USoundBase> EngineLow(TEXT("/Game/DriveSim/Audio/engine_1100.engine_1100"));
@@ -83,18 +94,41 @@ ADSVehiclePawn::ADSVehiclePawn()
 		if (TyreMaterial.Succeeded()) { Wheel->SetMaterial(0, TyreMaterial.Object); }
 		Wheel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		WheelMeshes[i] = Wheel;
+
+		UStaticMeshComponent* Caliper = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Caliper%d"), i));
+		Caliper->SetupAttachment(VisualRoot);
+		Caliper->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Caliper->SetVisibility(false);
+		CaliperMeshes[i] = Caliper;
 	}
 
 	Sim = CreateDefaultSubobject<UDSVehicleSimComponent>(TEXT("Sim"));
 	if (HeroCar.Succeeded())
 	{
 		Sim->SetDefinition(HeroCar.Object);
-		if (HeroBody.Succeeded())
+		const ConstructorHelpers::FObjectFinder<UStaticMesh>* Wheels[] = { &ModelWheelFL, &ModelWheelFR, &ModelWheelRL, &ModelWheelRR };
+		const ConstructorHelpers::FObjectFinder<UStaticMesh>* Calipers[] = { &ModelCaliperFL, &ModelCaliperFR, &ModelCaliperRL, &ModelCaliperRR };
+		const bool bModel = ModelBody.Succeeded()
+			&& Algo::AllOf(Wheels, [](const auto* F) { return F->Succeeded(); })
+			&& Algo::AllOf(Calipers, [](const auto* F) { return F->Succeeded(); });
+		UStaticMesh* ShapedBody = bModel ? ModelBody.Object : (HeroBody.Succeeded() ? HeroBody.Object : nullptr);
+		if (ShapedBody)
 		{
 			// Modelled in the body frame with the ground at z = 0: BeginPlay drops it to the sim's static ground.
-			Body->SetStaticMesh(HeroBody.Object);
+			Body->SetStaticMesh(ShapedBody);
 			Body->SetRelativeScale3D(FVector::OneVector);
 			bShapedBody = true;
+		}
+		if (bModel)
+		{
+			for (int32 i = 0; i < DS::NumWheels; ++i)
+			{
+				WheelMeshes[i]->SetStaticMesh(Wheels[i]->Object);
+				WheelMeshes[i]->EmptyOverrideMaterials(); // the model's own tyre and rim materials
+				CaliperMeshes[i]->SetStaticMesh(Calipers[i]->Object);
+				CaliperMeshes[i]->SetVisibility(true);
+			}
+			bModelWheels = true;
 		}
 	}
 	else
@@ -315,12 +349,21 @@ void ADSVehiclePawn::UpdateWheelVisuals()
 		DS::FVec3d Centre = WP.Hardpoint;
 		Centre.Z -= P.Suspension[i / 2].RestLength - W.Compression;
 
-		// Engine cylinder: 100 cm diameter along local Z. Roll it onto the axle (Y), then spin and steer.
 		const FQuat Steer(FVector::UpVector, W.SteerAngle);
 		const FQuat Spin(FVector::RightVector, W.SpinAngle);
-		const FQuat ToAxle(FVector::ForwardVector, UE_HALF_PI);
-		WheelMeshes[i]->SetRelativeLocationAndRotation(ToUE(Centre), Steer * Spin * ToAxle);
-		WheelMeshes[i]->SetRelativeScale3D(FVector(WP.Radius * 2.0, WP.Radius * 2.0, WP.Width));
+		if (bModelWheels)
+		{
+			// The model's wheel already has its axle along Y and its pivot at the wheel centre.
+			WheelMeshes[i]->SetRelativeLocationAndRotation(ToUE(Centre), Steer * Spin);
+			CaliperMeshes[i]->SetRelativeLocationAndRotation(ToUE(Centre), Steer);
+		}
+		else
+		{
+			// Engine cylinder: 100 cm diameter along local Z. Roll it onto the axle (Y), then spin and steer.
+			const FQuat ToAxle(FVector::ForwardVector, UE_HALF_PI);
+			WheelMeshes[i]->SetRelativeLocationAndRotation(ToUE(Centre), Steer * Spin * ToAxle);
+			WheelMeshes[i]->SetRelativeScale3D(FVector(WP.Radius * 2.0, WP.Radius * 2.0, WP.Width));
+		}
 	}
 }
 
