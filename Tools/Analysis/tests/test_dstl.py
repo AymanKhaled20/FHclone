@@ -71,6 +71,26 @@ class DstlTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             dstl.read(self.dir / "x.dstl")
 
+    def test_version_matches_the_game(self):
+        # The game writes TelemetryFileVersion; a reader behind it refuses every new recording.
+        header = pathlib.Path(__file__).resolve().parents[3] / "Source/DriveSimPhysics/Public/Sim/DSTelemetry.h"
+        import re
+        m = re.search(r"TelemetryFileVersion\s*=\s*(\d+)", header.read_text(encoding="utf-8"))
+        self.assertIsNotNone(m)
+        self.assertEqual(dstl.VERSION, int(m.group(1)))
+
+    def test_reads_older_versions(self):
+        path = self.dir / "old.dstl"
+        dstl.write(synthetic_run(frames=10), path)
+        raw = bytearray(path.read_bytes())
+        raw[4:8] = (1).to_bytes(4, "little")
+        path.write_bytes(bytes(raw))
+        self.assertEqual(len(dstl.read(path).data), 10)
+        raw[4:8] = (dstl.VERSION + 1).to_bytes(4, "little")
+        path.write_bytes(bytes(raw))
+        with self.assertRaises(ValueError):
+            dstl.read(path)
+
     def test_wheel_accessor(self):
         run = synthetic_run(frames=5)
         self.assertEqual(list(run.wheel("Fz").columns), ["FL", "FR", "RL", "RR"])

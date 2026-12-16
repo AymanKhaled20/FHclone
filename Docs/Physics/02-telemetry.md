@@ -1,6 +1,6 @@
 # Telemetry
 
-Every physics step (500 Hz) can be recorded as one frame of 128 float channels. The channel list lives in one place, `Source/DriveSimPhysics/Public/Sim/DSTelemetryChannels.def`, and the C++ enum, the names, the units and the file header are all generated from it.
+Every physics step (500 Hz) can be recorded as one frame of float channels (179 in version 2). The channel list lives in one place, `Source/DriveSimPhysics/Public/Sim/DSTelemetryChannels.def`, and the C++ enum, the names, the units and the file header are all generated from it.
 
 ## Recording
 - **In game:** open the console (`~`) and type `ds.telemetry start <tag> [seconds]`. Stop it with `ds.telemetry stop`. With no seconds, it records until you stop it.
@@ -17,11 +17,11 @@ Every physics step (500 Hz) can be recorded as one frame of 128 float channels. 
 
 Cost: recording plus draining measures well under the 0.05 ms per-step budget (`DriveSim.Sim.Telemetry`).
 
-## `.dstl` format (version 1, little-endian)
+## `.dstl` format (version 2, little-endian)
 | Field | Type |
 |---|---|
 | magic | `"DSTL"` |
-| version | u32 = 1 |
+| version | u32 = 2 (version 2 added the differential channels; the layout is unchanged) |
 | header bytes | u32, offset of the first frame |
 | channels | u32 |
 | rate | f32, Hz |
