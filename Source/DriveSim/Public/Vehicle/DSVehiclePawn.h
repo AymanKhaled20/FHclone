@@ -29,6 +29,10 @@ public:
 	UDSVehicleSimComponent* GetSim() const { return Sim; }
 	USceneComponent* GetVisualRoot() const { return VisualRoot; }
 	UDSTelemetryRecorder* GetTelemetry() const { return Telemetry; }
+	UStaticMeshComponent* GetBodyMesh() const { return Body; }
+	UStaticMeshComponent* GetWheelMesh(int32 Wheel) const { return WheelMeshes[Wheel]; }
+	// The car model's own wheels are in use (not the scaled engine cylinders).
+	bool UsesModelWheels() const { return bModelWheels; }
 
 	// Places the car with its wheels just touching GroundPoint (cm, world), facing YawDeg, at rest.
 	void PlaceOnGround(const FVector& GroundPoint, float YawDeg);
@@ -54,11 +58,21 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
 	TObjectPtr<UStaticMeshComponent> WheelMeshes[DS::NumWheels];
 
+	// Brake calipers: they follow the wheel centre and its steering, but do not spin. Hidden without the car model.
+	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
+	TObjectPtr<UStaticMeshComponent> CaliperMeshes[DS::NumWheels];
+
 	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
 	TObjectPtr<UDSEngineAudioComponent> EngineAudio;
 
-	// The body is the hero car's shaped placeholder, not the box (placed at the static ground height in BeginPlay).
+	// The body is the hero car's model or shaped placeholder, not the box (placed at the static ground height in BeginPlay).
 	bool bShapedBody = false;
+
+	// The wheels are the car model's own (pivot at the wheel centre, axle along Y), not the scaled engine cylinder.
+	bool bModelWheels = false;
+
+	// Per wheel: the sim's tyre radius over the model wheel's, so the drawn tyre touches the road the sim drives on.
+	double ModelWheelScale[DS::NumWheels] = { 1.0, 1.0, 1.0, 1.0 };
 
 	UPROPERTY(VisibleAnywhere, Category = "DriveSim|Vehicle")
 	TObjectPtr<UDSVehicleSimComponent> Sim;

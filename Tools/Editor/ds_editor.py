@@ -21,6 +21,12 @@ def log(msg):
     unreal.log(f"[ds] {msg}")
 
 
+def quit_full_editor():
+    """Closes the editor at the end of a script run with run_editor_script.ps1 -FullEditor (a no-op headless)."""
+    if os.environ.get("DS_FULL_EDITOR") == "1":
+        unreal.SystemLibrary.quit_editor()
+
+
 def _actors():
     return unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
